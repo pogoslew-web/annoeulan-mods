@@ -10,11 +10,11 @@
 (function () {
   'use strict';
 
-  var REPO = 'pogoslew-web/annoeulan-site';
+  var REPO = 'pogoslew-web/annoeulan-mods';
   var BRANCH = 'main';
   var FILE = 'content/site.json';
   var API = 'https://api.github.com/repos/' + REPO;
-  var STORE = 'annoeulan-admin:v1';
+  var STORE = 'annoeulan-mods-admin:v1';
   var MAX_FAILS = 5, LOCK_MS = 5 * 60 * 1000, IDLE_MS = 30 * 60 * 1000, ITER = 310000;
 
   var STATUS = { '': 'Comme sur le site', dispo: 'Disponible', soon: 'À venir', off: 'Indisponible', bug: 'Bug signalé', hidden: 'Masqué' };
@@ -182,7 +182,7 @@
       + '<details class="help"><summary>Comment créer le jeton (2 min)</summary><ol>'
       + '<li>Ouvre <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com → Fine-grained token</a>.</li>'
       + '<li>Nom : « Annoeu’LAN admin », expiration au choix.</li>'
-      + '<li>Repository access : <strong>Only select repositories</strong> → <code>annoeulan-site</code>.</li>'
+      + '<li>Repository access : <strong>Only select repositories</strong> → <code>annoeulan-mods</code>.</li>'
       + '<li>Permissions → Repository permissions → <strong>Contents : Read and write</strong>.</li>'
       + '<li>Generate token, puis copie-le ici.</li></ol></details>'
       + '<label>Jeton GitHub<input type="password" name="token" required autofocus placeholder="github_pat_…" spellcheck="false"></label>'
@@ -241,7 +241,7 @@
         + '<div class="grid2"><section class="card"><h2>Annonce rapide</h2>' + announceForm(true) + '</section>'
         + '<section class="card"><h2>Dernières publications</h2><div id="history"><p class="muted">Chargement…</p></div>'
         + '<p class="muted small">Chaque modification est enregistrée dans le dépôt GitHub : l’historique complet reste consultable sur GitHub.</p></section></div>'
-        + '<section class="card"><h2>Bon à savoir</h2><p class="muted">Sur le site en ligne, les joueurs ne peuvent pas s’inscrire eux-mêmes aux tournois ni voter ensemble (il n’y a pas de serveur) : ajoute les inscrits ici. Pendant la LAN, le serveur ' + esc(site.settings.server_ip || '192.168.1.10') + ' a son propre panneau (admin.php) avec inscriptions et votes en direct.</p></section>';
+        + '<section class="card"><h2>Bon à savoir</h2><p class="muted">Sur le site en ligne, les joueurs ne peuvent pas s’inscrire eux-mêmes aux tournois ni voter ensemble (il n’y a pas de serveur) : ajoute les inscrits ici. Pendant la LAN, le serveur ' + esc(site.settings.server_ip || '169.254.1.10/annoeulan') + ' a son propre panneau (admin.php) avec inscriptions et votes en direct.</p></section>';
     },
     announce: function () {
       var a = site.announcement;
@@ -358,7 +358,7 @@
       return '<section class="card"><h2>Réglages du site</h2><form data-f="settings">'
         + '<label>Nom de la LAN (facultatif)<input name="lan_name" maxlength="80" value="' + esc(s.lan_name) + '" placeholder="Ex. : Annoeu’LAN #12"></label>'
         + '<div class="row"><label class="grow">Date de la prochaine LAN<input type="date" name="next_lan" value="' + esc(s.next_lan) + '"></label>'
-        + '<label class="grow">Adresse du serveur affichée<input name="server_ip" maxlength="60" value="' + esc(s.server_ip) + '" placeholder="192.168.1.10 (vide = inchangée)"></label></div>'
+        + '<label class="grow">Adresse du serveur affichée<input name="server_ip" maxlength="100" value="' + esc(s.server_ip) + '" placeholder="169.254.1.10/annoeulan (vide = inchangée)"></label></div>'
         + '<button class="btn">Enregistrer</button></form></section>'
         + '<section class="card"><h2>Changer le code</h2><form data-f="code"><label>Code actuel<input type="password" name="old" required autocomplete="current-password"></label>'
         + '<div class="row"><label class="grow">Nouveau code<input type="password" name="new" minlength="6" required autocomplete="new-password"></label><label class="grow">Confirmer<input type="password" name="confirm" minlength="6" required autocomplete="new-password"></label></div>'
@@ -496,7 +496,7 @@
       return save('Réglages modifiés', function (d) {
         d.settings.lan_name = clip(fd.get('lan_name'), 80);
         d.settings.next_lan = clip(fd.get('next_lan'), 10);
-        d.settings.server_ip = clip(fd.get('server_ip'), 60);
+        d.settings.server_ip = clip(fd.get('server_ip'), 100);
       });
     },
     code: function (fd) {

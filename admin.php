@@ -398,7 +398,7 @@ try {
         case 'settings':
             al_site_update(function (&$d) {
                 $ipv = trim((string)post('server_ip'));
-                $d['settings'] = ['server_ip' => preg_match('/^[A-Za-z0-9.:\-]{0,60}$/', $ipv) ? $ipv : '',
+                $d['settings'] = ['server_ip' => preg_match('#^[A-Za-z0-9.:\-/_]{0,100}$#', $ipv) ? $ipv : '',
                     'next_lan' => preg_match('/^\d{4}-\d{2}-\d{2}$/', post('next_lan')) ? post('next_lan') : '',
                     'lan_name' => al_text(post('lan_name'), 80), 'vote_admin_only' => post('vote_admin_only') === '1'];
             });
@@ -644,7 +644,7 @@ case 'settings':
     $body .= '<section class="card"><h2>Réglages du site</h2>' . $form('settings',
         '<label>Nom de la LAN (facultatif)<input name="lan_name" maxlength="80" value="' . h($s['lan_name']) . '" placeholder="Ex. : Annoeu’LAN #12"></label>'
         . '<div class="row"><label class="grow">Date de la prochaine LAN<input type="date" name="next_lan" value="' . h($s['next_lan']) . '"></label>'
-        . '<label class="grow">Adresse du serveur affichée<input name="server_ip" maxlength="100" value="' . h($s['server_ip']) . '" placeholder="192.168.1.10 (ou 192.168.1.10/annoeulan avec WAMP)"></label></div>'
+        . '<label class="grow">Adresse du serveur affichée<input name="server_ip" maxlength="100" value="' . h($s['server_ip']) . '" placeholder="169.254.1.10/annoeulan"></label></div>'
         . '<input type="hidden" name="vote_admin_only" value="' . ($s['vote_admin_only'] ? '1' : '') . '"><button class="btn">Enregistrer</button>') . '</section>';
     $body .= '<section class="card"><h2>Code administrateur</h2>' . $form('code_change',
         '<label>Code actuel<input type="password" name="old" required autocomplete="current-password"></label><div class="row"><label class="grow">Nouveau code<input type="password" name="new" minlength="6" required autocomplete="new-password"></label>'
@@ -685,5 +685,5 @@ function flash() {
 }
 function page_shell($title, $content) {
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex">'
-        . '<meta name="theme-color" content="#0a0118"><title>' . h($title) . ' — Administration Annoeu\'LAN</title><link rel="stylesheet" href="admin.css"></head><body>' . $content . '</body></html>';
+        . '<meta name="theme-color" content="#0b0e14"><title>' . h($title) . ' — Administration Annoeu\'LAN</title><link rel="stylesheet" href="admin.css"><link rel="stylesheet" href="admin-dev.css"><script src="theme-dev.js?v=2"></script></head><body>' . $content . '</body></html>';
 }

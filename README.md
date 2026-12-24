@@ -1,7 +1,7 @@
 # Annoeulan
 
 Le même dossier sert deux fois :
-- **en ligne** sur GitHub Pages (https://pogoslew-web.github.io/annoeulan-site/) : catalogue, fiches, actualités ; le chat y est en mode démo et le vote en mode « un seul appareil » ;
+- **en ligne** sur GitHub Pages (https://pogoslew-web.github.io/annoeulan-mods/) : catalogue, fiches, actualités ; le chat y est en mode démo et le vote en mode « un seul appareil » ;
 - **pendant la LAN** sur un PC serveur avec PHP : tout est en direct pour tous les joueurs (chat, vote et tirage, suggestions, inscriptions aux tournois, administration).
 
 ## Lancer le serveur de la LAN
@@ -10,7 +10,7 @@ Sans WAMP ni autre serveur web :
 
 1. Copier tout le dossier du site sur le PC serveur (bouton « Code » → « Download ZIP » sur GitHub, puis décompresser).
 2. Windows : télécharger PHP sur https://windows.php.net/download/ (version **x64 Non Thread Safe**, fichier .zip) et le décompresser dans un dossier `php` à côté de `lancer-serveur-lan.bat`. Aucune installation ni configuration n'est nécessaire.
-3. Double-cliquer sur **`lancer-serveur-lan.bat`**. La fenêtre affiche l'adresse à donner aux joueurs (par exemple `http://192.168.1.10/`). Si Windows demande l'autorisation du pare-feu pour PHP, cocher « Réseaux privés ».
+3. Double-cliquer sur **`lancer-serveur-lan.bat`**. La fenêtre affiche l'adresse à donner aux joueurs (par exemple `http://169.254.1.10/`). Si Windows demande l'autorisation du pare-feu pour PHP, cocher « Réseaux privés ».
 4. Les joueurs (PC et téléphones connectés au même réseau / Wi-Fi) ouvrent cette adresse. Administration : la même adresse + `/admin.php`.
 5. Laisser la fenêtre ouverte pendant toute la LAN. Les données (chat, votes, suggestions…) sont dans le dossier `data/`, créé automatiquement.
 
@@ -33,7 +33,7 @@ Apache sert tous les joueurs en même temps : c'est la meilleure option pour une
 2. Ouvrir l'accès aux autres appareils : clic gauche sur l'icône WAMP → Apache → `httpd-vhosts.conf`, et dans le bloc `<VirtualHost *:80>` de `localhost`, remplacer `Require local` par `Require all granted`. Enregistrer, puis clic gauche sur l'icône → « Redémarrer les services ».
 3. Si Windows demande l'autorisation du pare-feu pour Apache (`httpd.exe`), cocher « Réseaux privés ».
 4. Trouver l'adresse IP du PC (`ipconfig` dans une invite de commandes, ligne « Adresse IPv4 ») et la donner aux joueurs. Administration : la même adresse + `admin.php`.
-5. Dans l'administration (Réglages → Adresse du serveur affichée), saisir l'adresse, avec le sous-dossier s'il y en a un (ex. `192.168.1.10/annoeulan`).
+5. Dans l'administration (Réglages → Adresse du serveur affichée), saisir l'adresse, avec le sous-dossier s'il y en a un (ex. `169.254.1.10/annoeulan`).
 
 PHP 7.4 ou plus (toutes les versions de WAMP 3) ; aucun réglage PHP à changer. Les dossiers `data/` et `lib/` sont protégés par leurs fichiers `.htaccess`.
 
@@ -57,7 +57,7 @@ Astuce : donner une adresse IP fixe au PC serveur dans la box (bail DHCP réserv
 Fichiers à copier sur le serveur LAN (à côté de `index.html`) : `admin.php`, `admin.css`, `site.php`, `content.js`, `content.css`, le dossier `lib/`, ainsi que `vote.php`, `vote.js`, `vote.css`.
 
 - PHP 7.4 ou plus récent, sans base de données. Le dossier `data/` est créé tout seul et doit être accessible en écriture par le serveur web.
-- Ouvrir `http://192.168.1.10/admin.php` depuis un PC du réseau local. **Au premier passage, on choisit le code administrateur** (6 caractères minimum).
+- Ouvrir `http://169.254.1.10/annoeulan/admin.php` depuis un PC du réseau local. **Au premier passage, on choisit le code administrateur** (6 caractères minimum).
 - Le panneau refuse toute connexion venant de l'extérieur du réseau local. Après 5 codes faux, l'appareil est bloqué 5 minutes.
 - Ce qu'on peut gérer : bandeau d'annonce, actualités, règles, tournois (inscriptions, places, vainqueur), statut et note de chaque jeu (dispo, bientôt, bug, masqué…), votes et tirages (clore, annuler, retirer un joueur, réserver les votes à l'organisateur), IP du serveur, date de la prochaine LAN, sauvegarde/restauration en JSON et journal des actions.
 - Code oublié : supprimer `data/admin.json.php` sur le serveur, puis rouvrir `admin.php` pour en choisir un nouveau.
@@ -65,10 +65,10 @@ Fichiers à copier sur le serveur LAN (à côté de `index.html`) : `admin.php`,
 
 ## Panneau d'administration en ligne (GitHub Pages)
 
-Adresse : https://pogoslew-web.github.io/annoeulan-site/admin.html (aussi via le lien « Administration » en bas du site).
+Adresse : https://pogoslew-web.github.io/annoeulan-mods/admin.html (aussi via le lien « Administration » en bas du site).
 
 - Le site en ligne n'a pas de serveur : le panneau enregistre le contenu dans `content/site.json`, directement dans ce dépôt, et le site se met à jour tout seul en une minute environ.
-- **Première connexion sur un appareil** : il faut un jeton GitHub *fine-grained* limité au dépôt `annoeulan-site`, avec la permission **Contents : Read and write** (https://github.com/settings/personal-access-tokens/new), puis choisir un code. Le jeton est chiffré avec ce code (AES-GCM, PBKDF2) et reste uniquement dans le navigateur.
+- **Première connexion sur un appareil** : il faut un jeton GitHub *fine-grained* limité au dépôt `annoeulan-mods`, avec la permission **Contents : Read and write** (https://github.com/settings/personal-access-tokens/new), puis choisir un code. Le jeton est chiffré avec ce code (AES-GCM, PBKDF2) et reste uniquement dans le navigateur.
 - Ensuite, seul le code est demandé. 5 codes faux = 5 minutes de blocage ; verrouillage automatique après 30 minutes d'inactivité.
 - Sans jeton valide, personne ne peut rien modifier, même en ouvrant `admin.html`.
 - Code oublié : « Réinitialiser cet appareil » sur l'écran de connexion, puis saisir à nouveau un jeton.

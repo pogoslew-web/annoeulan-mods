@@ -19,13 +19,13 @@
 
 header('Content-Type: application/json; charset=utf-8');
 // Panneau d'administration (facultatif) : option « seul l'organisateur lance / clôt les votes »
-$AL = is_file(__DIR__ . '/lib/annoeulan.php');
-if ($AL) require_once __DIR__ . '/lib/annoeulan.php';
+$AL = is_file(dirname(__DIR__) . '/lib/annoeulan.php');
+if ($AL) require_once dirname(__DIR__) . '/lib/annoeulan.php';
 header('Cache-Control: no-store');
 
 const ONLINE_SECONDS = 40;      // un joueur est « connecté » s'il a donné signe de vie depuis 40 s
 const FORGET_SECONDS = 43200;   // on oublie les joueurs absents depuis 12 h
-$dir  = __DIR__ . '/data';
+$dir  = $AL ? al_data_dir() : dirname(__DIR__) . '/data';
 $file = $dir . '/vote-state.json.php';   // commence par une ligne PHP « exit » : illisible depuis un navigateur
 $guard = "<?php exit; ?>\n";
 
@@ -66,6 +66,11 @@ $state += ['players' => [], 'session' => null, 'draw' => null, 'rev' => 0];
 $now    = time();
 $action = $_POST['action'] ?? $_GET['action'] ?? 'state';
 $cid    = clean_id($_POST['cid'] ?? $_GET['cid'] ?? '');
+// Pseudo du site (api/pseudo.php) : l'identifiant et le nom viennent du serveur, pas du navigateur
+$me = ($AL && function_exists('al_me')) ? al_me() : null;
+if ($me && $me['dev'] !== '') $cid = $me['dev'];
+if ($AL && !al_is_lan_ip(al_client_ip())) out(['ok' => false, 'error' => 'Disponible uniquement sur le réseau de la LAN'], 403);
+if ($me && $me['banned'] && $action !== 'state') out(['ok' => false, 'error' => al_write_block(false)], 403);
 $changed = false;
 
 foreach ($state['players'] as $id => $p) {
@@ -87,7 +92,7 @@ switch ($action) {
         break;
 
     case 'join':
-        $name = clean_name($_POST['name'] ?? '');
+        $name = ($me && $me['name'] !== '') ? $me['name'] : clean_name($_POST['name'] ?? '');
         if ($name === '') out(['ok' => false, 'error' => 'Choisis un pseudo'], 400);
         $state['players'][$cid] = ['name' => $name, 'seen' => $now];
         $changed = true;

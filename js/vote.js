@@ -6,14 +6,15 @@
   var root = document.getElementById('view-vote');
   if (!root) return;
 
-  var API = 'vote.php';
+  var AL = window.AL;                       // pseudo du site + stockage propre à ce site (js/core.js)
   var LS = 'annoeulan-vote:';
   var $ = function (s, el) { return (el || root).querySelector(s); };
   var esc = function (t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-  var store = {
+  var store = AL ? { get: function (k, d) { return AL.store.get('vote-' + k, d); }, set: function (k, v) { AL.store.set('vote-' + k, v); } } : {
     get: function (k, d) { try { var v = localStorage.getItem(LS + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
     set: function (k, v) { try { localStorage.setItem(LS + k, JSON.stringify(v)); } catch (e) {} }
   };
+  var myName = function () { return AL ? AL.me().name : S.name; };
 
   /* ---------- catalogue : jeux LAN lus dans la page ---------- */
   function maxPlayers(tags) {
@@ -37,7 +38,7 @@
     return {
       id: id, name: h2 ? h2.textContent.trim() : id, href: href, img: img ? img[1] : '',
       meta: meta ? meta.textContent.trim() : '', max: parseInt(card.dataset.players, 10) || maxPlayers(tags),
-      available: !(dl && dl.classList.contains('disabled'))
+      available: !(dl && dl.classList.contains('disabled')), orig: !(dl && dl.classList.contains('disabled'))
     };
   }).filter(function (g) { return g.id; });
   var byId = {};
@@ -48,7 +49,7 @@
   if (!cid) { cid = 'c' + Math.random().toString(36).slice(2) + Date.now().toString(36); store.set('cid', cid); }
   var S = {
     mode: 'detect',                 // 'lan' | 'local' | 'detect'
-    name: store.get('name', ''),
+    name: '',
     joined: false,
     server: null,                   // dernière réponse de vote.php
     manualCount: store.get('count', 4),
@@ -73,17 +74,9 @@
 
   /* ---------- serveur ---------- */
   function api(action, data) {
-    var body = new URLSearchParams();
-    body.append('action', action);
-    body.append('cid', cid);
-    Object.keys(data || {}).forEach(function (k) {
-      var v = data[k];
-      if (Array.isArray(v)) v.forEach(function (x) { body.append(k + '[]', x); }); else body.append(k, v);
-    });
-    var opts = action === 'state' ? { cache: 'no-store' } : { method: 'POST', body: body, cache: 'no-store' };
-    var url = action === 'state' ? API + '?action=state&cid=' + encodeURIComponent(cid) + '&t=' + Date.now() : API;
-    return fetch(url, opts).then(function (r) { return r.text(); }).then(function (t) {
-      var d; try { d = JSON.parse(t); } catch (e) { throw new Error('nojson'); }
+    if (!AL || AL.online) return Promise.reject(new Error('nojson'));
+    var params = action === 'state' ? null : Object.assign({ action: action, cid: cid }, data || {});
+    return AL.api('vote.php', params, action === 'state' ? { query: { action: 'state', cid: cid, t: Date.now() } } : null).then(function (d) {
       if (!d || d.api !== 'annoeulan-vote') { if (d && d.error) throw new Error(d.error); throw new Error('nojson'); }
       if (!d.ok) throw new Error(d.error || 'Erreur');
       return d;
@@ -107,6 +100,7 @@
     if (location.protocol === 'file:') { S.mode = 'local'; render(); return; }
     api('state').then(function (d) {
       S.mode = 'lan';
+      S.name = myName();
       if (S.name) api('join', { name: S.name }).then(onServer).catch(function () { onServer(d); }); else onServer(d);
       loop();
     }).catch(function () { S.mode = 'local'; render(); });
@@ -116,7 +110,7 @@
     clearTimeout(timer);
     var visible = root.classList.contains('active') && !document.hidden;
     timer = setTimeout(function () {
-      var call = S.joined && S.name ? api('join', { name: S.name }) : api('state');
+      var call = S.joined && myName() ? api('join', { name: myName() }) : api('state');
       call.then(onServer).catch(function () { S.error = 'Connexion au serveur de vote perdue… nouvelle tentative.'; render(); }).then(loop);
     }, visible ? 3000 : document.hidden ? 25000 : 10000);   // en veille : assez pour rester « connecté » (40 s)
   }
@@ -214,8 +208,8 @@
     /* joueurs */
     h += '<section class="vt-card"><header class="vt-card-head"><h3>Joueurs présents</h3><span class="vt-count">' + (lan && !S.useManual ? online.length : n) + '</span></header><div class="vt-card-body">';
     if (lan) {
-      h += '<form class="vt-join" autocomplete="off"><input class="vt-input" name="pseudo" maxlength="24" aria-label="Ton pseudo" placeholder="Ton pseudo" value="' + esc(S.name) + '">' +
-        '<button class="vt-btn" type="submit">' + (S.joined ? 'Modifier' : 'Je suis là') + '</button>' +
+      h += '<form class="vt-join" autocomplete="off">' + (myName() ? '<span class="vt-muted">Pseudo : <strong>' + esc(myName()) + '</strong></span>' : '') +
+        '<button class="vt-btn" type="submit">' + (S.joined ? 'Changer de pseudo' : myName() ? 'Je suis là' : 'Choisir mon pseudo') + '</button>' +
         (S.joined ? '<button class="vt-btn vt-btn-ghost" type="button" data-act="leave">Je pars</button>' : '') + '</form>';
       h += '<div class="vt-people">' + (online.length ? online.map(function (p) {
         return '<span class="vt-person' + (p.me ? ' me' : '') + '"><i>' + esc(p.name.charAt(0).toUpperCase()) + '</i>' + esc(p.name) + (p.me ? ' (toi)' : '') + '</span>';
@@ -226,7 +220,7 @@
       h += '<div class="vt-stepper"><button class="vt-step" data-step="-1" aria-label="Un joueur de moins">−</button><output>' + S.manualCount +
         ' joueur' + (S.manualCount > 1 ? 's' : '') + '</output><button class="vt-step" data-step="1" aria-label="Un joueur de plus">+</button></div>';
     }
-    h += '<label class="vt-check"><input type="checkbox" data-opt="unavail"' + (S.includeUnavailable ? ' checked' : '') + '> Inclure les jeux indisponibles ou à venir</label>';
+    h += '<label class="vt-check"><input type="checkbox" data-opt="unavail"' + (S.includeUnavailable ? ' checked' : '') + '> Inclure les jeux absents du serveur, indisponibles ou à venir</label>';
     h += '<p class="vt-muted"><strong>' + pool.length + ' jeu' + (pool.length > 1 ? 'x' : '') + '</strong> du catalogue se jouent à ' + n + ' joueur' + (n > 1 ? 's' : '') + '.</p>';
     h += '</div></section>';
 
@@ -321,9 +315,8 @@
   });
   root.addEventListener('submit', function (e) {
     e.preventDefault();
-    var v = (e.target.querySelector('.vt-input').value || '').trim().slice(0, 24);
-    if (!v) return;
-    S.name = v; store.set('name', v); act('join', { name: v });
+    if (!AL) return;
+    (S.joined ? AL.askName() : AL.ensureName('Pour apparaître dans les joueurs présents,')).then(function (v) { if (v) { S.name = v; act('join', { name: v }); } });
   });
   root.addEventListener('change', function (e) {
     var o = e.target.dataset.opt;
@@ -334,6 +327,19 @@
   document.querySelectorAll('.nav-links a[data-view="view-vote"]').forEach(function (a) {
     a.addEventListener('click', function () { setTimeout(function () { render(); if (S.mode === 'lan') loop(); }, 0); });
   });
+
+  // jeux réellement présents sur le serveur (détection du panneau) : le vote et le tirage ne proposent qu'eux par défaut
+  document.addEventListener('annoeulan:site', function (e) {
+    var d = e.detail || {}, f = d.files, over = d.games || {};
+    if (!f || typeof f !== 'object') return;
+    var changed = false;
+    GAMES.forEach(function (g) {
+      var st = over[g.id] && over[g.id].status, av = !!f[g.id] && st !== 'soon' && st !== 'off' && st !== 'hidden';
+      if (g.available !== av) { g.available = av; changed = true; }
+    });
+    if (changed) render();
+  });
+  if (AL) AL.onMe(function (st) { if (S.mode === 'lan' && st.name && st.name !== S.name) { S.name = st.name; if (S.joined) act('join', { name: st.name }); else render(); } });
 
   render();
   detect();

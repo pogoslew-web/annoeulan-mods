@@ -319,3 +319,5 @@ function al_available_files() {
     foreach (array_keys(al_files_index()) as $id) { $f = al_game_file($id); if ($f) $out[$id] = $f['size']; }
     return $out;
 }
+
+require_once __DIR__ . '/communaute.php';

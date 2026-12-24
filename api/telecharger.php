@@ -6,7 +6,7 @@
  * Les fichiers sont repérés par le panneau du serveur (http://localhost/lan-admin/ > Jeux sur les disques) :
  * seul un fichier de cette liste peut être envoyé.
  */
-require __DIR__ . '/lib/annoeulan.php';
+require dirname(__DIR__) . '/lib/annoeulan.php';
 
 if (!al_is_lan_ip(al_client_ip())) al_json(['ok' => false, 'error' => 'Téléchargement disponible uniquement sur le réseau de la LAN.'], 403);
 
@@ -56,6 +56,17 @@ header('X-Content-Type-Options: nosniff');
 if ($start === 0) {
     try { al_update('downloads', function (&$d) use ($id) { $d[$id] = (int)($d[$id] ?? 0) + 1; }); } catch (Throwable $e) {}
 }
+// dernier jeu téléchargé par appareil (panneau du serveur : liste des appareils connectés)
+try {
+    $ip = al_client_ip();
+    $log = al_read('downloads-log');
+    if (($log[$ip]['game'] ?? '') !== $id || ($log[$ip]['at'] ?? 0) < time() - 60) {
+        al_update('downloads-log', function (&$d) use ($ip, $id) {
+            $d[$ip] = ['game' => $id, 'at' => time()];
+            if (count($d) > 300) { uasort($d, function ($a, $b) { return $b['at'] <=> $a['at']; }); $d = array_slice($d, 0, 300, true); }
+        });
+    }
+} catch (Throwable $e) {}
 
 $fp = @fopen($f['path'], 'rb');
 if (!$fp) exit;

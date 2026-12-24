@@ -62,6 +62,8 @@ $DATA = __DIR__ . '/data';
 $LOG = $DATA . '/journal.json.php';
 $CONF = $DATA . '/config.json.php';
 $GAMES = $DATA . '/jeux.json.php';      // lu aussi par les sites (lib/annoeulan.php) pour proposer les téléchargements
+$SCAN = $DATA . '/analyse.json.php';    // analyse des disques en cours (reprise à chaque étape)
+function scan_json(array $d): void { header('Content-Type: application/json; charset=utf-8'); echo json_encode($d, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE); exit; }
 
 function read_json(string $file): array {
     if (!is_file($file)) return [];
@@ -85,7 +87,9 @@ function journal(string $file, ?string $line = null): array {
     return $l;
 }
 function config(string $file): array {
-    return read_json($file) + ['default_site' => '', 'message' => '', 'scan_drives' => null, 'scan_folders' => []];
+    $c = read_json($file) + ['default_site' => '', 'message' => '', 'messages' => [], 'scan_drives' => null, 'scan_folders' => []];
+    if (!is_array($c['messages'])) $c['messages'] = [];
+    return $c;
 }
 
 function list_sites(string $www): array {
@@ -126,7 +130,13 @@ function build_block(bool $disabled, array $ips): string {
        . '<FilesMatch "^admin.*\.(php|html|js|css)$">' . $nl
        . '  Require local' . $nl
        . '  ErrorDocument 403 /' . PANEL . '/admin-local.html' . $nl
-       . '</FilesMatch>' . $nl;
+       . '</FilesMatch>' . $nl
+       . '# Pages toujours revalidees : activer / desactiver le site est vu tout de suite' . $nl
+       . '<IfModule mod_headers.c>' . $nl
+       . '  <FilesMatch "\.(html|php)$">' . $nl
+       . '    Header set Cache-Control "no-cache"' . $nl
+       . '  </FilesMatch>' . $nl
+       . '</IfModule>' . $nl;
     if ($disabled) {
         $b .= '# Site DESACTIVE : seul le PC serveur y accede' . $nl
             . '<If "' . not_local_cond($ips) . '">' . $nl
@@ -157,32 +167,70 @@ function write_state(string $dir, bool $disabled, array $ips): bool {
 }
 /* site par défaut : http://<IP>/ redirige les autres PC (ce PC garde la page d'accueil de WAMP) */
 function root_block(string $site, array $ips): string {
-    if ($site === '') return '';
     $nl = "\r\n";
-    return MARK_START . ' (gere automatiquement par http://localhost/' . PANEL . '/ : ne pas modifier)' . $nl
-        . '# Site par defaut : http://<adresse du serveur>/ ouvre /' . $site . '/ sur les autres PC' . $nl
+    $b = MARK_START . ' (gere automatiquement par http://localhost/' . PANEL . '/ : ne pas modifier)' . $nl
+        . '# Adresse inconnue : page claire avec les liens vers les sites' . $nl
+        . 'ErrorDocument 404 /' . PANEL . '/introuvable.html' . $nl;
+    if ($site !== '') $b .= '# Site par defaut : http://<adresse du serveur>/ ouvre /' . $site . '/ sur les autres PC' . $nl
         . '<If "%{REQUEST_URI} =~ m#^/(index\.php)?$# && ' . not_local_cond($ips) . '">' . $nl
         . '  RedirectMatch 302 ^/(index\.php)?$ /' . rawurlencode($site) . '/' . $nl
-        . '</If>' . $nl
-        . MARK_END . $nl;
+        . '</If>' . $nl;
+    return $b . MARK_END . $nl;
 }
 function current_root_site(string $www): string {
     $f = "$www/.htaccess";
     [$block] = split_htaccess(is_file($f) ? (string)@file_get_contents($f) : '');
     return preg_match('#RedirectMatch 302 \S+ /([^/\s]+)/#', $block, $m) ? rawurldecode($m[1]) : '';
 }
-/* page affichée aux joueurs quand un site est désactivé (message personnalisable) */
-function disabled_page(string $msg): string {
-    $tpl = (string)@file_get_contents(__DIR__ . '/desactive.html');
-    $inner = $msg !== '' ? '<p class="msg">' . nl2br(h($msg)) . '</p>' : '';
-    return (string)preg_replace('#<!--msg-->.*?<!--/msg-->#s', '<!--msg-->' . $inner . '<!--/msg-->', $tpl, 1);
+/* pages affichées aux joueurs : « site désactivé » (message général ou propre au site, rechargement automatique)
+ * et « adresse introuvable » (liens vers les sites en ligne). Régénérées seulement si leur contenu change. */
+function player_page(string $title, string $path, string $icon, string $body, string $script = ''): string {
+    return '<!DOCTYPE html>' . "\n" . '<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">' . "\n"
+        . '<title>' . h($title) . ' — Annoeu\'LAN</title>' . "\n<style>\n"
+        . ':root{--bg:#0b0e14;--card:#12161f;--line:#232a37;--text:#e6e9ef;--muted:#8b93a5;--accent:#7aa2ff;--soft:rgba(122,162,255,.14);color-scheme:dark}' . "\n"
+        . '@media (prefers-color-scheme:light){:root{--bg:#f6f7f9;--card:#fff;--line:#e2e6ec;--text:#111827;--muted:#566072;--accent:#3b63f6;--soft:rgba(59,99,246,.1);color-scheme:light}}' . "\n"
+        . '*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--bg);color:var(--text);font:15px/1.6 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}' . "\n"
+        . '.c{max-width:480px;width:100%;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:30px 28px;text-align:center}' . "\n"
+        . '.path{font:12px "Cascadia Code",Consolas,monospace;color:var(--muted);margin-bottom:14px}' . "\n"
+        . '.ic{width:46px;height:46px;margin:0 auto 14px;border-radius:12px;display:grid;place-items:center;background:var(--soft);color:var(--accent)}' . "\n"
+        . 'h1{font-size:22px;margin:0 0 8px;letter-spacing:-.02em}p{margin:0 0 6px;color:var(--muted)}' . "\n"
+        . '.msg{margin:16px 0 0;padding:12px 14px;border-radius:8px;border:1px solid var(--line);color:var(--text);font-weight:600;text-align:left;white-space:pre-line}.msg:empty{display:none}' . "\n"
+        . '.links{display:grid;gap:8px;margin-top:18px}.links a{display:block;padding:11px 14px;border-radius:9px;border:1px solid var(--line);color:var(--text);text-decoration:none;font-weight:600;text-align:left}.links a:hover{border-color:var(--accent);color:var(--accent)}.links a small{display:block;color:var(--muted);font-weight:400;font-size:12.5px}' . "\n"
+        . 'button{margin-top:18px;padding:10px 18px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--text);font:600 14px inherit;cursor:pointer}button:hover{border-color:var(--accent);color:var(--accent)}' . "\n"
+        . '.wait{margin-top:14px;font-size:13px;color:var(--muted)}' . "\n</style></head><body>\n"
+        . '<div class="c">' . "\n  " . '<div class="path">' . h($path) . '</div>' . "\n  " . '<div class="ic">' . $icon . '</div>' . "\n" . $body . "\n</div>\n" . $script . "</body></html>\n";
 }
-function sync_disabled_page(string $msg): void {
-    $f = __DIR__ . '/desactive.html';
-    $cur = (string)@file_get_contents($f);
-    if (strpos($cur, '<!--msg-->') === false) return;
-    $new = disabled_page($msg);
-    if ($new !== $cur) @file_put_contents($f, $new, LOCK_EX);
+function disabled_page(string $msg, array $perSite): string {
+    $msgs = [];
+    foreach ($perSite as $site => $m) if (trim((string)$m) !== '') $msgs[(string)$site] = (string)$m;
+    $body = '  <h1>Site momentanément désactivé</h1>' . "\n"
+        . '  <p>L’organisateur a mis ce site en pause.</p>' . "\n"
+        . '  <p>Il sera de nouveau disponible dès qu’il sera réactivé : cette page se rechargera toute seule.</p>' . "\n"
+        . '  <p class="msg" id="msg">' . h($msg) . '</p>' . "\n"
+        . '  <button type="button" onclick="location.reload()">Réessayer maintenant</button>' . "\n"
+        . '  <p class="wait" id="wait" aria-live="polite"></p>';
+    $js = "<script>\n(function(){\n"
+        . "  var M=" . json_encode($msgs, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ";\n"
+        . "  var site=decodeURIComponent((location.pathname.split('/')[1]||''));\n"
+        . "  if(M[site]) document.getElementById('msg').textContent=M[site];\n"
+        . "  var w=document.getElementById('wait'),n=0;\n"
+        . "  // vérifie toutes les 10 s si le site est revenu, puis recharge la page\n"
+        . "  function check(){fetch(location.href,{method:'HEAD',cache:'no-store'}).then(function(r){if(r.status!==403){w.textContent='Le site est de retour, chargement…';location.reload();}else{n++;w.textContent='Vérification automatique toutes les 10 secondes…';}}).catch(function(){});}\n"
+        . "  setInterval(function(){if(!document.hidden)check();},10000);\n"
+        . "})();\n</script>\n";
+    return player_page('Site désactivé', '~/lan/site-desactive', '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="8" y1="12" x2="16" y2="12"/></svg>', $body, $js);
+}
+function notfound_page(array $links): string {
+    $l = '';
+    foreach ($links as $site => $title) $l .= '<a href="/' . h(rawurlencode((string)$site)) . '/">' . h($title !== '' ? $title : $site) . '<small>/' . h($site) . '/</small></a>';
+    $body = '  <h1>Page introuvable</h1>' . "\n"
+        . '  <p>Cette adresse n’existe pas sur le serveur de la LAN. Vérifie l’orthographe, ou choisis un site :</p>' . "\n"
+        . '  <div class="links">' . ($l !== '' ? $l : '<p>Aucun site n’est ouvert pour le moment.</p>') . '</div>';
+    return player_page('Page introuvable', '~/lan/404', '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M8.5 11h5"/></svg>', $body);
+}
+function sync_file(string $f, string $content): bool {
+    if ((string)@file_get_contents($f) === $content) return true;
+    return @file_put_contents($f, $content, LOCK_EX) !== false;
 }
 
 /* ---------- appareils connectés : journal d'accès d'Apache (WAMP : logs/access.log) ---------- */
@@ -224,16 +272,39 @@ function ago(int $t): string {
     if ($d < 60) return 'à l’instant';
     return 'il y a ' . floor($d / 60) . ' min';
 }
-function devices_html(array $dev, string $logFile): string {
+/** Pseudo(s) et dernier jeu téléchargé par adresse IP, lus dans les données des sites (lecture seule). */
+function device_info(string $www, array $sites, array $cat): array {
+    $info = [];
+    foreach ($sites as $site) {
+        $p = read_json("$www/$site/data/pseudos.json.php");
+        foreach ((array)($p['users'] ?? []) as $u) {
+            $ip = (string)($u['ip'] ?? ''); $n = (string)($u['name'] ?? '');
+            if ($ip === '' || $n === '' || ($u['seen'] ?? 0) < time() - 86400) continue;
+            $info[$ip]['names'][$n] = max($info[$ip]['names'][$n] ?? 0, (int)$u['seen']);
+        }
+        foreach (read_json("$www/$site/data/downloads-log.json.php") as $ip => $d) {
+            if (!is_array($d) || ($info[$ip]['dl']['at'] ?? 0) >= ($d['at'] ?? 0)) continue;
+            $info[$ip]['dl'] = ['game' => $cat[$d['game']]['name'] ?? (string)$d['game'], 'at' => (int)$d['at']];
+        }
+    }
+    foreach ($info as &$i) if (!empty($i['names'])) { arsort($i['names']); $i['names'] = array_keys($i['names']); }
+    return $info;
+}
+function devices_html(array $dev, string $logFile, array $info = []): string {
     if ($logFile === '') return '<p class="muted">Journal d’Apache introuvable (<code>wamp64\logs\access.log</code>) : liste indisponible.</p>';
     if (!$dev) return '<p class="muted">Aucun autre appareil n’a ouvert un site depuis ' . ACTIVE_MINUTES . ' minutes.</p>';
     $o = '<div class="devs">';
     foreach ($dev as $d) {
-        $o .= '<div class="dev"><span class="dot"></span><code>' . h($d['ip']) . '</code><span class="muted">' . h(ago($d['last'])) . '</span>'
-            . ($d['site'] !== '' ? '<span class="tag">' . h($d['site']) . '</span>' : '') . '<span class="muted small">' . (int)$d['n'] . ' requête' . ($d['n'] > 1 ? 's' : '') . '</span></div>';
+        $i = $info[$d['ip']] ?? [];
+        $o .= '<div class="dev"><span class="dot"></span><div class="devwho">' . (!empty($i['names']) ? '<b>' . h(implode(' / ', array_slice($i['names'], 0, 3))) . '</b>' : '<b class="muted">sans pseudo</b>') . '<code>' . h($d['ip']) . '</code></div>'
+            . '<span class="muted">' . h(ago($d['last'])) . '</span>'
+            . ($d['site'] !== '' ? '<span class="tag">' . h($d['site']) . '</span>' : '')
+            . (!empty($i['dl']) ? '<span class="tag dl" title="Dernier téléchargement">⬇ ' . h($i['dl']['game']) . ' · ' . h(ago_long($i['dl']['at'])) . '</span>' : '')
+            . '<span class="muted small">' . (int)$d['n'] . ' requête' . ($d['n'] > 1 ? 's' : '') . '</span></div>';
     }
     return $o . '</div>';
 }
+function ago_long(int $t): string { $d = max(0, time() - $t); return $d < 3600 ? ago($t) : ($d < 86400 ? 'il y a ' . floor($d / 3600) . ' h' : date('d/m H:i', $t)); }
 
 /* ---------- sauvegarde des données d'un site ---------- */
 function zip_dir_stream(string $dir, string $name): bool {
@@ -330,38 +401,64 @@ function scan_roots(array $conf): array {
     foreach ((array)($conf['scan_folders'] ?? []) as $f) if ($f !== '' && @is_dir($f)) $roots[] = $f;
     return array_values(array_unique($roots));
 }
-/** Parcourt les dossiers et associe à chaque jeu son archive (nom attendu, taille exacte ou nom du jeu). */
-function scan_games(array $roots, array $cat, int $maxDepth = 7, int $maxSeconds = 600): array {
-    $t0 = microtime(true); $visited = 0; $cands = [];
-    $bySize = []; $byExpect = [];
-    foreach ($cat as $g) { if ($g['size'] > 0) $bySize[$g['size']][] = $g['id']; if ($g['expect'] !== '') $byExpect[strtolower($g['expect'])][] = $g['id']; }
+/** Catalogue mis en cache (data/catalogue.json.php) : relu seulement si un index.html ou une fiche d'un site change. */
+function games_catalog_cached(string $www, array $sites, string $dataDir): array {
+    $sig = [];
+    foreach ($sites as $site) {
+        $sig[] = $site . ':' . (int)@filemtime("$www/$site/index.html");
+        $m = 0; $n = 0;
+        foreach (glob("$www/$site/fiches/*.html") ?: [] as $f) { $n++; $t = (int)@filemtime($f); if ($t > $m) $m = $t; }
+        $sig[] = "$n:$m";
+    }
+    $sig = md5(implode('|', $sig));
+    $f = "$dataDir/catalogue.json.php";
+    $c = read_json($f);
+    if (($c['sig'] ?? '') === $sig && is_array($c['cat'] ?? null)) return $c['cat'];
+    $cat = games_catalog($www, $sites);
+    write_json($f, ['sig' => $sig, 'at' => time(), 'cat' => $cat]);
+    return $cat;
+}
+
+/* Analyse des disques par étapes : chaque appel travaille ~1 s puis rend la main (page fluide, aucune coupure de PHP).
+ * L'état (dossiers restant à parcourir, meilleurs fichiers trouvés) est gardé dans data/analyse.json.php. */
+const SCAN_MAX_DEPTH = 7;
+function scan_new(array $roots): array {
     $stack = [];
-    foreach ($roots as $r) $stack[] = [rtrim($r, '/\\'), 0];
-    while ($stack) {
-        if (microtime(true) - $t0 > $maxSeconds) break;
-        [$dir, $depth] = array_pop($stack);
+    foreach (array_reverse($roots) as $r) $stack[] = [rtrim($r, '/\\'), 0];
+    return ['roots' => $roots, 'stack' => $stack, 'visited' => 0, 'dirs' => 0, 'best' => [], 'started' => time(), 'elapsed' => 0.0, 'cur' => '', 'done' => false];
+}
+function scan_step(array &$st, array $cat, float $budget): void {
+    $t0 = microtime(true);
+    static $idx = null;
+    if ($idx === null) {
+        $idx = ['size' => [], 'expect' => []];
+        foreach ($cat as $g) { if ($g['size'] > 0) $idx['size'][$g['size']][] = $g['id']; if ($g['expect'] !== '') $idx['expect'][strtolower($g['expect'])][] = $g['id']; }
+    }
+    while ($st['stack'] && microtime(true) - $t0 < $budget) {
+        [$dir, $depth] = array_pop($st['stack']);
+        $st['cur'] = $dir; $st['dirs']++;
         $h = @opendir($dir === '' || substr($dir, -1) === ':' ? $dir . DIRECTORY_SEPARATOR : $dir);
         if (!$h) continue;
         $parent = name_tokens(basename(str_replace('\\', '/', $dir)));
         while (($e = readdir($h)) !== false) {
             if ($e === '.' || $e === '..') continue;
-            $visited++;
+            $st['visited']++;
             $p = $dir . DIRECTORY_SEPARATOR . $e;
             $dot = strrpos($e, '.');
             $ext = $dot === false ? '' : strtolower(substr($e, $dot + 1));
             $isArch = in_array($ext, GAME_ARCHIVES, true); $isInst = in_array($ext, GAME_INSTALLERS, true);
             if (!$isArch && !$isInst) {
-                if ($depth < $maxDepth && $e[0] !== '.' && $e[0] !== '$' && !in_array(strtolower($e), SKIP_DIRS, true) && @is_dir($p) && !@is_link($p)) $stack[] = [$p, $depth + 1];
+                if ($depth < SCAN_MAX_DEPTH && $e[0] !== '.' && $e[0] !== '$' && !in_array(strtolower($e), SKIP_DIRS, true) && @is_dir($p) && !@is_link($p)) $st['stack'][] = [$p, $depth + 1];
                 continue;
             }
             if (preg_match('/\.part0*[2-9]\d*\.rar$|\.part\d*[1-9]\d+\.rar$/i', $e)) continue;    // suites d'archives en plusieurs parties
             $base = $dot === false ? $e : substr($e, 0, $dot);
             $hits = [];
-            foreach ($byExpect[strtolower($e)] ?? [] as $id) $hits[$id] = 100;
+            foreach ($idx['expect'][strtolower($e)] ?? [] as $id) $hits[$id] = 100;
             $size = null;
             if ($isArch) {
                 $size = @filesize($p);
-                if ($size !== false && $size > 0) foreach ($bySize[$size] ?? [] as $id) $hits[$id] = max($hits[$id] ?? 0, 90);
+                if ($size !== false && $size > 0) foreach ($idx['size'][$size] ?? [] as $id) $hits[$id] = max($hits[$id] ?? 0, 90);
             }
             $ft = name_tokens($base); $all = array_merge($ft, $parent);
             $best = 0; $tok = [];
@@ -381,17 +478,35 @@ function scan_games(array $roots, array $cat, int $maxDepth = 7, int $maxSeconds
             foreach ($hits as $id => $sc) {
                 $want = $cat[$id]['size'];
                 $close = $want > 0 ? 10 - min(10, (int)(abs($size - $want) / max(1, $want) * 20)) : 0;
-                $cands[$id][] = ['path' => $p, 'size' => $size, 'score' => $sc + $close, 'how' => $sc >= 100 ? 'nom attendu' : ($sc >= 90 ? 'taille exacte' : 'nom du jeu')];
+                $score = $sc + $close;
+                if (!isset($st['best'][$id]) || $score > $st['best'][$id]['score'])
+                    $st['best'][$id] = ['path' => $p, 'size' => $size, 'score' => $score, 'how' => $sc >= 100 ? 'nom attendu' : ($sc >= 90 ? 'taille exacte' : 'nom du jeu')];
             }
         }
         closedir($h);
     }
-    $found = [];
-    foreach ($cands as $id => $l) {
-        usort($l, function ($a, $b) { return $b['score'] <=> $a['score']; });
-        $found[$id] = ['path' => $l[0]['path'], 'size' => $l[0]['size'], 'how' => $l[0]['how'], 'manual' => false];
+    $st['elapsed'] += microtime(true) - $t0;
+    if (!$st['stack']) { $st['done'] = true; $st['cur'] = ''; }
+}
+/** Fin d'analyse : enregistre l'index lu par les sites, en gardant les choix faits à la main. */
+function scan_finish(array $st, string $gamesFile, bool $complete): array {
+    $old = read_json($gamesFile)['games'] ?? [];
+    $games = [];
+    foreach ($st['best'] as $id => $b) $games[$id] = ['path' => $b['path'], 'size' => $b['size'], 'how' => $b['how'], 'manual' => false];
+    foreach ($old as $id => $e) {
+        if (!empty($e['ignored'])) $games[$id] = ['ignored' => true];
+        elseif (!empty($e['manual']) && @is_file((string)$e['path'])) $games[$id] = $e;
     }
-    return ['games' => $found, 'visited' => $visited, 'duration' => round(microtime(true) - $t0, 1), 'complete' => !$stack];
+    $r = ['scanned' => time(), 'roots' => $st['roots'], 'duration' => round($st['elapsed'], 1), 'visited' => $st['visited'], 'complete' => $complete, 'games' => $games];
+    write_json($gamesFile, $r);
+    return $r;
+}
+/** Analyse complète en une fois (sans JavaScript). */
+function scan_games(array $roots, array $cat, int $maxSeconds = 600): array {
+    $st = scan_new($roots);
+    $t = microtime(true);
+    while (!$st['done'] && microtime(true) - $t < $maxSeconds) scan_step($st, $cat, 5.0);
+    return $st;
 }
 
 /* ---------- 3. remise à niveau à chaque ouverture ---------- */
@@ -407,14 +522,22 @@ $rootSite = current_root_site($WWW);
 $wantRoot = root_block($conf['default_site'], $ips);
 [$curRoot] = split_htaccess(is_file("$WWW/.htaccess") ? (string)@file_get_contents("$WWW/.htaccess") : '');
 if ($curRoot !== $wantRoot && !put_block("$WWW/.htaccess", $wantRoot)) $errors[] = 'Impossible d’écrire www/.htaccess (site par défaut).';
-sync_disabled_page($conf['message']);
+$links = [];
+foreach ($sites as $s) if (!site_state("$WWW/$s")['disabled']) $links[$s] = site_title("$WWW/$s");
+if ($conf['default_site'] !== '' && isset($links[$conf['default_site']])) $links = [$conf['default_site'] => $links[$conf['default_site']]] + $links;
+if (!sync_file(__DIR__ . '/desactive.html', disabled_page($conf['message'], array_intersect_key($conf['messages'], array_flip($sites))))) $errors[] = 'Impossible d’écrire lan-admin/desactive.html.';
+sync_file(__DIR__ . '/introuvable.html', notfound_page($links));
+// clé du panneau : autorise la modération des sites (api/moderation.php) depuis cette page uniquement
+$KEYF = $DATA . '/cle.json.php';
+$KEY = (string)(read_json($KEYF)['key'] ?? '');
+if (!preg_match('/^[a-f0-9]{64}$/', $KEY)) { $KEY = bin2hex(random_bytes(32)); write_json($KEYF, ['key' => $KEY]); }
 $logFile = access_log_file($WWW);
 
 /* liste des appareils rafraîchie en direct */
 if (($_GET['part'] ?? '') === 'devices') {
     $dev = connected_devices($logFile, $ips);
     header('Content-Type: application/json; charset=utf-8');
-    echo json_encode(['n' => count($dev), 'html' => devices_html($dev, $logFile)], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['n' => count($dev), 'html' => devices_html($dev, $logFile, device_info($WWW, $sites, games_catalog_cached($WWW, $sites, $DATA)))], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -430,6 +553,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $target = (string)($_POST['site'] ?? '');
     $known = in_array($target, $sites, true);
     if (!hash_equals($_SESSION['csrf'], (string)($_POST['csrf'] ?? ''))) {
+        if (strpos($act, 'scan-') === 0) scan_json(['ok' => false, 'error' => 'Page expirée : recharge le panneau.']);
         $say('err', 'Formulaire expiré : recommence.');
     } elseif ($act === 'all-off' || $act === 'all-on' || $act === 'off' || $act === 'on') {
         $todo = [];
@@ -452,49 +576,73 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             journal($LOG, $m); $say('ok', $m . '.');
         } else $say('err', 'Impossible d’enregistrer le site par défaut (droits sur www/.htaccess ?).');
     } elseif ($act === 'message') {
-        $msg = trim(str_replace("\r", '', (string)($_POST['message'] ?? '')));
-        $msg = function_exists('mb_substr') ? mb_substr($msg, 0, 300) : substr($msg, 0, 300);
-        $conf['message'] = $msg;
+        $cut = function ($m) { $m = trim(str_replace("\r", '', (string)$m)); return function_exists('mb_substr') ? mb_substr($m, 0, 300) : substr($m, 0, 300); };
+        $conf['message'] = $cut($_POST['message'] ?? '');
+        $per = [];
+        foreach ((array)($_POST['messages'] ?? []) as $site => $m) if (in_array((string)$site, $sites, true) && $cut($m) !== '') $per[(string)$site] = $cut($m);
+        $conf['messages'] = $per;
         write_json($CONF, $conf);
-        sync_disabled_page($msg);
-        journal($LOG, $msg === '' ? 'Message de la page « site désactivé » retiré' : 'Message de la page « site désactivé » modifié');
-        $say('ok', 'Message enregistré.');
+        sync_file(__DIR__ . '/desactive.html', disabled_page($conf['message'], $per));
+        journal($LOG, 'Messages de la page « site désactivé » modifiés');
+        $say('ok', 'Messages enregistrés.');
     } elseif ($act === 'backup' && $known) {
         $name = preg_replace('/[^A-Za-z0-9._-]/', '_', $target) . '-donnees-' . date('Y-m-d-His') . '.zip';
         journal($LOG, 'Sauvegarde des données : ' . $target);
         session_write_close();
         if (zip_dir_stream("$WWW/$target/data", $name)) exit;
         $say('err', 'Sauvegarde impossible (extension PHP zip absente ou dossier data vide).');
-    } elseif ($act === 'scan') {
+    } elseif ($act === 'scan' || $act === 'scan-start') {
         $drives = list_drives();
         $conf['scan_drives'] = array_values(array_intersect($drives, array_map('strval', (array)($_POST['drives'] ?? []))));
-        $folders = [];
+        $folders = []; $bad = [];
         foreach (preg_split('/\r?\n/', (string)($_POST['folders'] ?? '')) as $f) {
             $f = trim($f, " \t\"'"); if ($f === '') continue;
-            if (@is_dir($f)) $folders[] = $f; else $say('err', 'Dossier introuvable : ' . $f);
+            if (@is_dir($f)) $folders[] = $f; else $bad[] = $f;
         }
         $conf['scan_folders'] = array_values(array_unique($folders));
         write_json($CONF, $conf);
         $roots = scan_roots($conf);
-        if (!$roots) { $say('err', 'Choisis au moins un disque ou un dossier à analyser.'); }
-        else {
+        $warn = $bad ? 'Dossier introuvable : ' . implode(', ', $bad) : '';
+        if (!$roots) {
+            if ($act === 'scan-start') scan_json(['ok' => false, 'error' => 'Choisis au moins un disque ou un dossier à analyser.' . ($warn ? ' ' . $warn : '')]);
+            $say('err', 'Choisis au moins un disque ou un dossier à analyser.');
+        } elseif ($act === 'scan-start') {
+            write_json($SCAN, scan_new($roots));
+            journal($LOG, 'Analyse des disques lancée : ' . implode(', ', $roots));
+            scan_json(['ok' => true, 'warn' => $warn]);
+        } else {                                              // sans JavaScript : tout en une fois
             session_write_close(); @set_time_limit(900); @ignore_user_abort(true);
-            $cat = games_catalog($WWW, $sites);
-            $old = read_json($GAMES)['games'] ?? [];
-            $r = scan_games($roots, $cat);
-            foreach ($old as $id => $e) {                       // les choix faits à la main sont gardés
-                if (!empty($e['ignored'])) $r['games'][$id] = ['ignored' => true];
-                elseif (!empty($e['manual']) && @is_file((string)$e['path'])) $r['games'][$id] = $e;
-            }
-            write_json($GAMES, ['scanned' => time(), 'roots' => $roots, 'duration' => $r['duration'], 'visited' => $r['visited'], 'complete' => $r['complete'], 'games' => $r['games']]);
+            $cat = games_catalog_cached($WWW, $sites, $DATA);
+            $st = scan_games($roots, $cat);
+            $r = scan_finish($st, $GAMES, $st['done']);
             $n = count(array_filter($r['games'], function ($e) { return !empty($e['path']); }));
             journal($LOG, "Analyse des disques : $n / " . count($cat) . ' jeux et utilitaires trouvés (' . $r['duration'] . ' s)');
             session_start();
-            $say('ok', "Analyse terminée : $n / " . count($cat) . ' trouvés en ' . $r['duration'] . ' s' . ($r['complete'] ? '.' : ' (arrêtée : trop longue, ajoute plutôt les dossiers des jeux).'));
+            if ($warn) $say('err', $warn);
+            else $say('ok', "Analyse terminée : $n / " . count($cat) . ' trouvés en ' . $r['duration'] . ' s' . ($st['done'] ? '.' : ' (arrêtée : trop longue, ajoute plutôt les dossiers des jeux).'));
         }
+    } elseif ($act === 'scan-step' || $act === 'scan-stop') {
+        // une étape d'environ 1 s ; verrou : deux onglets ne peuvent pas avancer la même analyse en même temps
+        $lk = @fopen($SCAN . '.lock', 'c');
+        if ($lk && !flock($lk, LOCK_EX | LOCK_NB)) scan_json(['ok' => true, 'busy' => true]);
+        $st = read_json($SCAN);
+        if (!$st || !isset($st['stack'])) scan_json(['ok' => false, 'error' => 'Aucune analyse en cours.']);
+        $cat = games_catalog_cached($WWW, $sites, $DATA);
+        if ($act === 'scan-step' && !$st['done']) { @set_time_limit(60); scan_step($st, $cat, 1.0); }
+        $out = ['ok' => true, 'done' => $st['done'] || $act === 'scan-stop', 'visited' => $st['visited'], 'dirs' => $st['dirs'], 'left' => count($st['stack']),
+            'found' => count($st['best']), 'total' => count($cat), 'cur' => $st['cur'], 'elapsed' => round($st['elapsed'], 1)];
+        if ($out['done']) {
+            $r = scan_finish($st, $GAMES, $st['done']);
+            @unlink($SCAN);
+            $n = count(array_filter($r['games'], function ($e) { return !empty($e['path']); }));
+            journal($LOG, ($st['done'] ? 'Analyse des disques terminée' : 'Analyse des disques arrêtée') . " : $n / " . count($cat) . ' trouvés (' . $r['duration'] . ' s)');
+            $say('ok', ($st['done'] ? 'Analyse terminée' : 'Analyse arrêtée') . " : $n / " . count($cat) . ' jeux et utilitaires trouvés en ' . $r['duration'] . ' s.');
+            $out['found'] = $n;
+        } else write_json($SCAN, $st);
+        scan_json($out);
     } elseif ($act === 'assoc' || $act === 'unassoc') {
         $id = (string)($_POST['game'] ?? '');
-        $cat = games_catalog($WWW, $sites);
+        $cat = games_catalog_cached($WWW, $sites, $DATA);
         $idx = read_json($GAMES); $idx += ['games' => []];
         if (!isset($cat[$id])) $say('err', 'Jeu inconnu.');
         elseif ($act === 'unassoc') {
@@ -522,7 +670,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 /* ---------- 5. page ---------- */
-$cat = games_catalog($WWW, $sites);
+$cat = games_catalog_cached($WWW, $sites, $DATA);
+$scanRunning = is_file($SCAN);
 $gidx = read_json($GAMES); $gidx += ['games' => [], 'scanned' => 0];
 $drives = list_drives();
 $selDrives = is_array($conf['scan_drives']) ? $conf['scan_drives'] : $drives;
@@ -622,6 +771,24 @@ dl.info{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0;font-s
 .glist summary{cursor:pointer;list-style:none}.glist summary::-webkit-details-marker{display:none}.glist summary:before{content:"▸ ";color:var(--accent)}.glist[open] summary:before{content:"▾ "}
 .grow{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.glist summary+.grow{border-top:0;margin-top:8px}
 .gname{flex:1;min-width:0}.gname code{word-break:break-all}.dot.off{background:var(--faint);box-shadow:none}
+.devwho{display:flex;flex-direction:column;min-width:140px}.devwho code{font-size:12px;color:var(--muted)}.tag.dl{color:var(--accent);border-color:rgba(122,162,255,.4)}.tag.warn{color:var(--warn);border-color:rgba(251,191,36,.45)}
+.scanprog{margin-top:14px;padding:12px 14px;border:1px solid var(--line2);border-radius:9px;background:var(--card2)}.scanprog code{word-break:break-all}
+.quota{height:8px;margin:10px 0;border-radius:6px;background:var(--line);overflow:hidden}.quota i{display:block;height:100%;background:var(--accent);border-radius:6px;transition:width .4s}
+.quota.busy i{background:linear-gradient(90deg,var(--accent),#a78bfa,var(--accent));background-size:200% 100%;animation:qb 1.4s linear infinite;min-width:6%}@keyframes qb{to{background-position:-200% 0}}
+.mod-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.mod-tabs button{padding:7px 14px;border-radius:8px;border:1px solid var(--line2);background:var(--card);color:var(--muted);font:600 13.5px var(--mono);cursor:pointer}.mod-tabs button.on{border-color:var(--accent);color:var(--accent)}
+.mod-flash{padding:10px 14px;border-radius:8px;margin:0 0 12px;font-weight:600}.mod-flash.ok{color:var(--ok);background:rgba(74,222,128,.08);border:1px solid rgba(74,222,128,.35)}.mod-flash.err{color:var(--err);background:rgba(248,113,113,.08);border:1px solid rgba(248,113,113,.35)}
+.mod-stats{margin-bottom:12px}.stat.alert{border-color:var(--warn)}.stat.alert b{color:var(--warn)}
+.mod-card{margin-bottom:12px}.mod-card h3{margin:0 0 10px;font-size:15px}.mod-card h4{margin:12px 0 6px;font-size:13.5px;color:var(--muted)}
+.mhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}.mhead h3{margin:0;flex:1}.mhead input{width:auto;min-width:180px}
+.mod-card input:not([type=checkbox]),.mod-dlg input:not([type=checkbox]){padding:8px 10px;border-radius:8px;border:1px solid var(--line2);background:var(--card2);color:var(--text);font:14px var(--sans)}
+.mod-card .grow{flex:1;min-width:140px}
+.mtable{display:flex;flex-direction:column}.mscroll{max-height:420px;overflow-y:auto}
+.mrow{display:flex;align-items:flex-start;gap:12px;padding:9px 0;border-top:1px solid var(--line)}.mrow:first-child{border-top:0}.mrow.pinned{background:rgba(251,191,36,.06)}
+.mmain{flex:1;min-width:0}.mmain p{margin:3px 0 0;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}.mmain .dot{display:inline-block;margin-right:6px;vertical-align:1px}
+.macts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex:none;max-width:55%}
+.mod-dlg{border:1px solid var(--line2);border-radius:12px;background:var(--card);color:var(--text);padding:20px;width:min(440px,92vw)}.mod-dlg::backdrop{background:rgba(0,0,0,.55)}
+.mod-dlg h3{margin:0 0 12px}.mod-dlg label{display:flex;flex-direction:column;gap:4px;margin-bottom:10px;font-size:13.5px;color:var(--muted)}.mod-dlg label.chk{flex-direction:row;color:var(--text)}
+@media(max-width:640px){.mrow{flex-wrap:wrap}.macts{max-width:none;justify-content:flex-start}}
 .assoc{display:flex;gap:8px;flex:0 1 380px}.assoc input{flex:1;min-width:0;padding:7px 10px;border-radius:8px;border:1px solid var(--line2);background:var(--card2);color:var(--text);font:13px var(--mono)}
 @media(max-width:640px){.grow{flex-wrap:wrap}.assoc{flex:1 1 100%}}
 @media(max-width:760px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2{grid-template-columns:1fr}.nav{display:none}}
@@ -633,7 +800,7 @@ dl.info{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0;font-s
   <div class="logo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><line x1="7" y1="7" x2="7.01" y2="7"/><line x1="7" y1="17" x2="7.01" y2="17"/></svg></div>
   <div class="brand">lan<span>-admin</span></div><span class="pill">PC serveur</span>
   <div class="sp"></div>
-  <nav class="nav"><a href="#sites">Sites</a><a href="#jeux">Jeux</a><a href="#acces">Accès joueurs</a><a href="#appareils">Appareils</a><a href="#serveur">Serveur</a></nav>
+  <nav class="nav"><a href="#sites">Sites</a><a href="#jeux">Jeux</a><a href="#moderation">Modération</a><a href="#acces">Accès joueurs</a><a href="#appareils">Appareils</a><a href="#serveur">Serveur</a></nav>
   <button class="tbtn" type="button" title="Mode clair / sombre" onclick="var d=document.documentElement,l=d.getAttribute('data-theme')!=='light';if(l)d.setAttribute('data-theme','light');else d.removeAttribute('data-theme');try{localStorage.setItem('annoeulan-theme',l?'light':'dark')}catch(e){}">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
   </button>
@@ -728,7 +895,13 @@ dl.info{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0;font-s
     <?php endif; ?>
     <label for="folders" style="display:block;margin-top:14px"><b>Dossiers en plus</b> <span class="muted small">(facultatif, un par ligne, ex. <code>E:\Jeux LAN</code>)</span></label>
     <textarea id="folders" name="folders" style="min-height:60px;margin-top:6px" placeholder="D:\Jeux"><?= h(implode("\n", (array)$conf['scan_folders'])) ?></textarea>
-    <div class="row"><button class="btn" name="act" value="scan" id="scan-btn">Analyser les disques</button><span class="muted small">Peut prendre une à deux minutes. Les dossiers Windows, Program Files et WAMP sont ignorés.</span></div>
+    <div class="row"><button class="btn" name="act" value="scan" id="scan-btn"<?= $scanRunning ? ' hidden' : '' ?>>Analyser les disques</button><span class="muted small">Se fait en arrière-plan, par petites étapes : la page reste utilisable. Les dossiers Windows, Program Files et WAMP sont ignorés.</span></div>
+    <div id="scan-prog" class="scanprog"<?= $scanRunning ? ' data-resume="1"' : ' hidden' ?>>
+      <div class="row" style="margin-top:0"><b id="scan-title">Analyse en cours…</b><span class="sp"></span><button type="button" class="btn ghost sm" id="scan-stop">Arrêter</button></div>
+      <div class="quota busy"><i id="scan-bar"></i></div>
+      <div class="muted small" id="scan-info">Préparation…</div>
+      <div class="muted small"><code id="scan-cur"></code></div>
+    </div>
   </form>
   <?php if ($cat): ?>
   <details class="card glist" style="margin-top:12px"<?= $gFound ? ' open' : '' ?>><summary><b>Trouvés (<?= count($gFound) ?>)</b> <span class="muted small">— proposés au téléchargement</span></summary>
@@ -747,6 +920,11 @@ dl.info{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0;font-s
     <?php endforeach; ?>
   </details>
   <?php endif; ?>
+
+  <h2 id="moderation">Modération</h2>
+  <p class="lead">Chat, pseudos, commentaires et fichiers des joueurs, site par site : sourdine ou exclusion temporaire, renommage, suppression, salons, mode lent, mots filtrés, signalements. Mis à jour toutes les 5 s.</p>
+  <?php $modSites = array_values(array_filter($sites, function ($s) use ($WWW) { return is_file("$WWW/$s/api/moderation.php"); })); ?>
+  <div id="mod" data-key="<?= h($KEY) ?>" data-sites="<?= h(json_encode($modSites)) ?>"><p class="muted">Chargement…</p></div>
 
   <h2 id="acces">Accès des joueurs</h2>
   <p class="lead">Adresses à donner aux joueurs (PC reliés au switch). Avec un site par défaut, l’adresse seule suffit.</p>
@@ -770,19 +948,26 @@ dl.info{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0;font-s
   </div>
 
   <h2>Page « site désactivé »</h2>
-  <p class="lead">Message ajouté sur la page que voient les joueurs quand un site est désactivé (facultatif).</p>
+  <p class="lead">Message affiché aux joueurs quand un site est désactivé (facultatif). La page se recharge toute seule dès que le site est réactivé. Un message propre à un site remplace le message général pour ce site.</p>
   <form method="post" class="card"><?= $hidden ?>
-    <textarea name="message" maxlength="300" placeholder="Ex. : Pause repas jusqu’à 20 h, le site revient après !"><?= h($conf['message']) ?></textarea>
-    <div class="row"><button class="btn" name="act" value="message">Enregistrer le message</button><a class="btn ghost" href="desactive.html" target="_blank">Voir la page ↗</a></div>
+    <label for="msg-all"><b>Message général</b></label>
+    <textarea id="msg-all" name="message" maxlength="300" style="margin-top:6px" placeholder="Ex. : Pause repas jusqu’à 20 h, le site revient après !"><?= h($conf['message']) ?></textarea>
+    <?php foreach ($sites as $s): ?>
+      <label for="msg-<?= h(md5($s)) ?>" style="display:block;margin-top:12px"><b><?= h($s) ?></b> <span class="muted small">(facultatif)</span></label>
+      <textarea id="msg-<?= h(md5($s)) ?>" name="messages[<?= h($s) ?>]" maxlength="300" style="min-height:50px;margin-top:6px" placeholder="Message général"><?= h($conf['messages'][$s] ?? '') ?></textarea>
+    <?php endforeach; ?>
+    <div class="row"><button class="btn" name="act" value="message">Enregistrer les messages</button><a class="btn ghost" href="desactive.html" target="_blank">Voir la page ↗</a></div>
   </form>
 
   <h2 id="appareils">Appareils connectés</h2>
-  <p class="lead">Autres appareils qui ont ouvert un site du serveur depuis <?= ACTIVE_MINUTES ?> minutes (mis à jour toutes les 15 s).</p>
-  <div id="devices"><?= devices_html($devices, $logFile) ?></div>
+  <p class="lead">Autres appareils qui ont utilisé un site du serveur depuis <?= ACTIVE_MINUTES ?> minutes, avec leur pseudo et leur dernier téléchargement (mis à jour toutes les 15 s). Une page restée ouverte compte comme active : le chat interroge le serveur en continu.</p>
+  <div id="devices"><?= devices_html($devices, $logFile, device_info($WWW, $sites, $cat)) ?></div>
 
   <h2 id="serveur">Serveur</h2>
   <div class="card">
     <dl class="info">
+      <?php $ver = function ($d) { $v = []; foreach (@file("$d/VERSION", FILE_IGNORE_NEW_LINES) ?: [] as $l) if (preg_match('/^\s*(\w+)\s*=\s*(.*?)\s*$/', $l, $m)) $v[$m[1]] = $m[2]; return $v; }; $pv = $ver(__DIR__); ?>
+      <dt>Versions</dt><dd>panneau <?= h($pv['version'] ?? '?') ?><?php foreach ($sites as $s): $sv = $ver("$WWW/$s"); if ($sv): ?> · <?= h($s) ?> <?= h($sv['version'] ?? '?') ?><?php endif; endforeach; ?></dd>
       <dt>Adresses de ce PC</dt><dd><?= $ips ? h(implode(', ', $ips)) : 'aucune' ?></dd>
       <dt>Dossier des sites</dt><dd><?= h($WWW) ?></dd>
       <dt>Apache</dt><dd><?= h(function_exists('apache_get_version') ? (string)apache_get_version() : ($_SERVER['SERVER_SOFTWARE'] ?? '?')) ?></dd>
@@ -805,8 +990,43 @@ document.addEventListener('click', function (e) {
   else { var a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); done(); } catch (x) {} a.remove(); }
 });
 document.addEventListener('click', function (e) { [].forEach.call(document.querySelectorAll('details.more[open]'), function (d) { if (!d.contains(e.target)) d.removeAttribute('open'); }); });
-var sf = document.getElementById('scan-form');
-if (sf) sf.addEventListener('submit', function () { var b = document.getElementById('scan-btn'); setTimeout(function () { b.disabled = true; b.textContent = 'Analyse en cours…'; }, 0); });
+/* analyse des disques par étapes (~1 s chacune) : la page reste fluide */
+(function () {
+  var sf = document.getElementById('scan-form'); if (!sf || !window.fetch) return;
+  var btn = document.getElementById('scan-btn'), box = document.getElementById('scan-prog'), stop = false;
+  var $ = function (id) { return document.getElementById(id); };
+  function post(act, extra) {
+    var b = new FormData(extra || undefined); b.set('act', act); b.set('csrf', sf.querySelector('[name=csrf]').value);
+    return fetch('./', { method: 'POST', body: b, cache: 'no-store' }).then(function (r) { return r.json(); });
+  }
+  function show(d) {
+    $('scan-info').textContent = d.found + ' / ' + d.total + ' trouvés · ' + d.dirs + ' dossiers et ' + d.visited + ' fichiers parcourus · ' + d.left + ' dossiers en attente · ' + d.elapsed + ' s';
+    $('scan-cur').textContent = d.cur || '';
+    $('scan-bar').style.width = Math.min(96, d.found / Math.max(1, d.total) * 100) + '%';
+  }
+  function step() {
+    post(stop ? 'scan-stop' : 'scan-step').then(function (d) {
+      if (!d.ok) { $('scan-title').textContent = d.error || 'Erreur'; btn.hidden = false; return; }
+      if (d.busy) return setTimeout(step, 700);
+      show(d);
+      if (d.done) { $('scan-title').textContent = 'Terminé : rechargement…'; $('scan-bar').style.width = '100%'; location.reload(); return; }
+      setTimeout(step, 60);
+    }).catch(function () { $('scan-title').textContent = 'Connexion interrompue, nouvelle tentative…'; setTimeout(step, 2000); });
+  }
+  function start() { box.hidden = false; btn.hidden = true; stop = false; step(); }
+  sf.addEventListener('submit', function (e) {
+    e.preventDefault();
+    btn.disabled = true;
+    post('scan-start', sf).then(function (d) {
+      btn.disabled = false;
+      if (!d.ok) { alert(d.error); return; }
+      if (d.warn) alert(d.warn);
+      $('scan-title').textContent = 'Analyse en cours…'; start();
+    }).catch(function () { btn.disabled = false; sf.submit(); });
+  });
+  $('scan-stop').addEventListener('click', function () { stop = true; $('scan-title').textContent = 'Arrêt…'; });
+  if (box.dataset.resume) start();                     // analyse commencée avant un rechargement : on reprend
+})();
 setInterval(function () {
   if (document.hidden) return;
   fetch('?part=devices', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
@@ -814,4 +1034,5 @@ setInterval(function () {
   }).catch(function () {});
 }, 15000);
 </script>
+<script src="moderation.js?v=1"></script>
 </body></html>

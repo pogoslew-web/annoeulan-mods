@@ -1,5 +1,5 @@
 @echo off
-rem Annoeu'LAN - installe le site dans WampServer (copie, acces reseau, pare-feu, redemarrage d'Apache).
+rem Annoeu'LAN - installe les sites (celui-ci et l autre s il est dans le meme dossier) et le panneau dans WampServer (copie, acces reseau, pare-feu, redemarrage d'Apache).
 cd /d "%~dp0"
 net session >nul 2>&1
 if errorlevel 1 (

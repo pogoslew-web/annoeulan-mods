@@ -4,9 +4,9 @@
 (function () {
   'use strict';
   var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-  var NAME_KEY = 'annoeulan-vote:name';
-  var myName = function () { try { return JSON.parse(localStorage.getItem(NAME_KEY) || '""') || ''; } catch (e) { return ''; } };
-  var setName = function (v) { try { localStorage.setItem(NAME_KEY, JSON.stringify(v)); } catch (e) {} };
+  // pseudo du site (js/core.js + api/pseudo.php) : un seul pseudo par appareil pour le chat, le vote, les tournois et les commentaires
+  var AL = window.AL;
+  var myName = function () { return AL ? AL.me().name : ''; };
   var online = false, isStatic = false, data = null, lastKey = '';
   var adminLinks = [].slice.call(document.querySelectorAll('a')).filter(function (a) { return /panel d.administration|^\s*Administration\s*$/i.test(a.textContent); });
 
@@ -15,9 +15,8 @@
   var showAdmin = function (on) { adminLinks.concat([].slice.call(document.querySelectorAll('[data-admin-sep]'))).forEach(function (a) { a.hidden = !on; a.style.display = on ? '' : 'none'; }); };
 
   function fetchSite(body) {
-    var opts = body ? { method: 'POST', body: body, cache: 'no-store' } : { cache: 'no-store' };
-    return fetch('site.php' + (body ? '' : '?t=' + Date.now()), opts).then(function (r) { return r.text(); }).then(function (t) {
-      var d = JSON.parse(t);
+    if (AL && AL.online) return Promise.reject(new Error('online'));
+    return (AL ? AL.api('site.php', body || null, body ? null : { query: { t: Date.now() } }) : Promise.reject(new Error('nocore'))).then(function (d) {
       if (!d || d.api !== 'annoeulan-site') throw new Error('nojson');
       return d;
     });
@@ -101,8 +100,10 @@
       };
       var setDl = function (enabled, text) {
         if (!dl) return;
-        dl.className = 'btn btn-download' + (enabled ? ' lan-only' : ' disabled');
-        dl.setAttribute('onclick', enabled ? "alert('Téléchargement disponible uniquement sur le réseau local de la LAN.');return false;" : 'return false;');
+        if (enabled) { delete card.dataset.alFile; delete dl.dataset.alFile; return; }   // « Télécharger » : décidé par la détection des fichiers (files)
+        dl.className = 'btn btn-download disabled';
+        dl.setAttribute('onclick', 'return false;');
+        dl.setAttribute('data-al-file', 'admin');
         dl.innerHTML = dlSvg + ' ' + text;
       };
       if (o.status === 'hidden') card.classList.add('al-hidden');
@@ -128,20 +129,21 @@
     [].forEach.call(document.querySelectorAll('.game-card'), function (card) {
       var dl = card.querySelector('.btn-download'); if (!dl) return;
       var id = gameId(card), o = over && over[id], size = found[id];
-      if (o && (o.status === 'soon' || o.status === 'off' || o.status === 'hidden')) return;   // choix de l'organisateur
+      if (o && (o.status === 'soon' || o.status === 'off' || o.status === 'hidden')) { dl.setAttribute('data-al-file', 'admin'); return; }   // choix de l'organisateur
       var k = size ? 'y' + size : 'n';
       if (card.dataset.alFile === k && dl.dataset.alFile === k) return;
       card.dataset.alFile = dl.dataset.alFile = k;
       dl.removeAttribute('onclick');
       if (size) {
         dl.className = 'btn btn-download';
-        dl.setAttribute('href', 'telecharger.php?jeu=' + encodeURIComponent(id));
+        dl.setAttribute('href', 'api/telecharger.php?jeu=' + encodeURIComponent(id));
         dl.setAttribute('download', '');
         dl.title = 'Télécharger depuis le serveur de la LAN (' + fmtSize(size) + ')';
         dl.innerHTML = dlSvg + ' Télécharger';
         card.classList.remove('missing');
         card.classList.remove('status-upcoming');
         [].forEach.call(card.querySelectorAll('.missing-badge, .status-badge-corner.sb-upcoming'), function (b) { b.remove(); });
+        var sb = card.querySelector('.size-badge'); if (sb) { if (!sb.dataset.orig) sb.dataset.orig = sb.textContent; sb.textContent = fmtSize(size); sb.title = 'Taille du fichier sur le serveur'; }   // taille réelle
       } else {
         dl.className = 'btn btn-download disabled';
         dl.setAttribute('href', '#');
@@ -149,8 +151,23 @@
         dl.setAttribute('onclick', 'return false;');
         dl.title = 'Ce jeu n’a pas été trouvé sur le PC serveur';
         dl.innerHTML = dlSvg + ' Absent du serveur';
+        var sb2 = card.querySelector('.size-badge'); if (sb2 && sb2.dataset.orig) sb2.textContent = sb2.dataset.orig;
       }
     });
+    document.documentElement.classList.remove('al-check');
+  }
+  /* site en ligne (ou serveur injoignable) : le téléchargement se fait pendant la LAN */
+  function offlineDownloads() {
+    [].forEach.call(document.querySelectorAll('.game-card .btn-download'), function (dl) {
+      if (dl.dataset.alFile === 'admin' || dl.classList.contains('disabled')) { dl.setAttribute('data-al-file', dl.dataset.alFile || 'admin'); return; }
+      dl.setAttribute('data-al-file', 'offline');
+      dl.className = 'btn btn-download lan-only';
+      dl.setAttribute('href', '#');
+      dl.setAttribute('onclick', "alert('Le téléchargement se fait pendant la LAN, sur le réseau du serveur : ouvre le site de la LAN.');return false;");
+      dl.title = 'Le téléchargement se fait depuis le serveur, pendant la LAN';
+      dl.innerHTML = dlSvg + ' Disponible pendant la LAN';
+    });
+    document.documentElement.classList.remove('al-check');
   }
 
   /* ---------- tournois ---------- */
@@ -185,7 +202,7 @@
         form = mine
           ? '<div class="al-t-row"><span class="al-t-ok">✓ Tu es inscrit·e sous « ' + esc(me) + ' »</span><button class="vt-btn vt-btn-ghost" data-unreg="' + esc(t.id) + '">Me désinscrire</button></div>'
           : full ? '<p class="al-t-full">Complet</p>'
-            : '<form class="al-t-row" data-reg="' + esc(t.id) + '"><input class="vt-input al-t-input" maxlength="24" placeholder="Ton pseudo" value="' + esc(me) + '" aria-label="Ton pseudo" required><button class="vt-btn">S’inscrire</button></form>';
+            : '<form class="al-t-row" data-reg="' + esc(t.id) + '">' + (me ? '<span class="vt-muted">Pseudo : <strong>' + esc(me) + '</strong></span>' : '') + '<button class="vt-btn">' + (me ? 'M’inscrire' : 'Choisir mon pseudo et m’inscrire') + '</button></form>';
       }
       return '<article class="al-t vt-card"><header class="vt-card-head"><h3>' + esc(t.name) + '</h3><span class="vt-pill ' + (t.status === 'open' ? 'open' : 'closed') + '">' + esc(ST[t.status] || t.status) + '</span></header><div class="vt-card-body">' +
         '<div class="al-t-meta">' + (t.game_name ? '<span>🎮 ' + (t.game ? '<a href="fiches/' + esc(t.game) + '.html">' + esc(t.game_name) + '</a>' : esc(t.game_name)) + '</span>' : '') +
@@ -200,17 +217,15 @@
   document.addEventListener('submit', function (e) {
     var f = e.target.closest('form[data-reg]'); if (!f) return;
     e.preventDefault();
-    var name = f.querySelector('input').value.trim(); if (!name) return;
-    send('register', f.dataset.reg, name);
+    if (!AL) return;
+    AL.ensureName('Pour t’inscrire au tournoi,').then(function (name) { if (name) send('register', f.dataset.reg, name); });
   });
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-unreg]'); if (!b) return;
     if (confirm('Te désinscrire de ce tournoi ?')) send('unregister', b.dataset.unreg, myName());
   });
   function send(action, tid, name) {
-    var body = new URLSearchParams({ action: action, tid: tid, name: name });
-    fetchSite(body).then(function (d) {
-      if (d.ok && action === 'register') setName(name);
+    fetchSite({ action: action, tid: tid, name: name }).then(function (d) {
       apply(d);
       if (!d.ok) { var m = document.querySelector('[data-msg="' + tid + '"]'); if (m) m.textContent = d.error || 'Erreur.'; }
     }).catch(function () { alert('Serveur de la LAN injoignable.'); });
@@ -321,10 +336,9 @@
       var f = e.target, jeu = f.jeu.value.trim(), name = f.pseudo.value.trim();
       if (!jeu) return say('Indique le nom du jeu.', false);
       var btn = f.querySelector('.sg-submit'); btn.disabled = true;
-      fetchSite(new URLSearchParams({ action: 'suggest', jeu: jeu, name: name })).then(function (d) {
+      fetchSite({ action: 'suggest', jeu: jeu, name: name }).then(function (d) {
         apply(d);
         if (d.ok) {
-          if (name) setName(name);
           f.jeu.value = ''; state.sort = 'new'; syncSort(); render();
           say('Merci ! « ' + jeu + ' » est ajouté à la liste. Les autres joueurs peuvent maintenant voter.', true);
           var first = listEl.querySelector('.sg-item'); if (first) first.classList.add('sg-new');
@@ -346,7 +360,7 @@
         var flip = function () { state.list.forEach(function (x) { if (x.id === sid) { x.voted = !x.voted; x.votes += x.voted ? 1 : -1; } }); };
         flip(); state.key = '';                            // affichage immédiat, confirmé par le serveur
         render();
-        fetchSite(new URLSearchParams({ action: 'sugg_vote', sid: sid })).then(function (d) {
+        fetchSite({ action: 'sugg_vote', sid: sid }).then(function (d) {
           apply(d);
           if (!d.ok) say(d.error || 'Vote impossible.', false);
         }).catch(function () { flip(); render(); say('Serveur de la LAN injoignable.', false); });
@@ -398,6 +412,7 @@
       setTimeout(load, document.hidden ? 60000 : 20000);
     }).catch(function () {
       if (online) return setTimeout(load, 60000);
+      offlineDownloads();
       loadStatic();
     });
   }
@@ -414,5 +429,6 @@
       next();
     }).catch(next);
   }
-  if (location.protocol !== 'file:') load();
+  if (AL) AL.onMe(function () { if (data && !isStatic) { tournaments(data.tournaments || []); if (SG) SG.update(Array.isArray(data.suggestions) ? data.suggestions : null, 'lan'); } });
+  if (location.protocol !== 'file:') load(); else offlineDownloads();
 })();

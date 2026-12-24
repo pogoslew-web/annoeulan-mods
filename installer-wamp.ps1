@@ -1,6 +1,8 @@
 ﻿<#
-  Annoeu'LAN — installation du site dans WampServer (lancé par installer-wamp.bat, en administrateur).
-  1. copie le site dans www\annoeulan-mods (les données de data\ déjà présentes sont conservées)
+  Annoeu'LAN — installation dans WampServer (lancé par installer-wamp.bat, en administrateur).
+  Un seul lancement installe ou met à jour TOUT ce qui est à côté : ce site, l'autre site s'il a été
+  téléchargé dans le même dossier (annoeulan-site-main / annoeulan-mods-main) et le panneau du serveur.
+  1. copie chaque site dans www\<dossier> (les données de data\ déjà présentes sont conservées)
   2. ouvre Apache aux autres appareils du réseau (Require local -> Require all granted, avec sauvegarde)
   3. autorise le port 80 dans le pare-feu Windows (réseaux privés)
   4. vérifie la configuration, redémarre Apache et teste le site
@@ -8,7 +10,7 @@
 #>
 param(
   [string]$Wamp = '',
-  [string]$Dossier = 'annoeulan-mods',
+  [string]$Dossier = '',      # par défaut : celui indiqué dans le fichier VERSION du site
   [switch]$SansPause,
   [switch]$Simulation        # tests : pas de pare-feu, de services ni de robocopy
 )
@@ -46,45 +48,83 @@ try {
   }
   Ok "WampServer trouve : $Wamp"
   $www = Join-Path $Wamp 'www'
-  $dest = Join-Path $www $Dossier
 
-  # ---------- 2. copie du site ----------
-  Etape "Copie du site dans $dest"
-  $exclusDossiers = @('.git', 'data', 'php', 'lan-admin')
-  # etat gere par le panneau lan-admin (site desactive, admin protegee) : conserve pendant la mise a jour
-  $htDest = Join-Path $dest '.htaccess'
-  $blocLanAdmin = ''
-  if (Test-Path $htDest) {
-    $old = [IO.File]::ReadAllText($htDest)
-    $m = [regex]::Match($old, '(?s)# >>> lan-admin.*?# <<< lan-admin\r?\n?')
-    if ($m.Success) { $blocLanAdmin = $m.Value }
+  # ---------- 2. sites a installer : celui-ci + l'autre s'il est a cote ----------
+  function Lire-Version($dir) {
+    $v = @{ dossier = ''; version = '?'; date = '' }
+    $f = Join-Path $dir 'VERSION'
+    if (Test-Path -LiteralPath $f) {
+      foreach ($l in [IO.File]::ReadAllLines($f)) { if ($l -match '^\s*(\w+)\s*=\s*(.*?)\s*$') { $v[$Matches[1]] = $Matches[2] } }
+    }
+    return $v
   }
-  $exclusFichiers = @('*.bat', '*.sh', '*.ps1', 'serveur-lan.php', '.gitattributes')
-  if ($Simulation) {
-    New-Item -ItemType Directory -Force -Path $dest | Out-Null
-    Get-ChildItem -LiteralPath $Site -Force | Where-Object {
-      $n = $_.Name
-      ($exclusDossiers -notcontains $n) -and -not ($exclusFichiers | Where-Object { $n -like $_ })
-    } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $dest -Recurse -Force }
-  } else {
-    $rc = @($Site, $dest, '/E', '/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP', '/XD') + ($exclusDossiers | ForEach-Object { Join-Path $Site $_ }) + @('/XF') + $exclusFichiers
-    & robocopy @rc | Out-Null
-    if ($LASTEXITCODE -ge 8) { throw "La copie a echoue (robocopy, code $LASTEXITCODE)." }
+  $sources = @()
+  $vSite = Lire-Version $Site
+  $sources += [pscustomobject]@{ Src = $Site; Dossier = $(if ($Dossier) { $Dossier } elseif ($vSite.dossier) { $vSite.dossier } else { Split-Path -Leaf $Site }); V = $vSite }
+  $parent = Split-Path -Parent $Site
+  if ($parent) {
+    Get-ChildItem -LiteralPath $parent -Directory -ErrorAction SilentlyContinue | Where-Object { $_.FullName -ne $Site } | ForEach-Object {
+      $v = Lire-Version $_.FullName
+      if ($v.dossier -and (Test-Path (Join-Path $_.FullName 'installer-wamp.ps1')) -and ($sources.Dossier -notcontains $v.dossier)) {
+        $sources += [pscustomobject]@{ Src = $_.FullName; Dossier = $v.dossier; V = $v }
+      }
+    }
   }
-  if (-not (Test-Path (Join-Path $dest 'index.html')) -or -not (Test-Path (Join-Path $dest 'chat.php'))) { throw 'La copie est incomplete.' }
-  New-Item -ItemType Directory -Force -Path (Join-Path $dest 'data') | Out-Null
-  # fichiers retires du site (ancienne administration en ligne)
-  foreach ($vieux in @('admin.js')) { $v = Join-Path $dest $vieux; if (Test-Path $v) { Remove-Item -LiteralPath $v -Force } }
-  if ($blocLanAdmin -and (Test-Path $htDest)) {
-    $neuf = [IO.File]::ReadAllText($htDest)
-    if ($neuf -notmatch '# >>> lan-admin') { [IO.File]::WriteAllText($htDest, $blocLanAdmin + $neuf) }
-    Info 'Reglages du panneau lan-admin conserves (site active/desactive, admin protegee).'
+  # anciens fichiers deplaces (css/, js/, api/) ou retires : supprimes de l'installation, les donnees restent
+  $obsoletes = @('admin.js', 'chat.php', 'site.php', 'vote.php', 'telecharger.php', 'content.js', 'chat.js', 'dl.js', 'vote.js', 'mobile-nav.js', 'theme-dev.js',
+    'content.css', 'chat.css', 'vote.css', 'mobile-nav.css', 'admin.css', 'theme-dev.css', 'admin-dev.css')
+  $installes = @()
+  foreach ($s in $sources) {
+    $dest = Join-Path $www $s.Dossier
+    $avant = Lire-Version $dest
+    Etape "Copie de $($s.Dossier) $($s.V.version) dans $dest"
+    $exclusDossiers = @('.git', 'data', 'php', 'lan-admin')
+    # etat gere par le panneau lan-admin (site desactive, admin protegee) : conserve pendant la mise a jour
+    $htDest = Join-Path $dest '.htaccess'
+    $blocLanAdmin = ''
+    if (Test-Path $htDest) {
+      $old = [IO.File]::ReadAllText($htDest)
+      $m = [regex]::Match($old, '(?s)# >>> lan-admin.*?# <<< lan-admin\r?\n?')
+      if ($m.Success) { $blocLanAdmin = $m.Value }
+    }
+    $exclusFichiers = @('*.bat', '*.sh', '*.ps1', 'serveur-lan.php', '.gitattributes')
+    if ($Simulation) {
+      New-Item -ItemType Directory -Force -Path $dest | Out-Null
+      Get-ChildItem -LiteralPath $s.Src -Force | Where-Object {
+        $n = $_.Name
+        ($exclusDossiers -notcontains $n) -and -not ($exclusFichiers | Where-Object { $n -like $_ })
+      } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $dest -Recurse -Force }
+    } else {
+      $rc = @($s.Src, $dest, '/E', '/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP', '/XD') + ($exclusDossiers | ForEach-Object { Join-Path $s.Src $_ }) + @('/XF') + $exclusFichiers
+      & robocopy @rc | Out-Null
+      if ($LASTEXITCODE -ge 8) { throw "La copie de $($s.Dossier) a echoue (robocopy, code $LASTEXITCODE)." }
+    }
+    if (-not (Test-Path (Join-Path $dest 'index.html')) -or -not (Test-Path (Join-Path $dest 'api\chat.php'))) { throw "La copie de $($s.Dossier) est incomplete." }
+    New-Item -ItemType Directory -Force -Path (Join-Path $dest 'data') | Out-Null
+    $retires = 0
+    foreach ($vieux in $obsoletes) { $v = Join-Path $dest $vieux; if (Test-Path -LiteralPath $v) { Remove-Item -LiteralPath $v -Force; $retires++ } }
+    if ($retires) { Info "$retires ancien(s) fichier(s) de l'ancienne organisation retire(s) (ranges dans css\, js\ et api\)." }
+    if ($blocLanAdmin -and (Test-Path $htDest)) {
+      $neuf = [IO.File]::ReadAllText($htDest)
+      if ($neuf -notmatch '# >>> lan-admin') { [IO.File]::WriteAllText($htDest, $blocLanAdmin + $neuf) }
+      Info 'Reglages du panneau lan-admin conserves (site active/desactive, admin protegee).'
+    }
+    Ok "$($s.Dossier) copie (les donnees deja presentes dans data\ sont conservees)."
+    $installes += [pscustomobject]@{ Nom = $s.Dossier; Avant = $avant.version; Apres = $s.V.version; Date = $s.V.date }
   }
-  Ok 'Site copie (les donnees deja presentes dans data\ sont conservees).'
 
   # ---------- 2b. panneau du serveur ----------
-  $srcPanel = Join-Path $Site 'lan-admin'
-  if (Test-Path $srcPanel) {
+  # panneau : la version la plus recente parmi les sites trouves
+  $srcPanel = ''; $vPanel = [version]'0.0.0'
+  foreach ($s in $sources) {
+    $p = Join-Path $s.Src 'lan-admin'
+    if (-not (Test-Path $p)) { continue }
+    $pv = Lire-Version $p; $num = [version]'0.0.1'
+    try { $num = [version]$pv.version } catch {}
+    if (-not $srcPanel -or $num -gt $vPanel) { $srcPanel = $p; $vPanel = $num }
+  }
+  $avantPanel = (Lire-Version (Join-Path $www 'lan-admin')).version
+  if ($srcPanel) {
     Etape 'Panneau du serveur (www\lan-admin)'
     $destPanel = Join-Path $www 'lan-admin'
     if ($Simulation) {
@@ -99,6 +139,7 @@ try {
     $htData = Join-Path $dataPanel '.htaccess'
     if (-not (Test-Path $htData)) { [IO.File]::WriteAllText($htData, "Require all denied`r`n") }
     Ok 'Panneau installe : http://localhost/lan-admin/ (uniquement sur ce PC).'
+    $installes += [pscustomobject]@{ Nom = 'lan-admin (panneau)'; Avant = $avantPanel; Apres = (Lire-Version $srcPanel).version; Date = (Lire-Version $srcPanel).date }
     if (-not $Simulation) {
       try {
         $bureau = [Environment]::GetFolderPath('Desktop')
@@ -175,12 +216,16 @@ try {
 
   # ---------- 6. test et adresses ----------
   Etape 'Verification'
+  $Dossier = $sources[0].Dossier
   $local = "http://localhost/$Dossier/"
   if (-not $Simulation) {
-    try {
-      $rep = Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 -Uri ($local + 'chat.php')
-      if ($rep.Content -match 'annoeulan-chat') { Ok 'Le chat, le vote et l''administration repondent.' } else { Alerte 'chat.php ne repond pas comme prevu : PHP est-il actif dans WAMP ?' }
-    } catch { Alerte "Le site ne repond pas sur $local : verifie que l'icone WAMP est verte." }
+    foreach ($s in $sources) {
+      $u = "http://localhost/$($s.Dossier)/"
+      try {
+        $rep = Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 -Uri ($u + 'api/chat.php')
+        if ($rep.Content -match 'annoeulan-chat') { Ok "$($s.Dossier) : le chat, les commentaires, le vote et l'administration repondent." } else { Alerte "$($s.Dossier) : api/chat.php ne repond pas comme prevu : PHP est-il actif dans WAMP ?" }
+      } catch { Alerte "Le site ne repond pas sur $u : verifie que l'icone WAMP est verte." }
+    }
     # premiere ouverture du panneau : il protege tout de suite les pages admin de TOUS les sites du serveur
     try {
       $pan = Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 -Uri 'http://localhost/lan-admin/'
@@ -201,10 +246,17 @@ try {
   }
   Write-Host ''
   Write-Host '  ======================================================' -ForegroundColor Green
-  Write-Host '    C''est pret ! Adresse a donner aux joueurs :' -ForegroundColor Green
-  foreach ($ip in $ips) { Write-Host "      http://$ip/$Dossier/" -ForegroundColor White }
+  Write-Host '    Versions installees :' -ForegroundColor Green
+  foreach ($i in $installes) {
+    $de = if ($i.Avant -and $i.Avant -ne '?' -and $i.Avant -ne $i.Apres) { " (avant : $($i.Avant))" } elseif ($i.Avant -eq $i.Apres) { ' (deja a jour)' } else { ' (nouvelle installation)' }
+    Write-Host ("      {0,-22} {1}{2}" -f $i.Nom, $i.Apres, $de) -ForegroundColor White
+  }
+  if ($sources.Count -lt 2) { Write-Host '    (pour installer aussi l''autre site, decompresse-le dans le meme dossier que celui-ci et relance)' -ForegroundColor DarkGray }
+  Write-Host '  ------------------------------------------------------' -ForegroundColor Green
+  Write-Host '    C''est pret ! Adresses a donner aux joueurs :' -ForegroundColor Green
+  foreach ($ip in $ips) { foreach ($s in $sources) { Write-Host "      http://$ip/$($s.Dossier)/" -ForegroundColor White } }
   if ($ips.Count -gt 1) { Write-Host "    (la premiere est celle du reseau de la box, en general la bonne)" -ForegroundColor DarkGray }
-  Write-Host "    Administration (sur CE PC uniquement) : http://localhost/$Dossier/admin.php" -ForegroundColor Green
+  foreach ($s in $sources) { Write-Host "    Administration de $($s.Dossier) (sur CE PC uniquement) : http://localhost/$($s.Dossier)/admin.php" -ForegroundColor Green }
   Write-Host "    Panneau du serveur (sur CE PC uniquement) : http://localhost/lan-admin/" -ForegroundColor Green
   if ($ips) { Write-Host "    A saisir dans Administration > Reglages > Adresse du serveur : $($ips[0])/$Dossier" -ForegroundColor Green }
   Write-Host '  ======================================================' -ForegroundColor Green

@@ -188,43 +188,28 @@ try {
         /* --- chat --- */
         case 'chat_toggle':
             $on = !empty($_POST['on']);
-            al_update('chat', function (&$d) use ($on) { $d['on'] = $on; });
+            al_chat_update(function (&$d) use ($on) { $d['on'] = $on; });
             al_log($on ? 'Chat ouvert' : 'Chat fermé');
             redirect(['p' => 'chat'], $on ? 'Chat ouvert.' : 'Chat fermé : plus personne ne peut écrire.');
         case 'chat_post':
-            $txt = al_text($_POST['text'] ?? '', 300);
-            if ($txt === '') redirect(['p' => 'chat'], 'Message vide.');
-            al_update('chat', function (&$d) use ($txt) {
-                $d += ['seq' => 0, 'on' => true, 'messages' => []];
-                $d['seq']++;
-                $d['messages'][] = ['id' => $d['seq'], 'name' => 'Organisation', 'text' => $txt, 'at' => time(), 'org' => true, 'by' => 'admin'];
-                $d['messages'] = array_slice($d['messages'], -200);
-            });
+            $ch = preg_replace('/[^a-z0-9_-]/', '', (string)($_POST['ch'] ?? 'annonces'));
+            if (al_chat_org($_POST['text'] ?? '', $ch) === false) redirect(['p' => 'chat'], 'Message vide.', 'err');
             redirect(['p' => 'chat'], 'Message envoyé dans le chat.');
         case 'chat_delete':
-        case 'chat_block':
+        case 'chat_pin':
             $mid = (int)($_POST['id'] ?? 0);
-            $who = '';
-            al_update('chat', function (&$d) use ($mid, $action, &$who) {
-                $d += ['messages' => [], 'blocked' => []];
-                foreach ($d['messages'] as $m) if ($m['id'] === $mid) $who = $m['by'] ?? '';
-                if ($action === 'chat_block' && $who && $who !== 'admin') {
-                    $d['blocked'][] = $who;
-                    $d['blocked'] = array_values(array_unique($d['blocked']));
-                    $d['messages'] = array_values(array_filter($d['messages'], function ($m) use ($who) { return ($m['by'] ?? '') !== $who; }));
-                } else {
-                    $d['messages'] = array_values(array_filter($d['messages'], function ($m) use ($mid) { return $m['id'] !== $mid; }));
-                }
-                $d['rev'] = ($d['rev'] ?? 0) + 1;
-            });
-            al_log($action === 'chat_block' ? 'Appareil bloqué dans le chat' : 'Message du chat supprimé');
-            redirect(['p' => 'chat'], $action === 'chat_block' ? 'Appareil bloqué et ses messages supprimés.' : 'Message supprimé.');
-        case 'chat_unblock':
-            al_update('chat', function (&$d) { $d['blocked'] = []; });
-            al_log('Blocages du chat levés');
-            redirect(['p' => 'chat'], 'Tous les appareils peuvent de nouveau écrire.');
+            if ($action === 'chat_pin') al_chat_update(function (&$d) use ($mid) { $d['pinned'] = $mid; });
+            else al_chat_update(function (&$d) use ($mid) { $d['messages'] = array_values(array_filter($d['messages'], function ($m) use ($mid) { return $m['id'] !== $mid; })); if ((int)$d['pinned'] === $mid) $d['pinned'] = 0; });
+            al_log($action === 'chat_pin' ? ($mid ? 'Message du chat épinglé' : 'Message désépinglé') : 'Message du chat supprimé');
+            redirect(['p' => 'chat'], $action === 'chat_pin' ? ($mid ? 'Message épinglé.' : 'Message désépinglé.') : 'Message supprimé.');
+        case 'chat_mute':
+            $dev = preg_replace('/[^a-f0-9]/', '', (string)($_POST['dev'] ?? ''));
+            if ($dev === '' || $dev === 'org') redirect(['p' => 'chat'], 'Joueur introuvable.', 'err');
+            al_sanction($dev, 'mute', max(1, min(1440, (int)($_POST['minutes'] ?? 15))));
+            al_log('Joueur mis en sourdine dans le chat');
+            redirect(['p' => 'chat'], 'Joueur en sourdine. Pour exclure, renommer ou lever : panneau du serveur, partie Modération.');
         case 'chat_clear':
-            al_update('chat', function (&$d) { $d['messages'] = []; $d['rev'] = ($d['rev'] ?? 0) + 1; });
+            al_chat_update(function (&$d) { $d['messages'] = []; $d['pinned'] = 0; });
             al_log('Chat effacé');
             redirect(['p' => 'chat'], 'Chat effacé.');
 
@@ -525,7 +510,11 @@ case 'rules':
 
 case 'games':
     $g = (array)$site['games'];
+    $files = al_available_files();
+    $dls = al_read('downloads');
+    $fmt = function ($b) { return $b >= 1073741824 ? number_format($b / 1073741824, 1, ',', ' ') . ' Go' : number_format(max(1, $b / 1048576), 0, ',', ' ') . ' Mo'; };
     $body .= '<section class="card"><h2>État des jeux</h2><p class="muted">Change la disponibilité affichée sur le site (badge et bouton de téléchargement), ajoute une note, ou masque un jeu. « Comme sur le site » garde l’état d’origine.</p>'
+        . '<p><span class="pill open">' . count(array_intersect_key($files, $catalog)) . ' / ' . count($catalog) . ' jeux trouvés sur les disques du serveur</span> <span class="muted small">Le bouton « Télécharger » n’apparaît que pour les jeux trouvés. Pour relancer la recherche ou associer un fichier : <a href="/lan-admin/#jeux">panneau du serveur, partie Jeux</a>.</span></p>'
         . '<input class="search" type="search" placeholder="Filtrer les jeux…" oninput="var q=this.value.toLowerCase();document.querySelectorAll(\'.game-row\').forEach(function(r){r.hidden=r.dataset.n.indexOf(q)<0})">';
     $rows = '';
     foreach (['lan' => 'Jeux LAN', 'solo' => 'Jeux solo'] as $cat => $label) {
@@ -533,7 +522,7 @@ case 'games':
         foreach ($catalog as $id => $c) {
             if ($c['cat'] !== $cat) continue;
             $o = $g[$id] ?? ['status' => '', 'note' => ''];
-            $rows .= '<div class="game-row' . ($o['status'] !== '' || $o['note'] !== '' ? ' changed' : '') . '" data-n="' . h(al_lower($c['name'])) . '"><div class="gname"><strong>' . h($c['name']) . '</strong><small>Sur le site : ' . h($ORIG[$c['state']] ?? $c['state']) . '</small></div>'
+            $rows .= '<div class="game-row' . ($o['status'] !== '' || $o['note'] !== '' ? ' changed' : '') . '" data-n="' . h(al_lower($c['name'])) . '"><div class="gname"><strong>' . h($c['name']) . '</strong><small>Sur le site : ' . h($c['state'] === 'missing' ? 'Disponible' : ($ORIG[$c['state']] ?? $c['state'])) . ' · ' . (isset($files[$id]) ? '<span class="ok-text">Sur le serveur (' . $fmt($files[$id]) . ')</span>' : '<span class="muted">Absent du serveur</span>') . ' · ' . (int)($dls[$id] ?? 0) . ' téléchargement' . ((int)($dls[$id] ?? 0) > 1 ? 's' : '') . '</small></div>'
                 . '<select name="games[' . h($id) . '][status]" aria-label="État de ' . h($c['name']) . '">' . opts($STATUS, $o['status']) . '</select>'
                 . '<input name="games[' . h($id) . '][note]" maxlength="140" placeholder="Note (facultatif)" value="' . h($o['note']) . '" aria-label="Note pour ' . h($c['name']) . '"></div>';
         }
@@ -558,23 +547,26 @@ case 'suggestions':
     break;
 
 case 'chat':
-    $chat = al_read('chat') + ['on' => true, 'messages' => [], 'presence' => [], 'blocked' => []];
-    $here = [];
-    foreach ($chat['presence'] as $pr) if (time() - $pr['at'] <= 30 && $pr['name'] !== '') $here[al_lower($pr['name'])] = $pr['name'];
-    $body .= '<section class="card"><h2>Chat de la LAN</h2><p class="muted">Le chat est accessible à tous les joueurs du réseau de la LAN, depuis le bouton « Chat » en bas à droite du site. Il n’existe pas sur le site en ligne.</p><p>'
+    $chat = al_chat_data();
+    $here = al_presence_list()['online'];
+    $chn = []; foreach ($chat['channels'] as $c) $chn[$c['id']] = $c['name'];
+    $opts = ''; foreach ($chn as $k => $v) $opts .= '<option value="' . h($k) . '"' . ($k === 'annonces' ? ' selected' : '') . '>' . h($v) . '</option>';
+    $body .= '<section class="card"><h2>Chat de la LAN</h2><p class="muted">Le chat est accessible à tous les joueurs du réseau de la LAN : bouton « Chat » en bas à droite du site, ou page <code>chat.html</code> (fenêtre à superposer au jeu). Il n’existe pas sur le site en ligne. Modération complète (exclusions, renommage, salons, mots filtrés, mode lent, commentaires, fichiers) : <a href="/lan-admin/#moderation">panneau du serveur</a>.</p><p>'
         . ($chat['on'] ? '<span class="pill open">Ouvert</span>' : '<span class="pill closed">Fermé</span>') . ' ' . count($here) . ' joueur' . (count($here) > 1 ? 's' : '') . ' sur le chat'
-        . ($here ? ' : ' . h(implode(', ', $here)) : '') . '</p><div class="row">'
+        . ($here ? ' : ' . h(implode(', ', $here)) : '') . ($chat['slow'] ? ' · mode lent ' . (int)$chat['slow'] . ' s' : '') . '</p><div class="row">'
         . $form('chat_toggle', '<input type="hidden" name="on" value="' . ($chat['on'] ? '' : '1') . '"><button class="btn ' . ($chat['on'] ? 'ghost' : '') . '">' . ($chat['on'] ? 'Fermer le chat' : 'Ouvrir le chat') . '</button>')
-        . ($chat['blocked'] ? $form('chat_unblock', '<button class="btn ghost">Débloquer ' . (count($chat['blocked']) > 1 ? 'les ' . count($chat['blocked']) . ' appareils bloqués' : 'l’appareil bloqué') . '</button>') : '')
+        . ($chat['pinned'] ? $form('chat_pin', '<input type="hidden" name="id" value="0"><button class="btn ghost">Désépingler</button>') : '')
         . ($chat['messages'] ? $form('chat_clear', '<button class="btn danger">Effacer tous les messages</button>', $confirm('Effacer tous les messages du chat ?')) : '') . '</div></section>';
-    $body .= '<section class="card"><h2>Écrire en tant qu’organisation</h2>' . $form('chat_post', '<div class="row"><input class="grow" name="text" maxlength="300" required placeholder="Ex. : Les pizzas sont arrivées !" aria-label="Message"><button class="btn">Envoyer</button></div>') . '</section>';
+    $body .= '<section class="card"><h2>Écrire en tant qu’organisation</h2>' . $form('chat_post', '<div class="row"><select name="ch" aria-label="Salon">' . $opts . '</select><input class="grow" name="text" maxlength="500" required placeholder="Ex. : Les pizzas sont arrivées !" aria-label="Message"><button class="btn">Envoyer</button></div>') . '</section>';
     $msgs = array_reverse($chat['messages']);
     $body .= '<section class="card"><h2>Derniers messages (' . count($msgs) . ')</h2>';
     if (!$msgs) $body .= '<p class="muted">Aucun message.</p>';
     foreach (array_slice($msgs, 0, 100) as $m) {
-        $body .= '<article class="item"><div><h3>' . h($m['name']) . (!empty($m['org']) ? ' <span class="pill open">Organisation</span>' : '') . ' <span class="muted small">' . date('d/m H:i', (int)$m['at']) . '</span></h3><p>' . h($m['text']) . '</p></div><div class="actions">'
+        $txt = $m['text'] !== '' ? $m['text'] : (!empty($m['inv']) ? 'Invitation : ' . $m['inv']['title'] : '');
+        $body .= '<article class="item"><div><h3>' . h($m['name']) . (!empty($m['org']) ? ' <span class="pill open">Organisation</span>' : '') . ((int)$chat['pinned'] === (int)$m['id'] ? ' <span class="pill">Épinglé</span>' : '') . ' <span class="muted small">' . h($chn[$m['ch']] ?? $m['ch']) . ' · ' . date('d/m H:i', (int)$m['at']) . '</span></h3><p>' . h($txt) . '</p></div><div class="actions">'
+            . $form('chat_pin', '<input type="hidden" name="id" value="' . (int)$m['id'] . '"><button class="btn ghost small">Épingler</button>')
             . $form('chat_delete', '<input type="hidden" name="id" value="' . (int)$m['id'] . '"><button class="btn ghost small">Supprimer</button>')
-            . (empty($m['org']) ? $form('chat_block', '<input type="hidden" name="id" value="' . (int)$m['id'] . '"><button class="btn danger small">Bloquer</button>', $confirm('Bloquer l’appareil de ' . $m['name'] . ' et supprimer tous ses messages ?')) : '')
+            . (empty($m['org']) && !empty($m['dev']) ? $form('chat_mute', '<input type="hidden" name="dev" value="' . h($m['dev']) . '"><input type="hidden" name="minutes" value="15"><button class="btn danger small">Sourdine 15 min</button>', $confirm('Empêcher ' . $m['name'] . ' d’écrire pendant 15 minutes ?')) : '')
             . '</div></article>';
     }
     $body .= '</section>';
@@ -685,5 +677,5 @@ function flash() {
 }
 function page_shell($title, $content) {
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex">'
-        . '<meta name="theme-color" content="#0b0e14"><title>' . h($title) . ' — Administration Annoeu\'LAN</title><link rel="stylesheet" href="admin.css"><link rel="stylesheet" href="admin-dev.css"><script src="theme-dev.js?v=2"></script></head><body>' . $content . '</body></html>';
+        . '<meta name="theme-color" content="#0b0e14"><title>' . h($title) . ' — Administration Annoeu\'LAN</title><link rel="stylesheet" href="css/admin.css?v=10"><link rel="stylesheet" href="css/admin-dev.css?v=10"><script src="js/theme-dev.js?v=10"></script></head><body>' . $content . '</body></html>';
 }

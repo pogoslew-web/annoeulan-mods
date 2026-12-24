@@ -26,6 +26,8 @@ Apache sert tous les joueurs en même temps : c'est la meilleure option pour une
    Le script copie le site dans `C:\wamp64\www\annoeulan-mods` (en gardant les données déjà présentes), ouvre Apache au réseau local (avec sauvegarde `httpd-vhosts.conf.avant-annoeulan`), autorise le port 80 dans le pare-feu, propose de passer le réseau en « Privé » s'il est « Public », vérifie la configuration, redémarre Apache, teste le site et affiche l'adresse à donner aux joueurs.
 4. Pour mettre le site à jour plus tard : télécharger la nouvelle version et relancer `installer-wamp.bat`.
 
+**Un seul installateur pour tout** : décompresser les deux sites dans le même dossier (par exemple `Téléchargements\annoeulan-site-main` et `Téléchargements\annoeulan-mods-main`) et lancer `installer-wamp.bat` de l'un ou de l'autre : il installe ou met à jour **les deux sites et le panneau** en une fois, retire les fichiers de l'ancienne organisation (rangés maintenant dans `css/`, `js/` et `api/`), garde toutes les données, puis affiche les versions installées (fichiers `VERSION`). Le panneau montre aussi ces versions (section *Serveur*).
+
 **Installation à la main**
 
 1. Copier le dossier du site dans `C:\wamp64\www\annoeulan-mods` (adresse : `http://IP-du-PC/annoeulan-mods/`).
@@ -54,9 +56,10 @@ Chacun garde ses propres données (chat, votes, inscriptions, code administrateu
 ### Panneau du serveur (lan-admin)
 
 L'installateur ajoute un panneau dans `www\lan-admin`, à ouvrir **sur le PC serveur uniquement** : **http://localhost/lan-admin/** (raccourci « Panneau LAN » sur le Bureau).
-- liste tous les sites du dossier `www` de WAMP ; **Désactiver / Réactiver** un site (ou tous d'un coup) : les autres PC voient une page « site désactivé » (avec un message au choix), le PC serveur le voit toujours ;
+- liste tous les sites du dossier `www` de WAMP ; **Désactiver / Réactiver** un site (ou tous d'un coup) : les autres PC voient une page « site désactivé » (message général ou propre à chaque site) qui **se recharge toute seule** dès que le site revient ; le PC serveur le voit toujours ;
+- une adresse inconnue (ex. `/annoeulan2`) affiche une page « introuvable » avec les liens vers les sites ouverts ;
 - **site par défaut** : `http://169.254.1.10/` ouvre directement le site choisi sur les autres PC ;
-- **appareils connectés** (d'après le journal d'Apache), **sauvegarde des données** d'un site en .zip, **réinitialisation du code admin** d'un site, adresses à donner aux joueurs, infos du serveur ;
+- **appareils connectés** (d'après le journal d'Apache) avec leur **pseudo** et leur **dernier jeu téléchargé**, **sauvegarde des données** d'un site en .zip, **réinitialisation du code admin** d'un site, adresses à donner aux joueurs, infos du serveur ;
 - les pages d'administration de chaque site (`admin*.php`, `admin*.html`…) ne s'ouvrent que sur le PC serveur.
 
 Tout passe par un bloc `# >>> lan-admin` en tête des `.htaccess` : Apache le relit à chaque visite, sans redémarrage. Une réinstallation conserve ces réglages.
@@ -67,22 +70,28 @@ Le bouton « Télécharger » n'est actif que si le jeu a été **trouvé sur le
 - Dans le panneau **http://localhost/lan-admin/** > *Jeux sur les disques* : coche les disques à parcourir (C:, D:…), ajoute éventuellement des dossiers, puis **Analyser les disques**.
 - Chaque jeu est reconnu par le nom d'archive attendu (fiche), sa taille exacte ou son nom (ex. `Halo 2.rar`, `Age.of.Empires.II.HD.v5.8.zip`). Les dossiers Windows, Program Files et WAMP sont ignorés.
 - Un jeu mal reconnu : **Retirer** ; un jeu non trouvé : indiquer son fichier à la main (**Associer**). Ces choix sont gardés aux analyses suivantes.
-- Les joueurs téléchargent via `telecharger.php` (réseau de la LAN uniquement, reprise possible si le téléchargement est coupé).
+- Les joueurs téléchargent via `api/telecharger.php` (réseau de la LAN uniquement, reprise possible si le téléchargement est coupé). Le site affiche la **taille réelle** du fichier ; pendant la vérification le bouton indique « Vérification… » ; un jeu absent affiche une note « pas encore sur le serveur, demande à l'orga » ; sur le site en ligne le bouton indique « Disponible pendant la LAN ».
+- L'analyse se fait **en arrière-plan par petites étapes** (barre de progression, dossier en cours, bouton Arrêter) : la page reste fluide et aucune limite de temps de PHP n'est atteinte. Le catalogue des jeux est mis en cache et relu seulement quand un `index.html` ou une fiche change.
 
 ## Onglet « Vote » (choisir le prochain jeu pendant une LAN)
 
-- **Sur le serveur de la LAN** : copier `vote.php`, `vote.js` et `vote.css` à côté de `index.php` / `index.html`.
+- **Sur le serveur de la LAN** : `api/vote.php`, `js/vote.js` et `css/vote.css` (installés par `installer-wamp.bat`).
+  Par défaut, le vote et le tirage ne proposent que les jeux téléchargeables sur le serveur (case « Inclure les jeux absents du serveur… » pour tout afficher).
   PHP doit pouvoir écrire dans un dossier `data/` (créé automatiquement) : l'état du vote y est gardé dans `data/vote-state.json.php`.
-  Chacun entre son pseudo dans l'onglet Vote ; le nombre de joueurs connectés filtre les jeux compatibles,
+  Chacun utilise son pseudo du site (le même que pour le chat et les commentaires) ; le nombre de joueurs connectés filtre les jeux compatibles,
   et le tirage au sort comme le vote sont partagés en direct sur tous les appareils.
 - **Sans serveur** (GitHub Pages, fichier ouvert en local) : l'onglet passe automatiquement en mode « un seul appareil »
   (nombre de joueurs réglé à la main, vote en se passant l'appareil).
 
-`mobile-nav.js` / `mobile-nav.css` : barre d'onglets en bas de l'écran sur téléphone (accueil et fiches).
+`js/mobile-nav.js` / `css/mobile-nav.css` : barre d'onglets en bas de l'écran sur téléphone (accueil et fiches).
 
 ## Panneau d'administration (LAN uniquement)
 
-Fichiers à copier sur le serveur LAN (à côté de `index.html`) : `admin.php`, `admin.css`, `site.php`, `content.js`, `content.css`, le dossier `lib/`, ainsi que `vote.php`, `vote.js`, `vote.css`.
+Organisation des fichiers (tout est copié par `installer-wamp.bat`) :
+- `index.html`, `fiches/`, `chat.html` (chat seul, à superposer au jeu), `admin.php` (administration, PC serveur uniquement) ;
+- `css/` (styles), `js/` (scripts : `core.js` identité et appels au serveur, `content.js`, `chat.js`, `comments.js`, `vote.js`, `dl.js`, `mobile-nav.js`) ;
+- `api/` (PHP appelé par les pages : `site.php`, `pseudo.php`, `chat.php`, `comments.php`, `fichier.php`, `vote.php`, `telecharger.php`, `superposer.php`, `moderation.php`) ;
+- `lib/` (fonctions communes, protégé), `data/` (données, protégé, créé tout seul), `assets/` (images), `content/` (contenu du site en ligne), `lan-admin/` (panneau du serveur).
 
 - PHP 7.4 ou plus récent, sans base de données. Le dossier `data/` est créé tout seul et doit être accessible en écriture par le serveur web.
 - Ouvrir `http://localhost/annoeulan-mods/admin.php` **sur le PC serveur** (l'administration n'est pas accessible depuis les autres PC). **Au premier passage, on choisit le code administrateur** (6 caractères minimum).
@@ -108,8 +117,23 @@ Toutes les images des jeux (bannières, jaquettes, captures) sont hébergées da
 ## Chat de la LAN
 
 - Sur le réseau de la LAN, un bouton **Chat** apparaît en bas à droite de l'accueil et des fiches (onglet « Chat » dans la barre du bas sur téléphone). Chacun choisit son pseudo (le même que pour le vote) et discute avec les autres joueurs. On peut mentionner quelqu'un avec `@pseudo`.
-- Le chat est géré par `chat.php` : messages dans `data/chat.json.php` (200 derniers), anti-flood, pseudos « Organisation » / « admin » réservés. Il n'apparaît pas sur le site en ligne.
+- Le chat est géré par `api/chat.php` : **salons** (Général, Cherche joueurs, Annonces réservé à l'organisation, et ceux ajoutés dans le panneau), réponses citées, réactions, modification et suppression de ses messages (15 min), signalement, message épinglé, liste des joueurs en ligne, « … écrit », invitations « Qui joue ? » (jeu, nombre de places, bouton « Je joue ! »), anti-flood et mode lent. Il n'apparaît pas sur le site en ligne (mode démo).
+- **Superposer le chat au jeu** : bouton « Superposer » dans le chat → fenêtre flottante (Picture-in-Picture quand le navigateur le permet), petite fenêtre séparée, ou fichier `chat-<site>.bat` qui ouvre le chat dans une fenêtre d'Edge/Chrome **toujours au premier plan** au-dessus du jeu (en mode fenêtré ou plein écran fenêtré). Page directe : `chat.html`.
 - Emojis : bouton 😊 à gauche du champ (avec les derniers utilisés), raccourcis `:)` `:D` `;)` `:P` `<3`… convertis automatiquement ; un message composé seulement d'emojis s'affiche en grand.
 - Son de notification (généré par le navigateur, aucun fichier) pour les nouveaux messages quand le chat est fermé ou l'onglet en arrière-plan, son distinct quand on est mentionné avec `@pseudo`. Bouton cloche dans l'en-tête du chat pour le couper ; le titre de l'onglet affiche le nombre de messages non lus.
 - Sur le site en ligne (GitHub Pages, sans serveur), le chat fonctionne en **mode démo**, avec un bouton « Tu es à la LAN ? » qui ouvre le site du serveur : messages gardés sur l'appareil et un robot, Annoeu’Bot, qui répond (pour essayer emojis, son et mentions). Pour forcer la démo ailleurs : `index.html?chat=demo`.
-- Panneau d'administration, onglet **Chat** : ouvrir ou fermer le chat, écrire en tant qu'organisation, supprimer un message, bloquer un appareil, tout effacer.
+- Panneau d'administration, onglet **Chat** : ouvrir ou fermer le chat, écrire en tant qu'organisation (dans le salon choisi), épingler ou supprimer un message, sourdine de 15 min, tout effacer. La modération complète est dans le panneau du serveur.
+
+## Pseudos
+
+Un pseudo par appareil **et par site** (le même pour le chat, le vote, les tournois, les suggestions et les commentaires), vérifié par le serveur : deux joueurs ne peuvent pas avoir le même (majuscules et accents comptent pour pareil), « Organisation », « admin »… sont réservés, 2 à 20 caractères. Un pseudo inutilisé pendant 30 jours redevient libre. L'appareil est reconnu par un identifiant aléatoire gardé dans le navigateur (`api/pseudo.php`).
+
+## Commentaires et fichiers (fiches des jeux)
+
+En bas de chaque fiche, section **Commentaires** (lien « Commentaires (n) » en haut de la fiche) : astuces, configs, sauvegardes, captures… Réponses, « Utile », modification (15 min) et suppression de ses commentaires, signalement, tri.
+- Dépôt de fichiers par glisser-déposer, coller ou bouton (5 par commentaire, 100 Mo chacun, 5 Go au total) : images, vidéos mp4/webm, zip/7z/rar, txt/cfg/ini/log/json/xml, pdf, sauvegardes et cartes de jeux. Envoi par morceaux de 1 Mo avec barre de progression. Les `.exe` et scripts sont refusés.
+- Les fichiers sont dans `data/uploads/` (inaccessible directement) et servis par `api/fichier.php` (images affichées, autres fichiers téléchargés).
+
+## Modération (panneau du serveur)
+
+Section **Modération** de http://localhost/lan-admin/ (PC serveur uniquement, protégée par une clé propre au panneau) : pour chaque site, joueurs en ligne, **sourdine** ou **exclusion** temporaire avec raison, levée, renommage ou retrait d'un pseudo, effacement des messages d'un joueur, salons (ajout, suppression, vider), mode lent, mots filtrés, message de l'organisation, épingler / supprimer des messages, commentaires et fichiers (ouvrir / fermer, supprimer, quota), **signalements** des joueurs. Toutes les actions sont notées dans le journal du site.

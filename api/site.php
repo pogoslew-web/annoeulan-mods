@@ -7,7 +7,7 @@
  *   POST action=suggest    jeu, name                 proposer un jeu
  *   POST action=sugg_vote  sid                       voter pour une suggestion (ou retirer son vote)
  */
-require __DIR__ . '/lib/annoeulan.php';
+require dirname(__DIR__) . '/lib/annoeulan.php';
 
 function public_site() {
     $s = al_site();
@@ -45,12 +45,17 @@ function public_site() {
         'admin' => al_is_admin(),
         'local' => al_is_server_local(al_client_ip()),   // PC serveur : affiche le lien « Administration »
         'files' => (object)al_available_files(),          // jeux trouvés sur les disques du serveur (panneau lan-admin)
+        'comments' => (object)(al_read('comments-index')['count'] ?? []),   // nombre de commentaires par fiche
     ];
 }
 
 $action = $_POST['action'] ?? '';
 if ($action === '') al_json(public_site());
 if (!al_is_lan_ip(al_client_ip())) al_json(['ok' => false, 'error' => 'Disponible uniquement sur le réseau de la LAN.'], 403);
+// Pseudo du site (api/pseudo.php) : le nom vient du serveur ; exclu par la modération = lecture seule
+$ME = al_me();
+if ($ME['banned']) al_json(['ok' => false, 'error' => al_write_block(false)] + public_site(), 403);
+$PSEUDO = $ME['name'] !== '' ? $ME['name'] : al_name($_POST['name'] ?? '');
 
 /* ---------- suggestions de jeux ---------- */
 if ($action === 'suggest' || $action === 'sugg_vote') {
@@ -65,7 +70,7 @@ if ($action === 'suggest' || $action === 'sugg_vote') {
                 foreach ($list as $g) if (al_lower(preg_replace('/[^\p{L}\p{N}]+/u', '', $g['jeu'])) === $key) return 'Ce jeu est déjà proposé : vote pour lui dans la liste.';
                 $mine = count(array_filter($list, function ($g) use ($me) { return ($g['by'] ?? '') === $me && ($g['at'] ?? 0) > time() - 3600; }));
                 if ($mine >= 3) return 'Tu as déjà proposé 3 jeux cette heure-ci : laisse la place aux autres !';
-                $list[] = ['id' => 's_' . time() . '_' . random_int(100, 999), 'jeu' => $jeu, 'pseudo' => al_name($_POST['name'] ?? ''),
+                $list[] = ['id' => 's_' . time() . '_' . random_int(100, 999), 'jeu' => $jeu, 'pseudo' => $GLOBALS['PSEUDO'],
                            'votes' => 1, 'at' => time(), 'status' => '', 'voters' => [$me], 'by' => $me];
             } else {
                 $sid = preg_replace('/[^a-z0-9_]/', '', (string)($_POST['sid'] ?? ''));
@@ -93,7 +98,7 @@ if ($action === 'suggest' || $action === 'sugg_vote') {
 }
 
 $tid = preg_replace('/[^a-f0-9]/', '', (string)($_POST['tid'] ?? ''));
-$name = al_name($_POST['name'] ?? '');
+$name = $PSEUDO;
 if ($name === '') al_json(['ok' => false, 'error' => 'Indique ton pseudo.'], 400);
 
 try {

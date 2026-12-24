@@ -11,7 +11,7 @@
   var DEMO = /(^|\.)github\.io$/.test(location.hostname) || /[?&]chat=demo\b/.test(location.search), DEMO_KEY = 'annoeulan-chat:demo', BOT = 'Annoeu’Bot';
   if (DEMO) SEEN_KEY += '-demo';
   // adresse du serveur de la LAN (affichée sur l'accueil, modifiable dans l'administration)
-  var lanUrl = function () { var e = document.querySelector('.srv-ip'), ip = (e && e.textContent.trim()) || ls.get('annoeulan-chat:lan-ip', '') || '169.254.1.10/annoeulan'; if (e) ls.set('annoeulan-chat:lan-ip', ip); return 'http://' + ip.replace(/^https?:\/\//, '').replace(/\/+$/, '').replace(/\/index\.html$/, '') + '/'; };
+  var lanUrl = function () { var e = document.querySelector('.srv-ip'), ip = (e && e.textContent.trim()) || ls.get('annoeulan-chat:lan-ip', '') || '169.254.1.10/annoeulan-mods'; if (e) ls.set('annoeulan-chat:lan-ip', ip); return 'http://' + ip.replace(/^https?:\/\//, '').replace(/\/+$/, '').replace(/\/index\.html$/, '') + '/'; };
   var cid = ls.get(CID_KEY, null);
   if (!cid) { cid = 'c' + Math.random().toString(36).slice(2) + Date.now().toString(36); ls.set(CID_KEY, cid); }
   var name = function () { return String(ls.get(NAME_KEY, '') || ''); };

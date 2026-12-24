@@ -23,23 +23,32 @@ Apache sert tous les joueurs en même temps : c'est la meilleure option pour une
 1. Installer WampServer (https://wampserver.aviatechno.net/ ou https://sourceforge.net/projects/wampserver/), le lancer une fois et attendre que l'icône soit verte.
 2. Télécharger le site (sur GitHub : « Code » → « Download ZIP ») et le décompresser.
 3. Double-cliquer sur **`installer-wamp.bat`** et accepter la demande d'administrateur (si Windows affiche « Windows a protégé votre ordinateur » : « Informations complémentaires » → « Exécuter quand même »).
-   Le script copie le site dans `C:\wamp64\www\annoeulan` (en gardant les données déjà présentes), ouvre Apache au réseau local (avec sauvegarde `httpd-vhosts.conf.avant-annoeulan`), autorise le port 80 dans le pare-feu, propose de passer le réseau en « Privé » s'il est « Public », vérifie la configuration, redémarre Apache, teste le site et affiche l'adresse à donner aux joueurs.
+   Le script copie le site dans `C:\wamp64\www\annoeulan-mods` (en gardant les données déjà présentes), ouvre Apache au réseau local (avec sauvegarde `httpd-vhosts.conf.avant-annoeulan`), autorise le port 80 dans le pare-feu, propose de passer le réseau en « Privé » s'il est « Public », vérifie la configuration, redémarre Apache, teste le site et affiche l'adresse à donner aux joueurs.
 4. Pour mettre le site à jour plus tard : télécharger la nouvelle version et relancer `installer-wamp.bat`.
 
 **Installation à la main**
 
-1. Copier le dossier du site dans `C:\wamp64\www\annoeulan` (adresse : `http://IP-du-PC/annoeulan/`).
+1. Copier le dossier du site dans `C:\wamp64\www\annoeulan-mods` (adresse : `http://IP-du-PC/annoeulan-mods/`).
    Pour l'avoir directement sur `http://IP-du-PC/`, copier plutôt le contenu du dossier dans `C:\wamp64\www\` et renommer le `index.php` de WAMP qui s'y trouve (par exemple en `index-wamp.php`), sinon c'est la page d'accueil de WAMP qui s'affiche.
 2. Ouvrir l'accès aux autres appareils : clic gauche sur l'icône WAMP → Apache → `httpd-vhosts.conf`, et dans le bloc `<VirtualHost *:80>` de `localhost`, remplacer `Require local` par `Require all granted`. Enregistrer, puis clic gauche sur l'icône → « Redémarrer les services ».
 3. Si Windows demande l'autorisation du pare-feu pour Apache (`httpd.exe`), cocher « Réseaux privés ».
 4. Trouver l'adresse IP du PC (`ipconfig` dans une invite de commandes, ligne « Adresse IPv4 ») et la donner aux joueurs. Administration : la même adresse + `admin.php`.
-5. Dans l'administration (Réglages → Adresse du serveur affichée), saisir l'adresse, avec le sous-dossier s'il y en a un (ex. `169.254.1.10/annoeulan`).
+5. Dans l'administration (Réglages → Adresse du serveur affichée), saisir l'adresse, avec le sous-dossier s'il y en a un (ex. `169.254.1.10/annoeulan-mods`).
 
 PHP 7.4 ou plus (toutes les versions de WAMP 3) ; aucun réglage PHP à changer. Les dossiers `data/` et `lib/` sont protégés par leurs fichiers `.htaccess`.
 
 Linux / macOS : `sh lancer-serveur-lan.sh` (port 8080 par défaut). Un serveur Apache ou Nginx avec PHP 7.4+ fonctionne aussi : il suffit d'y copier le dossier.
 
 Astuce : donner une adresse IP fixe au PC serveur dans la box (bail DHCP réservé) et l'indiquer dans l'administration (Réglages → Adresse du serveur affichée) : c'est elle que le site affiche et vers laquelle pointe le bouton « Tu es à la LAN ? » du chat en ligne.
+
+
+### Les deux sites sur le même serveur
+
+Ce site (annoeulan-mods) s'installe dans `www\annoeulan-mods`, l'ancien (annoeulan-site) dans `www\annoeulan` : les deux cohabitent dans le même WAMP.
+- ancien site : `http://169.254.1.10/annoeulan/`
+- ce site : `http://169.254.1.10/annoeulan-mods/`
+
+Chacun garde ses propres données (chat, votes, inscriptions, code administrateur).
 
 ## Onglet « Vote » (choisir le prochain jeu pendant une LAN)
 
@@ -57,7 +66,7 @@ Astuce : donner une adresse IP fixe au PC serveur dans la box (bail DHCP réserv
 Fichiers à copier sur le serveur LAN (à côté de `index.html`) : `admin.php`, `admin.css`, `site.php`, `content.js`, `content.css`, le dossier `lib/`, ainsi que `vote.php`, `vote.js`, `vote.css`.
 
 - PHP 7.4 ou plus récent, sans base de données. Le dossier `data/` est créé tout seul et doit être accessible en écriture par le serveur web.
-- Ouvrir `http://169.254.1.10/annoeulan/admin.php` depuis un PC du réseau local. **Au premier passage, on choisit le code administrateur** (6 caractères minimum).
+- Ouvrir `http://169.254.1.10/annoeulan-mods/admin.php` depuis un PC du réseau local. **Au premier passage, on choisit le code administrateur** (6 caractères minimum).
 - Le panneau refuse toute connexion venant de l'extérieur du réseau local. Après 5 codes faux, l'appareil est bloqué 5 minutes.
 - Ce qu'on peut gérer : bandeau d'annonce, actualités, règles, tournois (inscriptions, places, vainqueur), statut et note de chaque jeu (dispo, bientôt, bug, masqué…), votes et tirages (clore, annuler, retirer un joueur, réserver les votes à l'organisateur), IP du serveur, date de la prochaine LAN, sauvegarde/restauration en JSON et journal des actions.
 - Code oublié : supprimer `data/admin.json.php` sur le serveur, puis rouvrir `admin.php` pour en choisir un nouveau.

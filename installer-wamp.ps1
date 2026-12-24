@@ -1,13 +1,13 @@
 ﻿<#
   Annoeu'LAN — installation du site dans WampServer (lancé par installer-wamp.bat, en administrateur).
-  1. copie le site dans www\annoeulan (les données de data\ déjà présentes sont conservées)
+  1. copie le site dans www\annoeulan-mods (les données de data\ déjà présentes sont conservées)
   2. ouvre Apache aux autres appareils du réseau (Require local -> Require all granted, avec sauvegarde)
   3. autorise le port 80 dans le pare-feu Windows (réseaux privés)
   4. vérifie la configuration, redémarre Apache et teste le site
 #>
 param(
   [string]$Wamp = '',
-  [string]$Dossier = 'annoeulan',
+  [string]$Dossier = 'annoeulan-mods',
   [switch]$SansPause,
   [switch]$Simulation        # tests : pas de pare-feu, de services ni de robocopy
 )

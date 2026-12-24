@@ -241,7 +241,7 @@
         + '<div class="grid2"><section class="card"><h2>Annonce rapide</h2>' + announceForm(true) + '</section>'
         + '<section class="card"><h2>Dernières publications</h2><div id="history"><p class="muted">Chargement…</p></div>'
         + '<p class="muted small">Chaque modification est enregistrée dans le dépôt GitHub : l’historique complet reste consultable sur GitHub.</p></section></div>'
-        + '<section class="card"><h2>Bon à savoir</h2><p class="muted">Sur le site en ligne, les joueurs ne peuvent pas s’inscrire eux-mêmes aux tournois ni voter ensemble (il n’y a pas de serveur) : ajoute les inscrits ici. Pendant la LAN, le serveur ' + esc(site.settings.server_ip || '169.254.1.10/annoeulan') + ' a son propre panneau (admin.php) avec inscriptions et votes en direct.</p></section>';
+        + '<section class="card"><h2>Bon à savoir</h2><p class="muted">Sur le site en ligne, les joueurs ne peuvent pas s’inscrire eux-mêmes aux tournois ni voter ensemble (il n’y a pas de serveur) : ajoute les inscrits ici. Pendant la LAN, le serveur ' + esc(site.settings.server_ip || '169.254.1.10/annoeulan-mods') + ' a son propre panneau (admin.php) avec inscriptions et votes en direct.</p></section>';
     },
     announce: function () {
       var a = site.announcement;
@@ -358,7 +358,7 @@
       return '<section class="card"><h2>Réglages du site</h2><form data-f="settings">'
         + '<label>Nom de la LAN (facultatif)<input name="lan_name" maxlength="80" value="' + esc(s.lan_name) + '" placeholder="Ex. : Annoeu’LAN #12"></label>'
         + '<div class="row"><label class="grow">Date de la prochaine LAN<input type="date" name="next_lan" value="' + esc(s.next_lan) + '"></label>'
-        + '<label class="grow">Adresse du serveur affichée<input name="server_ip" maxlength="100" value="' + esc(s.server_ip) + '" placeholder="169.254.1.10/annoeulan (vide = inchangée)"></label></div>'
+        + '<label class="grow">Adresse du serveur affichée<input name="server_ip" maxlength="100" value="' + esc(s.server_ip) + '" placeholder="169.254.1.10/annoeulan-mods (vide = inchangée)"></label></div>'
         + '<button class="btn">Enregistrer</button></form></section>'
         + '<section class="card"><h2>Changer le code</h2><form data-f="code"><label>Code actuel<input type="password" name="old" required autocomplete="current-password"></label>'
         + '<div class="row"><label class="grow">Nouveau code<input type="password" name="new" minlength="6" required autocomplete="new-password"></label><label class="grow">Confirmer<input type="password" name="confirm" minlength="6" required autocomplete="new-password"></label></div>'

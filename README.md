@@ -50,6 +50,16 @@ Ce site (annoeulan-mods) s'installe dans `www\annoeulan-mods`, l'ancien (annoeul
 
 Chacun garde ses propres données (chat, votes, inscriptions, code administrateur).
 
+
+### Panneau du serveur (lan-admin)
+
+L'installateur ajoute un panneau dans `www\lan-admin`, à ouvrir **sur le PC serveur uniquement** : **http://localhost/lan-admin/** (raccourci « Panneau LAN » sur le Bureau).
+- liste tous les sites du dossier `www` de WAMP ;
+- **Désactiver / Réactiver** un site (ou tous d'un coup) : les autres PC voient une page « site désactivé », le PC serveur le voit toujours ;
+- les pages d'administration de chaque site (`admin*.php`, `admin*.html`…) ne s'ouvrent que sur le PC serveur (`http://localhost/…/admin.php`).
+
+Tout passe par un bloc `# >>> lan-admin` en tête du `.htaccess` de chaque site : Apache le relit à chaque visite, sans redémarrage. Une réinstallation du site conserve ce réglage.
+
 ## Onglet « Vote » (choisir le prochain jeu pendant une LAN)
 
 - **Sur le serveur de la LAN** : copier `vote.php`, `vote.js` et `vote.css` à côté de `index.php` / `index.html`.
@@ -66,7 +76,7 @@ Chacun garde ses propres données (chat, votes, inscriptions, code administrateu
 Fichiers à copier sur le serveur LAN (à côté de `index.html`) : `admin.php`, `admin.css`, `site.php`, `content.js`, `content.css`, le dossier `lib/`, ainsi que `vote.php`, `vote.js`, `vote.css`.
 
 - PHP 7.4 ou plus récent, sans base de données. Le dossier `data/` est créé tout seul et doit être accessible en écriture par le serveur web.
-- Ouvrir `http://169.254.1.10/annoeulan-mods/admin.php` depuis un PC du réseau local. **Au premier passage, on choisit le code administrateur** (6 caractères minimum).
+- Ouvrir `http://localhost/annoeulan-mods/admin.php` **sur le PC serveur** (l'administration n'est pas accessible depuis les autres PC). **Au premier passage, on choisit le code administrateur** (6 caractères minimum).
 - Le panneau refuse toute connexion venant de l'extérieur du réseau local. Après 5 codes faux, l'appareil est bloqué 5 minutes.
 - Ce qu'on peut gérer : bandeau d'annonce, actualités, règles, tournois (inscriptions, places, vainqueur), statut et note de chaque jeu (dispo, bientôt, bug, masqué…), votes et tirages (clore, annuler, retirer un joueur, réserver les votes à l'organisateur), IP du serveur, date de la prochaine LAN, sauvegarde/restauration en JSON et journal des actions.
 - Code oublié : supprimer `data/admin.json.php` sur le serveur, puis rouvrir `admin.php` pour en choisir un nouveau.

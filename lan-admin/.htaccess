@@ -1,0 +1,7 @@
+# Panneau LAN : uniquement sur le PC serveur (http://localhost/lan-admin/)
+Require local
+ErrorDocument 403 /lan-admin/admin-local.html
+# pages affichées aux joueurs quand un site est désactivé ou qu'une page admin est demandée
+<FilesMatch "^(desactive|admin-local)\.html$">
+  Require all granted
+</FilesMatch>

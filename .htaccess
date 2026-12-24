@@ -1,2 +1,8 @@
 # Autorise les autres PC du reseau LAN (WAMP bloque par defaut avec "Require local")
 Require all granted
+
+# Administration : uniquement sur le PC serveur (http://localhost/...)
+<FilesMatch "^admin.*\.(php|html|js|css)$">
+  Require local
+  ErrorDocument 403 /lan-admin/admin-local.html
+</FilesMatch>

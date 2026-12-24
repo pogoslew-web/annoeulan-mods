@@ -1,7 +1,7 @@
 <?php
 /*
  * Annoeu'LAN — panneau d'administration.
- * Accessible uniquement depuis le réseau local (adresses privées), protégé par un code.
+ * Accessible uniquement depuis le PC serveur lui-même (http://localhost/...), protégé par un code.
  * Le code est choisi à la première ouverture ; pour le réinitialiser, supprimer data/admin.json.php sur le serveur.
  */
 require __DIR__ . '/lib/annoeulan.php';
@@ -26,11 +26,11 @@ function redirect($q, $msg = '', $type = 'ok') {
 function post($k, $d = '') { return $_POST[$k] ?? $d; }
 function fr_date($ts) { return date('d/m/Y H:i', (int)$ts); }
 
-/* ---------- 1. réseau local uniquement ---------- */
+/* ---------- 1. PC serveur uniquement ---------- */
 $ip = al_client_ip();
-if (!al_is_lan_ip($ip)) {
+if (!al_is_server_local($ip)) {
     http_response_code(403);
-    page_shell('Accès refusé', '<div class="card narrow center"><h1>Accès refusé</h1><p>Le panneau d’administration n’est accessible que depuis le réseau local de la LAN.</p><p class="muted">Adresse détectée : ' . h($ip) . '</p><a class="btn ghost" href="index.html">Retour au site</a></div>');
+    page_shell('Accès refusé', '<div class="card narrow center"><h1>Accès refusé</h1><p>Le panneau d’administration n’est accessible que <strong>sur le PC serveur</strong>, à l’adresse <code>http://localhost/…/admin.php</code>.</p><p class="muted">Adresse détectée : ' . h($ip) . '</p><a class="btn ghost" href="index.html">Retour au site</a></div>');
     exit;
 }
 

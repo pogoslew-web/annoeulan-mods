@@ -4,6 +4,7 @@
   2. ouvre Apache aux autres appareils du réseau (Require local -> Require all granted, avec sauvegarde)
   3. autorise le port 80 dans le pare-feu Windows (réseaux privés)
   4. vérifie la configuration, redémarre Apache et teste le site
+  5. installe le panneau du serveur dans www\lan-admin (activer / désactiver les sites, admin réservée au PC serveur)
 #>
 param(
   [string]$Wamp = '',
@@ -49,7 +50,15 @@ try {
 
   # ---------- 2. copie du site ----------
   Etape "Copie du site dans $dest"
-  $exclusDossiers = @('.git', 'data', 'php')
+  $exclusDossiers = @('.git', 'data', 'php', 'lan-admin')
+  # etat gere par le panneau lan-admin (site desactive, admin protegee) : conserve pendant la mise a jour
+  $htDest = Join-Path $dest '.htaccess'
+  $blocLanAdmin = ''
+  if (Test-Path $htDest) {
+    $old = [IO.File]::ReadAllText($htDest)
+    $m = [regex]::Match($old, '(?s)# >>> lan-admin.*?# <<< lan-admin\r?\n?')
+    if ($m.Success) { $blocLanAdmin = $m.Value }
+  }
   $exclusFichiers = @('*.bat', '*.sh', '*.ps1', 'serveur-lan.php', '.gitattributes')
   if ($Simulation) {
     New-Item -ItemType Directory -Force -Path $dest | Out-Null
@@ -64,7 +73,40 @@ try {
   }
   if (-not (Test-Path (Join-Path $dest 'index.html')) -or -not (Test-Path (Join-Path $dest 'chat.php'))) { throw 'La copie est incomplete.' }
   New-Item -ItemType Directory -Force -Path (Join-Path $dest 'data') | Out-Null
+  if ($blocLanAdmin -and (Test-Path $htDest)) {
+    $neuf = [IO.File]::ReadAllText($htDest)
+    if ($neuf -notmatch '# >>> lan-admin') { [IO.File]::WriteAllText($htDest, $blocLanAdmin + $neuf) }
+    Info 'Reglages du panneau lan-admin conserves (site active/desactive, admin protegee).'
+  }
   Ok 'Site copie (les donnees deja presentes dans data\ sont conservees).'
+
+  # ---------- 2b. panneau du serveur ----------
+  $srcPanel = Join-Path $Site 'lan-admin'
+  if (Test-Path $srcPanel) {
+    Etape 'Panneau du serveur (www\lan-admin)'
+    $destPanel = Join-Path $www 'lan-admin'
+    if ($Simulation) {
+      New-Item -ItemType Directory -Force -Path $destPanel | Out-Null
+      Get-ChildItem -LiteralPath $srcPanel -Force | Where-Object { $_.Name -ne 'data' } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $destPanel -Recurse -Force }
+    } else {
+      & robocopy $srcPanel $destPanel /E /R:1 /W:1 /NFL /NDL /NJH /NJS /NP /XD (Join-Path $srcPanel 'data') | Out-Null
+      if ($LASTEXITCODE -ge 8) { throw "La copie du panneau a echoue (robocopy, code $LASTEXITCODE)." }
+    }
+    $dataPanel = Join-Path $destPanel 'data'
+    New-Item -ItemType Directory -Force -Path $dataPanel | Out-Null
+    $htData = Join-Path $dataPanel '.htaccess'
+    if (-not (Test-Path $htData)) { [IO.File]::WriteAllText($htData, "Require all denied`r`n") }
+    Ok 'Panneau installe : http://localhost/lan-admin/ (uniquement sur ce PC).'
+    if (-not $Simulation) {
+      try {
+        $bureau = [Environment]::GetFolderPath('Desktop')
+        if ($bureau) {
+          [IO.File]::WriteAllText((Join-Path $bureau 'Panneau LAN.url'), "[InternetShortcut]`r`nURL=http://localhost/lan-admin/`r`n")
+          Ok 'Raccourci « Panneau LAN » ajoute sur le Bureau.'
+        }
+      } catch { Info 'Raccourci du Bureau non cree.' }
+    }
+  }
 
   # ---------- 3. acces depuis le reseau ----------
   Etape 'Ouverture d''Apache aux autres appareils du reseau'
@@ -137,22 +179,31 @@ try {
       $rep = Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 -Uri ($local + 'chat.php')
       if ($rep.Content -match 'annoeulan-chat') { Ok 'Le chat, le vote et l''administration repondent.' } else { Alerte 'chat.php ne repond pas comme prevu : PHP est-il actif dans WAMP ?' }
     } catch { Alerte "Le site ne repond pas sur $local : verifie que l'icone WAMP est verte." }
+    # premiere ouverture du panneau : il protege tout de suite les pages admin de TOUS les sites du serveur
+    try {
+      $pan = Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 -Uri 'http://localhost/lan-admin/'
+      if ($pan.Content -match 'Sites du serveur') { Ok 'Panneau du serveur actif : pages admin de tous les sites reservees a ce PC.' }
+    } catch { Alerte 'Le panneau http://localhost/lan-admin/ ne repond pas.' }
   }
   $ips = @()
   try {
     # d'abord la carte reliee a la box (passerelle par defaut), puis les autres (cartes virtuelles…)
     $gw = @(Get-NetIPConfiguration -ErrorAction Stop | Where-Object { $_.IPv4DefaultGateway } | ForEach-Object { $_.IPv4Address.IPAddress })
-    $all = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | Where-Object { $_.IPAddress -notmatch '^(127\.|169\.254\.)' } | Select-Object -ExpandProperty IPAddress)
-    $ips = @($gw + ($all | Where-Object { $gw -notcontains $_ }))
+    $all = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | Where-Object { $_.IPAddress -notmatch '^127\.' } | Select-Object -ExpandProperty IPAddress)
+    # LAN sans box : adresses 169.254.x.x (fixe 169.254.1.10 conseillee), placees apres les autres
+    $autres = @($all | Where-Object { $gw -notcontains $_ -and $_ -notmatch '^169\.254\.' })
+    $apipa = @($all | Where-Object { $gw -notcontains $_ -and $_ -match '^169\.254\.' } | Sort-Object { if ($_ -eq '169.254.1.10') { 0 } else { 1 } })
+    $ips = @($gw + $autres + $apipa)
   } catch {
-    $ips = @([Net.Dns]::GetHostAddresses([Net.Dns]::GetHostName()) | Where-Object { $_.AddressFamily -eq 'InterNetwork' -and $_.ToString() -notmatch '^(127\.|169\.254\.)' } | ForEach-Object { $_.ToString() })
+    $ips = @([Net.Dns]::GetHostAddresses([Net.Dns]::GetHostName()) | Where-Object { $_.AddressFamily -eq 'InterNetwork' -and $_.ToString() -notmatch '^127\.' } | ForEach-Object { $_.ToString() })
   }
   Write-Host ''
   Write-Host '  ======================================================' -ForegroundColor Green
   Write-Host '    C''est pret ! Adresse a donner aux joueurs :' -ForegroundColor Green
   foreach ($ip in $ips) { Write-Host "      http://$ip/$Dossier/" -ForegroundColor White }
   if ($ips.Count -gt 1) { Write-Host "    (la premiere est celle du reseau de la box, en general la bonne)" -ForegroundColor DarkGray }
-  Write-Host "    Administration : la meme adresse + admin.php" -ForegroundColor Green
+  Write-Host "    Administration (sur CE PC uniquement) : http://localhost/$Dossier/admin.php" -ForegroundColor Green
+  Write-Host "    Panneau du serveur (sur CE PC uniquement) : http://localhost/lan-admin/" -ForegroundColor Green
   if ($ips) { Write-Host "    A saisir dans Administration > Reglages > Adresse du serveur : $($ips[0])/$Dossier" -ForegroundColor Green }
   Write-Host '  ======================================================' -ForegroundColor Green
   if (-not $Simulation) { Start-Process $local }

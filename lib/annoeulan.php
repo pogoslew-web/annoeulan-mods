@@ -75,6 +75,20 @@ function al_client_ip() {
     return $_SERVER['REMOTE_ADDR'] ?? '';
 }
 
+/** Vrai si la requête vient du PC serveur lui-même (localhost ou une de ses propres adresses). */
+function al_is_server_local($ip) {
+    if ($ip === '') return false;
+    if (strpos($ip, '::ffff:') === 0) $ip = substr($ip, 7);
+    if ($ip === '::1' || strpos($ip, '127.') === 0) return true;
+    $own = [];
+    if (!empty($_SERVER['SERVER_ADDR'])) $own[] = $_SERVER['SERVER_ADDR'];
+    if (!empty($_SERVER['LOCAL_ADDR'])) $own[] = $_SERVER['LOCAL_ADDR'];
+    $hn = @gethostname();
+    if ($hn) { $l = @gethostbynamel($hn); if (is_array($l)) $own = array_merge($own, $l); }
+    foreach ($own as $o) { if (strpos($o, '::ffff:') === 0) $o = substr($o, 7); if ($o === $ip) return true; }
+    return false;
+}
+
 /** Vrai si l'adresse appartient à un réseau privé (LAN) ou à la machine elle-même. */
 function al_is_lan_ip($ip) {
     if ($ip === '') return false;

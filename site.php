@@ -44,6 +44,7 @@ function public_site() {
                        'lan_name' => $s['settings']['lan_name'], 'vote_admin_only' => (bool)$s['settings']['vote_admin_only']],
         'admin' => al_is_admin(),
         'local' => al_is_server_local(al_client_ip()),   // PC serveur : affiche le lien « Administration »
+        'files' => (object)al_available_files(),          // jeux trouvés sur les disques du serveur (panneau lan-admin)
     ];
 }
 

@@ -114,6 +114,45 @@
     });
   }
 
+  /* ---------- jeux présents sur le serveur : « Télécharger » seulement si le fichier a été trouvé ---------- */
+  var gameId = function (card) {
+    var a = card.querySelector('a[href^="fiches/"]');
+    if (a) return a.getAttribute('href').replace(/^fiches\//, '').replace(/\.html$/, '');
+    var n = (card.getAttribute('data-name') || '').toLowerCase();
+    if (n.normalize) n = n.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return 'util-' + n.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  };
+  var fmtSize = function (b) { return b >= 1073741824 ? (b / 1073741824).toFixed(1).replace('.0', '') + ' Go' : Math.max(1, Math.round(b / 1048576)) + ' Mo'; };
+  function files(found, over) {
+    if (!found || typeof found !== 'object') return;
+    [].forEach.call(document.querySelectorAll('.game-card'), function (card) {
+      var dl = card.querySelector('.btn-download'); if (!dl) return;
+      var id = gameId(card), o = over && over[id], size = found[id];
+      if (o && (o.status === 'soon' || o.status === 'off' || o.status === 'hidden')) return;   // choix de l'organisateur
+      var k = size ? 'y' + size : 'n';
+      if (card.dataset.alFile === k && dl.dataset.alFile === k) return;
+      card.dataset.alFile = dl.dataset.alFile = k;
+      dl.removeAttribute('onclick');
+      if (size) {
+        dl.className = 'btn btn-download';
+        dl.setAttribute('href', 'telecharger.php?jeu=' + encodeURIComponent(id));
+        dl.setAttribute('download', '');
+        dl.title = 'Télécharger depuis le serveur de la LAN (' + fmtSize(size) + ')';
+        dl.innerHTML = dlSvg + ' Télécharger';
+        card.classList.remove('missing');
+        card.classList.remove('status-upcoming');
+        [].forEach.call(card.querySelectorAll('.missing-badge, .status-badge-corner.sb-upcoming'), function (b) { b.remove(); });
+      } else {
+        dl.className = 'btn btn-download disabled';
+        dl.setAttribute('href', '#');
+        dl.removeAttribute('download');
+        dl.setAttribute('onclick', 'return false;');
+        dl.title = 'Ce jeu n’a pas été trouvé sur le PC serveur';
+        dl.innerHTML = dlSvg + ' Absent du serveur';
+      }
+    });
+  }
+
   /* ---------- tournois ---------- */
   var ST = { open: 'Inscriptions ouvertes', closed: 'Inscriptions fermées', running: 'En cours', done: 'Terminé' };
   function fmtDate(s) {
@@ -341,6 +380,7 @@
       games(d.games);
       if (d.settings && d.settings.server_ip) [].forEach.call(document.querySelectorAll('.srv-ip'), function (e) { e.textContent = d.settings.server_ip; });
     }
+    files(d.files, d.games);
     tournaments(d.tournaments || []);
     if (SG) SG.update(Array.isArray(d.suggestions) ? d.suggestions : null, isStatic ? 'readonly' : 'lan');
     document.dispatchEvent(new CustomEvent('annoeulan:site', { detail: d }));

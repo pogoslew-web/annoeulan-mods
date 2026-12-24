@@ -291,3 +291,31 @@ function al_log($msg) {
         $d = array_slice($d, 0, 300);
     });
 }
+
+/* ---------- jeux présents sur le serveur (détectés par le panneau www/lan-admin) ---------- */
+
+/** Index écrit par http://localhost/lan-admin/ (analyse des disques) : id du jeu => chemin du fichier. */
+function al_files_index() {
+    static $idx = null;
+    if ($idx !== null) return $idx;
+    $f = dirname(AL_ROOT) . '/lan-admin/data/jeux.json.php';
+    $d = is_file($f) ? al_decode((string)@file_get_contents($f)) : [];
+    return $idx = (is_array($d['games'] ?? null) ? $d['games'] : []);
+}
+
+/** Fichier téléchargeable d'un jeu, seulement s'il est toujours présent sur le disque. */
+function al_game_file($id) {
+    $e = al_files_index()[$id] ?? null;
+    if (!is_array($e) || empty($e['path'])) return null;
+    $p = (string)$e['path'];
+    if (!@is_file($p) || !@is_readable($p)) return null;
+    $size = @filesize($p);
+    return ['path' => $p, 'size' => $size === false ? 0 : $size, 'name' => basename(str_replace('\\', '/', $p))];
+}
+
+/** Jeux disponibles au téléchargement : id => taille en octets. */
+function al_available_files() {
+    $out = [];
+    foreach (array_keys(al_files_index()) as $id) { $f = al_game_file($id); if ($f) $out[$id] = $f['size']; }
+    return $out;
+}

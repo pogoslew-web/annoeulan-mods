@@ -61,6 +61,7 @@ $WWW = dirname(__DIR__);
 $DATA = __DIR__ . '/data';
 $LOG = $DATA . '/journal.json.php';
 $CONF = $DATA . '/config.json.php';
+$GAMES = $DATA . '/jeux.json.php';      // lu aussi par les sites (lib/annoeulan.php) pour proposer les téléchargements
 
 function read_json(string $file): array {
     if (!is_file($file)) return [];
@@ -84,7 +85,7 @@ function journal(string $file, ?string $line = null): array {
     return $l;
 }
 function config(string $file): array {
-    return read_json($file) + ['default_site' => '', 'message' => ''];
+    return read_json($file) + ['default_site' => '', 'message' => '', 'scan_drives' => null, 'scan_folders' => []];
 }
 
 function list_sites(string $www): array {
@@ -261,6 +262,138 @@ function human(float $b): string {
     return '';
 }
 
+/* ---------- jeux sur les disques : catalogue des sites + analyse ---------- */
+const GAME_ARCHIVES = ['zip', 'rar', '7z', 'iso', 'tar', 'gz', 'tgz', 'bz2', 'xz', 'cab'];
+const GAME_INSTALLERS = ['exe', 'msi'];
+const SKIP_DIRS = ['windows', 'program files', 'program files (x86)', 'programdata', '$recycle.bin', 'system volume information',
+    'recovery', 'perflogs', 'msocache', 'appdata', '$windows.~bt', '$windows.~ws', 'windows.old', '$sysreset', '$winreagent',
+    'documents and settings', 'config.msi', 'node_modules', '.git', 'wamp64', 'wamp', 'proc', 'sys', 'dev', 'run'];
+const STOP_WORDS = ['the', 'of', 'a', 'an', 'de', 'du', 'des', 'le', 'la', 'les', 'et', 'and', 'pilote', 'edition'];
+
+function slug_id(string $s): string {
+    $s = strtolower(strtr($s, ['é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e', 'à' => 'a', 'â' => 'a', 'î' => 'i', 'ï' => 'i', 'ô' => 'o', 'ù' => 'u', 'û' => 'u', 'ç' => 'c', 'É' => 'e']));
+    return trim((string)preg_replace('/[^a-z0-9]+/', '-', $s), '-');
+}
+/** Mots d'un nom de jeu ou de fichier : « Age.of.Empires.II.HD » -> age of empires 2 hd */
+function name_tokens(string $s): array {
+    $s = html_entity_decode($s, ENT_QUOTES, 'UTF-8');
+    $s = (string)preg_replace('/([a-z])([A-Z])/', '$1 $2', $s);
+    $s = slug_id($s);
+    $s = (string)preg_replace('/([a-z])([0-9])|([0-9])([a-z])/', '$1$3-$2$4', $s);
+    $s = (string)preg_replace('/([a-z])([0-9])|([0-9])([a-z])/', '$1$3-$2$4', $s);
+    $roman = ['ii' => '2', 'iii' => '3', 'iv' => '4', 'vi' => '6', 'vii' => '7', 'viii' => '8', 'ix' => '9'];
+    $out = [];
+    foreach (explode('-', $s) as $t) if ($t !== '') $out[] = $roman[$t] ?? $t;
+    return $out;
+}
+/** Jeux et utilitaires proposés par les sites (cartes de index.html). */
+function games_catalog(string $www, array $sites): array {
+    $cat = [];
+    foreach ($sites as $site) {
+        $html = (string)@file_get_contents("$www/$site/index.html");
+        if ($html === '') continue;
+        $cards = preg_split('/<div class="game-card[ "]/', $html); array_shift($cards);
+        foreach ($cards as $c) {
+            if (!preg_match('/class="[^"]*btn-download/', $c)) continue;
+            preg_match('/data-name="([^"]*)"/', $c, $dn);
+            preg_match('/<h2[^>]*>(.*?)<\/h2>/s', $c, $h2);
+            $name = trim(html_entity_decode(strip_tags($h2[1] ?? ($dn[1] ?? '')), ENT_QUOTES, 'UTF-8'));
+            if ($name === '') continue;
+            $expect = '';
+            if (preg_match('/href="fiches\/([a-z0-9._-]+)\.html"/', $c, $m)) {
+                $id = $m[1]; $kind = 'jeu';
+                $fiche = (string)@file_get_contents("$www/$site/fiches/$id.html");
+                if (preg_match('/récupérer <code>([^<]+)<\/code>/u', $fiche, $e)) $expect = html_entity_decode($e[1], ENT_QUOTES, 'UTF-8');
+            } else { $id = 'util-' . slug_id(html_entity_decode($dn[1] ?? $name, ENT_QUOTES, 'UTF-8')); $kind = 'utilitaire'; }
+            $size = preg_match('/data-size="(\d+)"/', $c, $sz) ? (int)$sz[1] : 0;
+            $main = preg_split('/\s*[:–]\s*|\s+-\s+/u', $name)[0];
+            $req = array_values(array_diff(name_tokens($main), STOP_WORDS)) ?: name_tokens($name);
+            if ($kind !== 'jeu') { $w = array_values(array_filter($req, function ($t) { return !ctype_digit($t); })); if ($w) $req = $w; }   // « Winrar 5.30 » : la version est facultative
+            if (isset($cat[$id])) { $cat[$id]['sites'][] = $site; continue; }
+            $cat[$id] = ['id' => $id, 'name' => $name, 'kind' => $kind, 'size' => $size, 'expect' => $expect, 'req' => array_values(array_unique($req)), 'sites' => [$site]];
+        }
+    }
+    uasort($cat, function ($a, $b) { return [$a['kind'] !== 'jeu', strtolower($a['name'])] <=> [$b['kind'] !== 'jeu', strtolower($b['name'])]; });
+    return $cat;
+}
+function list_drives(): array {
+    if (DIRECTORY_SEPARATOR !== '\\') return [];
+    $d = [];
+    foreach (range('C', 'Z') as $l) if (@is_dir("$l:\\")) $d[] = $l;
+    return $d;
+}
+function scan_roots(array $conf): array {
+    $roots = [];
+    $drives = list_drives();
+    $sel = is_array($conf['scan_drives'] ?? null) ? $conf['scan_drives'] : $drives;
+    foreach ($drives as $l) if (in_array($l, $sel, true)) $roots[] = "$l:\\";
+    foreach ((array)($conf['scan_folders'] ?? []) as $f) if ($f !== '' && @is_dir($f)) $roots[] = $f;
+    return array_values(array_unique($roots));
+}
+/** Parcourt les dossiers et associe à chaque jeu son archive (nom attendu, taille exacte ou nom du jeu). */
+function scan_games(array $roots, array $cat, int $maxDepth = 7, int $maxSeconds = 600): array {
+    $t0 = microtime(true); $visited = 0; $cands = [];
+    $bySize = []; $byExpect = [];
+    foreach ($cat as $g) { if ($g['size'] > 0) $bySize[$g['size']][] = $g['id']; if ($g['expect'] !== '') $byExpect[strtolower($g['expect'])][] = $g['id']; }
+    $stack = [];
+    foreach ($roots as $r) $stack[] = [rtrim($r, '/\\'), 0];
+    while ($stack) {
+        if (microtime(true) - $t0 > $maxSeconds) break;
+        [$dir, $depth] = array_pop($stack);
+        $h = @opendir($dir === '' || substr($dir, -1) === ':' ? $dir . DIRECTORY_SEPARATOR : $dir);
+        if (!$h) continue;
+        $parent = name_tokens(basename(str_replace('\\', '/', $dir)));
+        while (($e = readdir($h)) !== false) {
+            if ($e === '.' || $e === '..') continue;
+            $visited++;
+            $p = $dir . DIRECTORY_SEPARATOR . $e;
+            $dot = strrpos($e, '.');
+            $ext = $dot === false ? '' : strtolower(substr($e, $dot + 1));
+            $isArch = in_array($ext, GAME_ARCHIVES, true); $isInst = in_array($ext, GAME_INSTALLERS, true);
+            if (!$isArch && !$isInst) {
+                if ($depth < $maxDepth && $e[0] !== '.' && $e[0] !== '$' && !in_array(strtolower($e), SKIP_DIRS, true) && @is_dir($p) && !@is_link($p)) $stack[] = [$p, $depth + 1];
+                continue;
+            }
+            if (preg_match('/\.part0*[2-9]\d*\.rar$|\.part\d*[1-9]\d+\.rar$/i', $e)) continue;    // suites d'archives en plusieurs parties
+            $base = $dot === false ? $e : substr($e, 0, $dot);
+            $hits = [];
+            foreach ($byExpect[strtolower($e)] ?? [] as $id) $hits[$id] = 100;
+            $size = null;
+            if ($isArch) {
+                $size = @filesize($p);
+                if ($size !== false && $size > 0) foreach ($bySize[$size] ?? [] as $id) $hits[$id] = max($hits[$id] ?? 0, 90);
+            }
+            $ft = name_tokens($base); $all = array_merge($ft, $parent);
+            $best = 0; $tok = [];
+            foreach ($cat as $g) {
+                if (!$g['req']) continue;
+                if ($isInst && $g['kind'] === 'jeu' && !preg_match('/setup|install|repack/i', $e) && !isset($hits[$g['id']])) continue;
+                $inName = !array_diff($g['req'], $ft); $inAll = $inName || !array_diff($g['req'], $all);
+                if (!$inAll) continue;
+                $n = count($g['req']);
+                if ($n > $best) { $best = $n; $tok = []; }
+                if ($n === $best) $tok[$g['id']] = ($inName ? 50 : 35) + min(20, 4 * $n) - ($isInst ? 5 : 0);
+            }
+            foreach ($tok as $id => $sc) $hits[$id] = max($hits[$id] ?? 0, $sc);
+            if (!$hits) continue;
+            if ($size === null) $size = @filesize($p);
+            if (!$size || $size < 20480) continue;
+            foreach ($hits as $id => $sc) {
+                $want = $cat[$id]['size'];
+                $close = $want > 0 ? 10 - min(10, (int)(abs($size - $want) / max(1, $want) * 20)) : 0;
+                $cands[$id][] = ['path' => $p, 'size' => $size, 'score' => $sc + $close, 'how' => $sc >= 100 ? 'nom attendu' : ($sc >= 90 ? 'taille exacte' : 'nom du jeu')];
+            }
+        }
+        closedir($h);
+    }
+    $found = [];
+    foreach ($cands as $id => $l) {
+        usort($l, function ($a, $b) { return $b['score'] <=> $a['score']; });
+        $found[$id] = ['path' => $l[0]['path'], 'size' => $l[0]['size'], 'how' => $l[0]['how'], 'manual' => false];
+    }
+    return ['games' => $found, 'visited' => $visited, 'duration' => round(microtime(true) - $t0, 1), 'complete' => !$stack];
+}
+
 /* ---------- 3. remise à niveau à chaque ouverture ---------- */
 $sites = list_sites($WWW);
 $conf = config($CONF);
@@ -332,6 +465,51 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         session_write_close();
         if (zip_dir_stream("$WWW/$target/data", $name)) exit;
         $say('err', 'Sauvegarde impossible (extension PHP zip absente ou dossier data vide).');
+    } elseif ($act === 'scan') {
+        $drives = list_drives();
+        $conf['scan_drives'] = array_values(array_intersect($drives, array_map('strval', (array)($_POST['drives'] ?? []))));
+        $folders = [];
+        foreach (preg_split('/\r?\n/', (string)($_POST['folders'] ?? '')) as $f) {
+            $f = trim($f, " \t\"'"); if ($f === '') continue;
+            if (@is_dir($f)) $folders[] = $f; else $say('err', 'Dossier introuvable : ' . $f);
+        }
+        $conf['scan_folders'] = array_values(array_unique($folders));
+        write_json($CONF, $conf);
+        $roots = scan_roots($conf);
+        if (!$roots) { $say('err', 'Choisis au moins un disque ou un dossier à analyser.'); }
+        else {
+            session_write_close(); @set_time_limit(900); @ignore_user_abort(true);
+            $cat = games_catalog($WWW, $sites);
+            $old = read_json($GAMES)['games'] ?? [];
+            $r = scan_games($roots, $cat);
+            foreach ($old as $id => $e) {                       // les choix faits à la main sont gardés
+                if (!empty($e['ignored'])) $r['games'][$id] = ['ignored' => true];
+                elseif (!empty($e['manual']) && @is_file((string)$e['path'])) $r['games'][$id] = $e;
+            }
+            write_json($GAMES, ['scanned' => time(), 'roots' => $roots, 'duration' => $r['duration'], 'visited' => $r['visited'], 'complete' => $r['complete'], 'games' => $r['games']]);
+            $n = count(array_filter($r['games'], function ($e) { return !empty($e['path']); }));
+            journal($LOG, "Analyse des disques : $n / " . count($cat) . ' jeux et utilitaires trouvés (' . $r['duration'] . ' s)');
+            session_start();
+            $say('ok', "Analyse terminée : $n / " . count($cat) . ' trouvés en ' . $r['duration'] . ' s' . ($r['complete'] ? '.' : ' (arrêtée : trop longue, ajoute plutôt les dossiers des jeux).'));
+        }
+    } elseif ($act === 'assoc' || $act === 'unassoc') {
+        $id = (string)($_POST['game'] ?? '');
+        $cat = games_catalog($WWW, $sites);
+        $idx = read_json($GAMES); $idx += ['games' => []];
+        if (!isset($cat[$id])) $say('err', 'Jeu inconnu.');
+        elseif ($act === 'unassoc') {
+            $idx['games'][$id] = ['ignored' => true];
+            write_json($GAMES, $idx); journal($LOG, 'Jeu retiré des téléchargements : ' . $cat[$id]['name']);
+            $say('ok', $cat[$id]['name'] . ' n’est plus proposé au téléchargement.');
+        } else {
+            $path = trim((string)($_POST['path'] ?? ''), " \t\"'");
+            if ($path === '' || !@is_file($path)) $say('err', 'Fichier introuvable : ' . $path);
+            else {
+                $idx['games'][$id] = ['path' => $path, 'size' => @filesize($path), 'how' => 'choisi à la main', 'manual' => true];
+                write_json($GAMES, $idx); journal($LOG, 'Fichier associé à ' . $cat[$id]['name']);
+                $say('ok', 'Fichier associé à ' . $cat[$id]['name'] . '.');
+            }
+        }
     } elseif ($act === 'reset-code' && $known) {
         $f = "$WWW/$target/data/admin.json.php";
         if (is_file($f) && @rename($f, "$f.ancien-" . date('YmdHis'))) {
@@ -344,6 +522,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 /* ---------- 5. page ---------- */
+$cat = games_catalog($WWW, $sites);
+$gidx = read_json($GAMES); $gidx += ['games' => [], 'scanned' => 0];
+$drives = list_drives();
+$selDrives = is_array($conf['scan_drives']) ? $conf['scan_drives'] : $drives;
+$gFound = []; $gMissing = [];
+foreach ($cat as $id => $g) {
+    $e = $gidx['games'][$id] ?? null;
+    if (is_array($e) && !empty($e['path']) && @is_file((string)$e['path'])) $gFound[$id] = $e + ['realsize' => @filesize((string)$e['path'])];
+    else $gMissing[$id] = is_array($e) && !empty($e['ignored']) ? 'retiré à la main' : (is_array($e) && !empty($e['path']) ? 'fichier déplacé ou supprimé' : '');
+}
 $log = journal($LOG);
 $lanIp = $ips[0] ?? '';
 $active = 0; foreach ($sites as $s) if (!site_state("$WWW/$s")['disabled']) $active++;
@@ -430,6 +618,12 @@ dl.info{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0;font-s
 .log{border:1px solid var(--line);border-radius:10px;background:var(--card);overflow:hidden}
 .log div{display:flex;gap:14px;padding:9px 14px;border-top:1px solid var(--line);font-size:13.5px}.log div:first-child{border-top:0}
 .log time{font:12px var(--mono);color:var(--muted);white-space:nowrap}
+.chk{display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border:1px solid var(--line2);border-radius:8px;background:var(--card2);cursor:pointer}
+.glist summary{cursor:pointer;list-style:none}.glist summary::-webkit-details-marker{display:none}.glist summary:before{content:"▸ ";color:var(--accent)}.glist[open] summary:before{content:"▾ "}
+.grow{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.glist summary+.grow{border-top:0;margin-top:8px}
+.gname{flex:1;min-width:0}.gname code{word-break:break-all}.dot.off{background:var(--faint);box-shadow:none}
+.assoc{display:flex;gap:8px;flex:0 1 380px}.assoc input{flex:1;min-width:0;padding:7px 10px;border-radius:8px;border:1px solid var(--line2);background:var(--card2);color:var(--text);font:13px var(--mono)}
+@media(max-width:640px){.grow{flex-wrap:wrap}.assoc{flex:1 1 100%}}
 @media(max-width:760px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2{grid-template-columns:1fr}.nav{display:none}}
 @media(max-width:640px){.site{grid-template-columns:auto 1fr}.site .acts{grid-column:1/-1}.site .acts form:first-child{flex:1}.site .acts .btn{width:100%;justify-content:center}.top{padding:10px 14px}.wrap{padding:26px 16px 60px}}
 </style>
@@ -439,7 +633,7 @@ dl.info{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0;font-s
   <div class="logo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><line x1="7" y1="7" x2="7.01" y2="7"/><line x1="7" y1="17" x2="7.01" y2="17"/></svg></div>
   <div class="brand">lan<span>-admin</span></div><span class="pill">PC serveur</span>
   <div class="sp"></div>
-  <nav class="nav"><a href="#sites">Sites</a><a href="#acces">Accès joueurs</a><a href="#appareils">Appareils</a><a href="#serveur">Serveur</a></nav>
+  <nav class="nav"><a href="#sites">Sites</a><a href="#jeux">Jeux</a><a href="#acces">Accès joueurs</a><a href="#appareils">Appareils</a><a href="#serveur">Serveur</a></nav>
   <button class="tbtn" type="button" title="Mode clair / sombre" onclick="var d=document.documentElement,l=d.getAttribute('data-theme')!=='light';if(l)d.setAttribute('data-theme','light');else d.removeAttribute('data-theme');try{localStorage.setItem('annoeulan-theme',l?'light':'dark')}catch(e){}">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
   </button>
@@ -516,6 +710,44 @@ dl.info{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0;font-s
   </div>
   <?php endif; ?>
 
+  <h2 id="jeux">Jeux sur les disques</h2>
+  <p class="lead">Le site ne propose « Télécharger » que pour les jeux trouvés ici. L’analyse parcourt les disques choisis et repère l’archive de chaque jeu (nom attendu, taille exacte ou nom du jeu).</p>
+  <div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+    <div class="stat"><b><?= count($gFound) ?>/<?= count($cat) ?></b><span>jeux et utilitaires trouvés</span></div>
+    <div class="stat"><b><?= $gidx['scanned'] ? h(date('d/m H:i', (int)$gidx['scanned'])) : '—' ?></b><span>dernière analyse<?= !empty($gidx['duration']) ? ' (' . h($gidx['duration']) . ' s)' : '' ?></span></div>
+    <div class="stat"><b><?= count($gidx['roots'] ?? []) ?: '—' ?></b><span>disques / dossiers analysés</span></div>
+  </div>
+  <form method="post" class="card" id="scan-form"><?= $hidden ?>
+    <?php if ($drives): ?>
+      <b>Disques à parcourir</b>
+      <div class="row">
+        <?php foreach ($drives as $l): $tt = @disk_total_space("$l:\\"); $ff = @disk_free_space("$l:\\"); ?>
+          <label class="chk"><input type="checkbox" name="drives[]" value="<?= h($l) ?>"<?= in_array($l, $selDrives, true) ? ' checked' : '' ?>> <b><?= h($l) ?>:</b> <span class="muted small"><?= $tt ? h(human((float)$tt)) . ' (' . h(human((float)$ff)) . ' libres)' : '' ?></span></label>
+        <?php endforeach; ?>
+      </div>
+    <?php endif; ?>
+    <label for="folders" style="display:block;margin-top:14px"><b>Dossiers en plus</b> <span class="muted small">(facultatif, un par ligne, ex. <code>E:\Jeux LAN</code>)</span></label>
+    <textarea id="folders" name="folders" style="min-height:60px;margin-top:6px" placeholder="D:\Jeux"><?= h(implode("\n", (array)$conf['scan_folders'])) ?></textarea>
+    <div class="row"><button class="btn" name="act" value="scan" id="scan-btn">Analyser les disques</button><span class="muted small">Peut prendre une à deux minutes. Les dossiers Windows, Program Files et WAMP sont ignorés.</span></div>
+  </form>
+  <?php if ($cat): ?>
+  <details class="card glist" style="margin-top:12px"<?= $gFound ? ' open' : '' ?>><summary><b>Trouvés (<?= count($gFound) ?>)</b> <span class="muted small">— proposés au téléchargement</span></summary>
+    <?php if (!$gFound): ?><p class="muted">Aucun pour l’instant : lance une analyse.</p><?php endif; ?>
+    <?php foreach ($gFound as $id => $e): $g = $cat[$id]; ?>
+      <div class="grow"><span class="dot"></span><div class="gname"><b><?= h($g['name']) ?></b><?php if ($g['kind'] !== 'jeu'): ?> <span class="tag">utilitaire</span><?php endif; ?>
+        <div class="muted small"><code><?= h($e['path']) ?></code> · <?= h(human((float)$e['realsize'])) ?> · <?= h($e['how'] ?? '') ?></div></div>
+        <form method="post"><?= $hidden ?><input type="hidden" name="game" value="<?= h($id) ?>"><button class="btn ghost sm" name="act" value="unassoc" title="Ne plus proposer ce fichier">Retirer</button></form></div>
+    <?php endforeach; ?>
+  </details>
+  <details class="card glist" style="margin-top:12px"><summary><b>Non trouvés (<?= count($gMissing) ?>)</b> <span class="muted small">— « Absent du serveur » sur le site ; tu peux indiquer le fichier à la main</span></summary>
+    <?php foreach ($gMissing as $id => $why): $g = $cat[$id]; ?>
+      <div class="grow"><span class="dot off"></span><div class="gname"><b><?= h($g['name']) ?></b><?php if ($g['kind'] !== 'jeu'): ?> <span class="tag">utilitaire</span><?php endif; ?>
+        <div class="muted small"><?= $g['expect'] !== '' ? 'fichier attendu : <code>' . h($g['expect']) . '</code>' : '' ?><?= $g['size'] ? ' · ' . h(human((float)$g['size'])) : '' ?><?= $why !== '' ? ' · ' . h($why) : '' ?></div></div>
+        <form method="post" class="assoc"><?= $hidden ?><input type="hidden" name="game" value="<?= h($id) ?>"><input name="path" placeholder="Chemin du fichier, ex. D:\Jeux\<?= h($g['expect'] !== '' ? $g['expect'] : $g['name'] . '.zip') ?>" aria-label="Chemin du fichier pour <?= h($g['name']) ?>"><button class="btn ghost sm" name="act" value="assoc">Associer</button></form></div>
+    <?php endforeach; ?>
+  </details>
+  <?php endif; ?>
+
   <h2 id="acces">Accès des joueurs</h2>
   <p class="lead">Adresses à donner aux joueurs (PC reliés au switch). Avec un site par défaut, l’adresse seule suffit.</p>
   <div class="grid2">
@@ -573,6 +805,8 @@ document.addEventListener('click', function (e) {
   else { var a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); done(); } catch (x) {} a.remove(); }
 });
 document.addEventListener('click', function (e) { [].forEach.call(document.querySelectorAll('details.more[open]'), function (d) { if (!d.contains(e.target)) d.removeAttribute('open'); }); });
+var sf = document.getElementById('scan-form');
+if (sf) sf.addEventListener('submit', function () { var b = document.getElementById('scan-btn'); setTimeout(function () { b.disabled = true; b.textContent = 'Analyse en cours…'; }, 0); });
 setInterval(function () {
   if (document.hidden) return;
   fetch('?part=devices', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {

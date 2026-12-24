@@ -61,6 +61,14 @@ L'installateur ajoute un panneau dans `www\lan-admin`, à ouvrir **sur le PC ser
 
 Tout passe par un bloc `# >>> lan-admin` en tête des `.htaccess` : Apache le relit à chaque visite, sans redémarrage. Une réinstallation conserve ces réglages.
 
+### Téléchargement des jeux (détection sur les disques)
+
+Le bouton « Télécharger » n'est actif que si le jeu a été **trouvé sur le PC serveur** ; sinon il affiche « Absent du serveur ».
+- Dans le panneau **http://localhost/lan-admin/** > *Jeux sur les disques* : coche les disques à parcourir (C:, D:…), ajoute éventuellement des dossiers, puis **Analyser les disques**.
+- Chaque jeu est reconnu par le nom d'archive attendu (fiche), sa taille exacte ou son nom (ex. `Halo 2.rar`, `Age.of.Empires.II.HD.v5.8.zip`). Les dossiers Windows, Program Files et WAMP sont ignorés.
+- Un jeu mal reconnu : **Retirer** ; un jeu non trouvé : indiquer son fichier à la main (**Associer**). Ces choix sont gardés aux analyses suivantes.
+- Les joueurs téléchargent via `telecharger.php` (réseau de la LAN uniquement, reprise possible si le téléchargement est coupé).
+
 ## Onglet « Vote » (choisir le prochain jeu pendant une LAN)
 
 - **Sur le serveur de la LAN** : copier `vote.php`, `vote.js` et `vote.css` à côté de `index.php` / `index.html`.

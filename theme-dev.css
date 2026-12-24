@@ -313,3 +313,6 @@ html[data-theme="light"] .modal{background:rgba(15,23,42,.45)!important;}
 kbd{background:var(--dv-surface2)!important;color:var(--dv-text)!important;border:1px solid var(--dv-border2)!important;border-radius:5px;padding:1px 6px;}
 /* liens internet (inaccessibles pendant la LAN) */
 a.dv-ext::after{content:"\2197";display:inline-block;margin-left:3px;font-size:.8em;opacity:.65;text-decoration:none;}
+
+/* tailles minimales lisibles (cartes, badges, onglets) */
+.catalogue-grid .size-badge,.catalogue-grid .missing-badge,.catalogue-grid .status-badge-corner{font-size:.68rem}.catalogue-grid .card-actions .btn{font-size:.7rem;letter-spacing:.02em}body .tag-group,body .tag-group-inline{font-size:.7rem!important}.game-tag{font-size:.72rem}.sg-meta,.sg-badge{font-size:.72rem}@media (max-width:340px){.mnav a,.mnav button{font-size:10.5px}}

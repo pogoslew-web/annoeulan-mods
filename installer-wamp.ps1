@@ -73,6 +73,8 @@ try {
   }
   if (-not (Test-Path (Join-Path $dest 'index.html')) -or -not (Test-Path (Join-Path $dest 'chat.php'))) { throw 'La copie est incomplete.' }
   New-Item -ItemType Directory -Force -Path (Join-Path $dest 'data') | Out-Null
+  # fichiers retires du site (ancienne administration en ligne)
+  foreach ($vieux in @('admin.js')) { $v = Join-Path $dest $vieux; if (Test-Path $v) { Remove-Item -LiteralPath $v -Force } }
   if ($blocLanAdmin -and (Test-Path $htDest)) {
     $neuf = [IO.File]::ReadAllText($htDest)
     if ($neuf -notmatch '# >>> lan-admin') { [IO.File]::WriteAllText($htDest, $blocLanAdmin + $neuf) }

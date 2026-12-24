@@ -43,6 +43,7 @@ function public_site() {
         'settings' => ['server_ip' => $s['settings']['server_ip'], 'next_lan' => $s['settings']['next_lan'],
                        'lan_name' => $s['settings']['lan_name'], 'vote_admin_only' => (bool)$s['settings']['vote_admin_only']],
         'admin' => al_is_admin(),
+        'local' => al_is_server_local(al_client_ip()),   // PC serveur : affiche le lien « Administration »
     ];
 }
 

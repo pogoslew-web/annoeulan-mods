@@ -11,7 +11,7 @@ Sans WAMP ni autre serveur web :
 1. Copier tout le dossier du site sur le PC serveur (bouton « Code » → « Download ZIP » sur GitHub, puis décompresser).
 2. Windows : télécharger PHP sur https://windows.php.net/download/ (version **x64 Non Thread Safe**, fichier .zip) et le décompresser dans un dossier `php` à côté de `lancer-serveur-lan.bat`. Aucune installation ni configuration n'est nécessaire.
 3. Double-cliquer sur **`lancer-serveur-lan.bat`**. La fenêtre affiche l'adresse à donner aux joueurs (par exemple `http://169.254.1.10/`). Si Windows demande l'autorisation du pare-feu pour PHP, cocher « Réseaux privés ».
-4. Les joueurs (PC et téléphones connectés au même réseau / Wi-Fi) ouvrent cette adresse. Administration : la même adresse + `/admin.php`.
+4. Les joueurs (PC et téléphones connectés au même réseau / Wi-Fi) ouvrent cette adresse. Administration : sur le PC serveur uniquement, `http://localhost/annoeulan-mods/admin.php`.
 5. Laisser la fenêtre ouverte pendant toute la LAN. Les données (chat, votes, suggestions…) sont dans le dossier `data/`, créé automatiquement.
 
 ### Avec WampServer (recommandé)
@@ -32,7 +32,7 @@ Apache sert tous les joueurs en même temps : c'est la meilleure option pour une
    Pour l'avoir directement sur `http://IP-du-PC/`, copier plutôt le contenu du dossier dans `C:\wamp64\www\` et renommer le `index.php` de WAMP qui s'y trouve (par exemple en `index-wamp.php`), sinon c'est la page d'accueil de WAMP qui s'affiche.
 2. Ouvrir l'accès aux autres appareils : clic gauche sur l'icône WAMP → Apache → `httpd-vhosts.conf`, et dans le bloc `<VirtualHost *:80>` de `localhost`, remplacer `Require local` par `Require all granted`. Enregistrer, puis clic gauche sur l'icône → « Redémarrer les services ».
 3. Si Windows demande l'autorisation du pare-feu pour Apache (`httpd.exe`), cocher « Réseaux privés ».
-4. Trouver l'adresse IP du PC (`ipconfig` dans une invite de commandes, ligne « Adresse IPv4 ») et la donner aux joueurs. Administration : la même adresse + `admin.php`.
+4. Trouver l'adresse IP du PC (`ipconfig` dans une invite de commandes, ligne « Adresse IPv4 ») et la donner aux joueurs. Administration : sur le PC serveur uniquement, `http://localhost/annoeulan-mods/admin.php`.
 5. Dans l'administration (Réglages → Adresse du serveur affichée), saisir l'adresse, avec le sous-dossier s'il y en a un (ex. `169.254.1.10/annoeulan-mods`).
 
 PHP 7.4 ou plus (toutes les versions de WAMP 3) ; aucun réglage PHP à changer. Les dossiers `data/` et `lib/` sont protégés par leurs fichiers `.htaccess`.
@@ -44,8 +44,8 @@ Astuce : donner une adresse IP fixe au PC serveur dans la box (bail DHCP réserv
 
 ### Les deux sites sur le même serveur
 
-Ce site (annoeulan-mods) s'installe dans `www\annoeulan-mods`, l'ancien (annoeulan-site) dans `www\annoeulan` : les deux cohabitent dans le même WAMP.
-- ancien site : `http://169.254.1.10/annoeulan/`
+Ce site de développement (annoeulan-mods) s'installe dans `www\annoeulan-mods`, le site de la LAN (annoeulan-site) dans `www\annoeulan` : les deux cohabitent dans le même WAMP.
+- site de la LAN : `http://169.254.1.10/annoeulan/`
 - ce site : `http://169.254.1.10/annoeulan-mods/`
 
 Chacun garde ses propres données (chat, votes, inscriptions, code administrateur).
@@ -54,11 +54,12 @@ Chacun garde ses propres données (chat, votes, inscriptions, code administrateu
 ### Panneau du serveur (lan-admin)
 
 L'installateur ajoute un panneau dans `www\lan-admin`, à ouvrir **sur le PC serveur uniquement** : **http://localhost/lan-admin/** (raccourci « Panneau LAN » sur le Bureau).
-- liste tous les sites du dossier `www` de WAMP ;
-- **Désactiver / Réactiver** un site (ou tous d'un coup) : les autres PC voient une page « site désactivé », le PC serveur le voit toujours ;
-- les pages d'administration de chaque site (`admin*.php`, `admin*.html`…) ne s'ouvrent que sur le PC serveur (`http://localhost/…/admin.php`).
+- liste tous les sites du dossier `www` de WAMP ; **Désactiver / Réactiver** un site (ou tous d'un coup) : les autres PC voient une page « site désactivé » (avec un message au choix), le PC serveur le voit toujours ;
+- **site par défaut** : `http://169.254.1.10/` ouvre directement le site choisi sur les autres PC ;
+- **appareils connectés** (d'après le journal d'Apache), **sauvegarde des données** d'un site en .zip, **réinitialisation du code admin** d'un site, adresses à donner aux joueurs, infos du serveur ;
+- les pages d'administration de chaque site (`admin*.php`, `admin*.html`…) ne s'ouvrent que sur le PC serveur.
 
-Tout passe par un bloc `# >>> lan-admin` en tête du `.htaccess` de chaque site : Apache le relit à chaque visite, sans redémarrage. Une réinstallation du site conserve ce réglage.
+Tout passe par un bloc `# >>> lan-admin` en tête des `.htaccess` : Apache le relit à chaque visite, sans redémarrage. Une réinstallation conserve ces réglages.
 
 ## Onglet « Vote » (choisir le prochain jeu pendant une LAN)
 
@@ -82,17 +83,9 @@ Fichiers à copier sur le serveur LAN (à côté de `index.html`) : `admin.php`,
 - Code oublié : supprimer `data/admin.json.php` sur le serveur, puis rouvrir `admin.php` pour en choisir un nouveau.
 - Sur GitHub Pages, le site reste statique : le lien « Administration » affiche seulement un message.
 
-## Panneau d'administration en ligne (GitHub Pages)
+## Pas d'administration en ligne
 
-Adresse : https://pogoslew-web.github.io/annoeulan-mods/admin.html (aussi via le lien « Administration » en bas du site).
-
-- Le site en ligne n'a pas de serveur : le panneau enregistre le contenu dans `content/site.json`, directement dans ce dépôt, et le site se met à jour tout seul en une minute environ.
-- **Première connexion sur un appareil** : il faut un jeton GitHub *fine-grained* limité au dépôt `annoeulan-mods`, avec la permission **Contents : Read and write** (https://github.com/settings/personal-access-tokens/new), puis choisir un code. Le jeton est chiffré avec ce code (AES-GCM, PBKDF2) et reste uniquement dans le navigateur.
-- Ensuite, seul le code est demandé. 5 codes faux = 5 minutes de blocage ; verrouillage automatique après 30 minutes d'inactivité.
-- Sans jeton valide, personne ne peut rien modifier, même en ouvrant `admin.html`.
-- Code oublié : « Réinitialiser cet appareil » sur l'écran de connexion, puis saisir à nouveau un jeton.
-- Pour couper tout accès : supprimer le jeton sur https://github.com/settings/personal-access-tokens.
-- En ligne, les inscriptions aux tournois se font par l'organisateur dans le panneau (pas de serveur pour les joueurs). Pendant la LAN, le serveur garde son propre panneau `admin.php`, avec inscriptions et votes en direct.
+Le site en ligne (GitHub Pages) n'a **aucune administration** : comme le chat, tout se gère pendant la LAN, sur le PC serveur (`http://localhost/<dossier>/admin.php`). Le lien « Administration » n'apparaît que sur le PC serveur. Le contenu en ligne (`content/site.json`) reste affiché tel quel.
 
 ## Suggestions de jeux
 

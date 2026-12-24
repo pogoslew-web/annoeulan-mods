@@ -27,4 +27,4 @@
   /* éléments flottants au-dessus de la barre */
   html.has-mnav .to-top{bottom:calc(76px + env(safe-area-inset-bottom))}
 }
-@media (max-width:340px){.mnav a,.mnav button{font-size:10px}.mnav svg{width:22px;height:22px}}
+@media (max-width:340px){.mnav a,.mnav button{font-size:10.5px}.mnav svg{width:22px;height:22px}}

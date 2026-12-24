@@ -54,7 +54,7 @@
 .to-top.show{opacity:1;pointer-events:auto}.to-top:hover{border-color:var(--cyan)}
 @media (max-width:760px){
  .top-inner{padding:8px 14px;gap:14px;min-height:56px;flex-wrap:nowrap}.site-nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent)}.site-nav::-webkit-scrollbar{display:none}.site-nav a{white-space:nowrap}
- html,body{overflow-x:hidden}.layout>*,.stack,.panel{min-width:0}
+ html,body{overflow-x:hidden}@supports (overflow:clip){html,body{overflow-x:clip}}.layout>*,.stack,.panel{min-width:0}
  .wrap{padding:18px 14px 70px}.panel{padding:18px;border-radius:11px}.art{min-height:210px!important}.hero h1{font-size:34px}.lead{font-size:15.5px}
  .quicklinks{top:56px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-left:-14px;margin-right:-14px;padding:10px 14px}.quicklinks a{white-space:nowrap}
  .shot-grid{grid-template-columns:1fr}.layout{grid-template-columns:1fr}.game-nav{grid-template-columns:1fr}.game-nav .next{grid-column:1}
@@ -74,7 +74,7 @@
 @media (max-width:1000px){.layout>.stack:last-child{position:static}}
 .game-nav strong{overflow-wrap:anywhere}
 </style>
-<link rel="stylesheet" href="../mobile-nav.css?v=6">
+<link rel="stylesheet" href="../mobile-nav.css?v=7">
 <link rel="stylesheet" href="../chat.css?v=6">
 <link rel="stylesheet" href="../theme-dev.css?v=2">
 <script src="../theme-dev.js?v=2"></script>
@@ -149,6 +149,6 @@
 </script>
 <!-- polish:v1 --><!-- polish:v2 -->
 <script src="../mobile-nav.js?v=6"></script>
-<script src="../chat.js?v=8"></script>
+<script src="../chat.js?v=9"></script>
 </body>
 </html>

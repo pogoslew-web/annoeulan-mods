@@ -1,6 +1,6 @@
 /* Annoeu'LAN — applique sur l'accueil le contenu géré dans le panneau d'administration.
  * Sur le serveur de la LAN : site.php (admin.php), avec inscriptions aux tournois en direct.
- * Sur le site en ligne (GitHub Pages) : content/site.json, publié par admin.html. */
+ * Sur le site en ligne (GitHub Pages) : content/site.json (contenu figé, aucune administration en ligne). */
 (function () {
   'use strict';
   var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -10,8 +10,9 @@
   var online = false, isStatic = false, data = null, lastKey = '';
   var adminLinks = [].slice.call(document.querySelectorAll('a')).filter(function (a) { return /panel d.administration|^\s*Administration\s*$/i.test(a.textContent); });
 
-  /* lien « Administration » : admin.php si le serveur de la LAN répond, sinon le panneau en ligne */
-  adminLinks.forEach(function (a) { a.setAttribute('href', 'admin.html'); a.setAttribute('rel', 'nofollow'); });
+  /* lien « Administration » : visible uniquement sur le PC serveur de la LAN (comme le chat, rien en ligne) */
+  adminLinks.forEach(function (a) { a.setAttribute('href', 'admin.php'); a.setAttribute('rel', 'nofollow'); a.hidden = true; a.style.display = 'none'; });
+  var showAdmin = function (on) { adminLinks.concat([].slice.call(document.querySelectorAll('[data-admin-sep]'))).forEach(function (a) { a.hidden = !on; a.style.display = on ? '' : 'none'; }); };
 
   function fetchSite(body) {
     var opts = body ? { method: 'POST', body: body, cache: 'no-store' } : { cache: 'no-store' };
@@ -347,7 +348,8 @@
   // Premier essai : si site.php ne répond pas (pas de serveur), on n'insiste pas.
   // Ensuite : rafraîchissement toutes les 20 s (60 s si la page est en arrière-plan).
   function goOnline(d) {
-    if (!online) { online = true; isStatic = false; adminLinks.forEach(function (a) { a.setAttribute('href', 'admin.php'); }); }
+    if (!online) { online = true; isStatic = false; }
+    showAdmin(!!d.local);
     apply(d);
   }
   function load() {

@@ -140,18 +140,31 @@ function al_json($data, $code = 200) {
 
 /* ---------- session administrateur (partagée avec vote.php) ---------- */
 
-function al_session() {
-    if (session_status() === PHP_SESSION_ACTIVE) return;
-    session_name('annoeulan_admin');
-    session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'httponly' => true, 'samesite' => 'Strict']);
-    @session_start();
+/** Nom et chemin du cookie de session propres à CE site : deux sites sur le même serveur
+ *  (ex. www/annoeulan et www/annoeulan-mods) ne partagent jamais leur connexion administrateur. */
+function al_session_name() { return 'annoeulan_admin_' . substr(md5(AL_ROOT), 0, 8); }
+function al_cookie_path() {
+    $dir = str_replace('\\', '/', dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/')));
+    $dir = rtrim($dir, '/') . '/';
+    return preg_match('#^/[A-Za-z0-9._~%/-]*$#', $dir) ? $dir : '/';
 }
 
-/** Vrai si la requête vient d'un administrateur connecté (sans ouvrir de session inutilement). */
+function al_session() {
+    if (session_status() === PHP_SESSION_ACTIVE) return;
+    session_name(al_session_name());
+    session_set_cookie_params(['lifetime' => 0, 'path' => al_cookie_path(), 'httponly' => true, 'samesite' => 'Strict']);
+    ini_set('session.use_strict_mode', '1');
+    @session_start();
+    // la session doit appartenir à ce dossier : refuse une session créée par un autre site du serveur
+    if (($_SESSION['root'] ?? AL_ROOT) !== AL_ROOT) { $_SESSION = []; session_regenerate_id(true); }
+    $_SESSION['root'] = AL_ROOT;
+}
+
+/** Vrai si la requête vient d'un administrateur connecté, sur le PC serveur (sans ouvrir de session inutilement). */
 function al_is_admin() {
-    if (empty($_COOKIE['annoeulan_admin'])) return false;
+    if (empty($_COOKIE[al_session_name()])) return false;
     al_session();
-    $ok = !empty($_SESSION['admin']) && ($_SESSION['seen'] ?? 0) > time() - 7200 && al_is_lan_ip(al_client_ip());
+    $ok = !empty($_SESSION['admin']) && ($_SESSION['seen'] ?? 0) > time() - 7200 && al_is_server_local(al_client_ip());
     session_write_close();
     return $ok;
 }

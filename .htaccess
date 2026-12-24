@@ -1,0 +1,2 @@
+# Autorise les autres PC du reseau LAN (WAMP bloque par defaut avec "Require local")
+Require all granted

@@ -1,0 +1,266 @@
+<?php
+/*
+ * Annoeu'LAN — fonctions partagées par admin.php, site.php et vote.php.
+ * Compatible PHP 7.4 et plus. Aucune base de données : fichiers JSON dans data/.
+ */
+
+if (!ini_get('date.timezone')) date_default_timezone_set('Europe/Paris');
+define('AL_ROOT', dirname(__DIR__));
+define('AL_DATA', AL_ROOT . '/data');
+
+/* ---------- stockage JSON avec verrou ---------- */
+
+function al_data_dir() {
+    if (!is_dir(AL_DATA)) @mkdir(AL_DATA, 0775, true);
+    // data/ ne doit jamais être lisible depuis le navigateur (Apache)
+    $ht = AL_DATA . '/.htaccess';
+    if (is_dir(AL_DATA) && !file_exists($ht)) @file_put_contents($ht, "Require all denied\nDeny from all\n");
+    $idx = AL_DATA . '/index.html';
+    if (is_dir(AL_DATA) && !file_exists($idx)) @file_put_contents($idx, '');
+    return AL_DATA;
+}
+
+/** Lit un fichier JSON de data/ (tableau vide s'il n'existe pas). */
+// Les fichiers sont des .json.php qui commencent par une ligne PHP « exit » (voir AL_GUARD) :
+// même si le serveur web ne protège pas data/, les ouvrir dans un navigateur n'affiche rien.
+define('AL_GUARD', "<?php exit; ?>\n");
+function al_file($name) { return al_data_dir() . '/' . $name . '.json.php'; }
+function al_decode($raw) {
+    if (strpos((string)$raw, AL_GUARD) === 0) $raw = substr($raw, strlen(AL_GUARD));
+    $d = json_decode($raw ?: '', true);
+    return is_array($d) ? $d : [];
+}
+function al_encode($d, $pretty = true) {
+    return AL_GUARD . json_encode($d, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | ($pretty ? JSON_PRETTY_PRINT : 0));
+}
+
+function al_read($name) {
+    $f = al_file($name);
+    if (!is_file($f)) return [];
+    $fp = @fopen($f, 'r');
+    if (!$fp) return [];
+    flock($fp, LOCK_SH);
+    $raw = stream_get_contents($fp);
+    flock($fp, LOCK_UN);
+    fclose($fp);
+    return al_decode($raw);
+}
+
+/** Modifie un fichier JSON de data/ sous verrou exclusif : $fn reçoit le tableau par référence. */
+function al_update($name, callable $fn) {
+    $f = al_file($name);
+    $fp = @fopen($f, 'c+');
+    if (!$fp) throw new RuntimeException('Impossible d’écrire dans data/' . $name . '.json.php (droits du dossier data/ ?)');
+    flock($fp, LOCK_EX);
+    $d = al_decode(stream_get_contents($fp));
+    $result = $fn($d);
+    $out = al_encode($d);
+    if (strlen($out) <= strlen(AL_GUARD)) {                 // encodage impossible : on ne touche pas au fichier
+        flock($fp, LOCK_UN);
+        fclose($fp);
+        throw new RuntimeException('Données impossibles à enregistrer (data/' . $name . ')');
+    }
+    ftruncate($fp, 0);
+    rewind($fp);
+    fwrite($fp, $out);
+    fflush($fp);
+    flock($fp, LOCK_UN);
+    fclose($fp);
+    return $result;
+}
+
+/* ---------- réseau local ---------- */
+
+function al_client_ip() {
+    return $_SERVER['REMOTE_ADDR'] ?? '';
+}
+
+/** Vrai si l'adresse appartient à un réseau privé (LAN) ou à la machine elle-même. */
+function al_is_lan_ip($ip) {
+    if ($ip === '') return false;
+    if (strpos($ip, '::ffff:') === 0) $ip = substr($ip, 7);           // IPv4 vue en IPv6
+    if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+        $n = ip2long($ip);
+        $ranges = [['10.0.0.0', 8], ['172.16.0.0', 12], ['192.168.0.0', 16], ['127.0.0.0', 8], ['169.254.0.0', 16]];
+        foreach ($ranges as $r) {
+            $mask = -1 << (32 - $r[1]);
+            if (($n & $mask) === (ip2long($r[0]) & $mask)) return true;
+        }
+        return false;
+    }
+    if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+        $ip = strtolower($ip);
+        return $ip === '::1' || strpos($ip, 'fe80:') === 0 || preg_match('/^f[cd][0-9a-f]{2}:/', $ip) === 1;
+    }
+    return false;
+}
+
+/* ---------- utilitaires ---------- */
+
+function al_id($len = 8) { return bin2hex(random_bytes((int)ceil($len / 2))); }
+
+function al_text($v, $max = 200) {
+    $v = trim(preg_replace('/[ \t]+/u', ' ', str_replace("\r", '', strip_tags((string)$v))));
+    return al_cut($v, $max);
+}
+
+/** Coupe une chaîne UTF-8 sans casser de caractère (avec ou sans l'extension mbstring). */
+function al_cut($v, $max) {
+    $v = (string)$v;
+    if (function_exists('mb_substr')) return mb_substr($v, 0, $max);
+    return preg_match('/^.{0,' . (int)$max . '}/us', $v, $m) ? $m[0] : '';
+}
+function al_len($v) { return function_exists('mb_strlen') ? mb_strlen((string)$v) : (int)preg_match_all('/./us', (string)$v); }
+
+function al_name($v) { return al_text(preg_replace('/\s+/u', ' ', (string)$v), 24); }
+
+function al_lower($v) { return function_exists('mb_strtolower') ? mb_strtolower($v) : strtolower($v); }
+
+function al_json($data, $code = 200) {
+    http_response_code($code);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    exit;
+}
+
+/* ---------- session administrateur (partagée avec vote.php) ---------- */
+
+function al_session() {
+    if (session_status() === PHP_SESSION_ACTIVE) return;
+    session_name('annoeulan_admin');
+    session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'httponly' => true, 'samesite' => 'Strict']);
+    @session_start();
+}
+
+/** Vrai si la requête vient d'un administrateur connecté (sans ouvrir de session inutilement). */
+function al_is_admin() {
+    if (empty($_COOKIE['annoeulan_admin'])) return false;
+    al_session();
+    $ok = !empty($_SESSION['admin']) && ($_SESSION['seen'] ?? 0) > time() - 7200 && al_is_lan_ip(al_client_ip());
+    session_write_close();
+    return $ok;
+}
+
+/* ---------- catalogue lu dans index.html ---------- */
+
+/** Jeux du site (accueil) : id (nom de la fiche), nom, catégorie, état d'origine. Mis en cache. */
+function al_catalog() {
+    $src = AL_ROOT . '/index.html';
+    if (!is_file($src)) return [];
+    $cache = al_file('catalog-cache');
+    if (is_file($cache) && filemtime($cache) >= filemtime($src)) {
+        $c = al_decode((string)@file_get_contents($cache));
+        if ($c) return $c;
+    }
+    $html = (string)file_get_contents($src);
+    $out = [];
+    foreach (['view-games' => 'lan', 'view-solo-games' => 'solo'] as $view => $cat) {
+        $start = strpos($html, 'id="' . $view . '"');
+        if ($start === false) continue;
+        $end = strpos($html, '<section id=', $start + 10);
+        $part = substr($html, $start, $end === false ? null : $end - $start);
+        $cards = preg_split('/<div class="game-card[ "]/', $part);
+        array_shift($cards);
+        foreach ($cards as $card) {
+            if (!preg_match('/href="fiches\/([a-z0-9._-]+)\.html"/', $card, $m)) continue;
+            preg_match('/<h2[^>]*>(.*?)<\/h2>/s', $card, $t);
+            $state = 'dispo';
+            if (strpos($card, 'sb-upcoming') !== false || strpos($card, 'Bientôt disponible') !== false) $state = 'soon';
+            if (strpos($card, '> Indisponible') !== false || strpos($card, ']Indisponible') !== false || preg_match('/<\/svg>\s*Indisponible/', $card)) $state = 'off';
+            if (strpos($card, 'sb-bug') !== false) $state = 'bug';
+            if (strpos($card, 'missing-badge') !== false) $state = 'missing';
+            $out[$m[1]] = ['id' => $m[1], 'name' => html_entity_decode(trim(strip_tags($t[1] ?? $m[1])), ENT_QUOTES, 'UTF-8'), 'cat' => $cat, 'state' => $state];
+        }
+    }
+    @file_put_contents($cache, al_encode($out, false));
+    return $out;
+}
+
+/** Actualités et règles présentes dans index.html (pour les importer dans le panneau). */
+function al_static_content() {
+    // résultat mis en cache tant que index.html ne change pas (évite d'analyser 300 Ko à chaque rafraîchissement)
+    static $mem = null;
+    if ($mem !== null) return $mem;
+    $src = AL_ROOT . '/index.html';
+    $cache = al_file('static-cache');
+    if (is_file($cache) && is_file($src) && filemtime($cache) >= filemtime($src)) {
+        $c = al_decode((string)@file_get_contents($cache));
+        if (isset($c['news'], $c['rules'], $c['suggestions'])) return $mem = $c;
+    }
+    $html = (string)@file_get_contents($src);
+    $news = [];
+    if (preg_match_all('/<div class="news-item">\s*<span class="news-date">(.*?)<\/span>\s*<div class="news-body"><strong>(.*?)<\/strong><p>(.*?)<\/p>/s', $html, $m, PREG_SET_ORDER)) {
+        foreach ($m as $n) {
+            $d = DateTime::createFromFormat('d/m/Y', trim($n[1]));
+            $news[] = ['id' => al_id(), 'date' => $d ? $d->format('Y-m-d') : date('Y-m-d'),
+                'title' => html_entity_decode($n[2], ENT_QUOTES, 'UTF-8'),
+                'text' => str_replace('\n', "\n", html_entity_decode($n[3], ENT_QUOTES, 'UTF-8')), 'pinned' => false];
+        }
+    }
+    $rules = [];
+    if (preg_match_all('/<div class="rule-item">.*?<strong>(.*?)<\/strong><p>(.*?)<\/p>/s', $html, $m, PREG_SET_ORDER)) {
+        foreach ($m as $r) $rules[] = ['id' => al_id(), 'title' => html_entity_decode($r[1], ENT_QUOTES, 'UTF-8'), 'text' => html_entity_decode($r[2], ENT_QUOTES, 'UTF-8')];
+    }
+    $sugg = [];
+    if (preg_match_all('/<div class="sugg-item" data-sid="([^"]+)">.*?sugg-item-name">(.*?)<\/div>.*?sugg-item-meta">(.*?)<\/div>.*?sugg-count">(\d+)/s', $html, $m, PREG_SET_ORDER)) {
+        foreach ($m as $g) {
+            $at = preg_match('/^s_(\d{9,11})_/', $g[1], $t) ? (int)$t[1] : time();
+            $sugg[] = ['id' => preg_replace('/[^a-z0-9_]/', '', $g[1]), 'jeu' => html_entity_decode(trim($g[2]), ENT_QUOTES, 'UTF-8'),
+                'pseudo' => html_entity_decode(trim(preg_replace('/^proposé par\s*/u', '', $g[3])), ENT_QUOTES, 'UTF-8'),
+                'votes' => (int)$g[4], 'at' => $at, 'status' => '', 'voters' => []];
+        }
+    }
+    $mem = ['news' => $news, 'rules' => $rules, 'suggestions' => $sugg];
+    @file_put_contents($cache, al_encode($mem, false));
+    return $mem;
+}
+
+/** Suggestions de jeux : celles du site d'origine tant que rien n'a été modifié. */
+function al_suggestions($d) {
+    return is_array($d['suggestions'] ?? null) ? $d['suggestions'] : al_static_content()['suggestions'];
+}
+function al_voter() { return substr(hash('sha256', 'annoeulan|' . al_client_ip()), 0, 16); }
+
+/* ---------- contenu géré par le panneau ---------- */
+
+function al_site_defaults() {
+    return [
+        'announcement' => ['on' => false, 'text' => '', 'level' => 'info'],
+        'news' => null,          // null = garder les actualités d'origine du site
+        'rules' => null,         // null = garder les règles d'origine du site
+        'games' => (object)[],   // id => ['status' => dispo|soon|off|bug|hidden, 'note' => '']
+        'tournaments' => [],
+        'suggestions' => null,   // null = garder les suggestions d'origine du site
+        'settings' => ['server_ip' => '', 'vote_admin_only' => false, 'next_lan' => '', 'lan_name' => ''],
+    ];
+}
+
+function al_site() {
+    $d = al_read('site');
+    $def = al_site_defaults();
+    foreach ($def as $k => $v) if (!array_key_exists($k, $d)) $d[$k] = $v;
+    $d['settings'] = array_merge($def['settings'], (array)$d['settings']);
+    $d['announcement'] = array_merge($def['announcement'], (array)$d['announcement']);
+    return $d;
+}
+
+function al_site_update(callable $fn) {
+    return al_update('site', function (&$d) use ($fn) {
+        $def = al_site_defaults();
+        foreach ($def as $k => $v) if (!array_key_exists($k, $d)) $d[$k] = $v;
+        $d['settings'] = array_merge($def['settings'], (array)$d['settings']);
+        $d['announcement'] = array_merge($def['announcement'], (array)$d['announcement']);
+        if (is_array($d['games']) && !$d['games']) $d['games'] = (object)[];
+        $r = $fn($d);
+        if (is_array($d['games']) && !$d['games']) $d['games'] = (object)[];
+        return $r;
+    });
+}
+
+function al_log($msg) {
+    al_update('admin-log', function (&$d) use ($msg) {
+        array_unshift($d, ['at' => time(), 'ip' => al_client_ip(), 'msg' => $msg]);
+        $d = array_slice($d, 0, 300);
+    });
+}

@@ -1,0 +1,30 @@
+/* Annoeu'LAN — barre d'onglets mobile. Visible uniquement sur téléphone (≤ 760 px). */
+.mnav,.mnav-sheet{display:none}
+@media (max-width:760px){
+  html.has-mnav body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
+  /* la barre du haut ne garde que le logo : la navigation passe en bas */
+  html.has-mnav .sidebar .nav-links,html.has-mnav .site-nav{display:none!important}
+  .mnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;height:calc(62px + env(safe-area-inset-bottom));padding:0 4px env(safe-area-inset-bottom);
+    background:rgba(8,4,20,.92);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);border-top:1px solid rgba(255,255,255,.09);box-shadow:0 -8px 30px rgba(0,0,0,.45)}
+  .mnav a,.mnav button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 2px 4px;border:0;background:none;
+    color:#9b8fb8;font:600 11px/1.1 'Segoe UI',Arial,sans-serif;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;position:relative}
+  .mnav svg{width:24px;height:24px;transition:transform .2s}
+  .mnav span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .mnav a.active,.mnav button.active,.mnav button[aria-expanded="true"]{color:#00f0ff}
+  .mnav a.active:before,.mnav button.active:before{content:"";position:absolute;top:0;left:28%;right:28%;height:3px;border-radius:0 0 3px 3px;background:#00f0ff;box-shadow:0 0 12px #00f0ff}
+  .mnav a.active svg{transform:translateY(-1px) scale(1.06)}
+  .mnav a[data-view="view-vote"]:not(.active){color:#ffb627}
+  .mnav-sheet{display:block;position:fixed;inset:0;z-index:39;background:rgba(2,0,8,.55);opacity:0;pointer-events:none;transition:opacity .2s}
+  .mnav-sheet.open{opacity:1;pointer-events:auto}
+  .mnav-sheet-panel{position:absolute;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom));padding:10px 14px 16px;border-radius:18px 18px 0 0;
+    background:rgba(16,8,34,.97);border:1px solid rgba(255,255,255,.09);border-bottom:0;transform:translateY(20px);transition:transform .22s}
+  .mnav-sheet.open .mnav-sheet-panel{transform:none}
+  .mnav-grip{display:block;width:40px;height:4px;border-radius:2px;background:rgba(255,255,255,.2);margin:0 auto 12px}
+  .mnav-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .mnav-grid a{display:flex;align-items:center;gap:12px;padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04);color:#e9e3f7;font:600 15px 'Segoe UI',Arial,sans-serif;text-decoration:none}
+  .mnav-grid a svg{width:22px;height:22px;color:#00f0ff;flex:none}
+  .mnav-grid a.active{border-color:#00f0ff;background:rgba(0,240,255,.1)}
+  /* éléments flottants au-dessus de la barre */
+  html.has-mnav .to-top{bottom:calc(76px + env(safe-area-inset-bottom))}
+}
+@media (max-width:340px){.mnav a,.mnav button{font-size:10px}.mnav svg{width:22px;height:22px}}

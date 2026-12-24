@@ -1,0 +1,12 @@
+{
+  "api": "annoeulan-site",
+  "version": 1,
+  "static": true,
+  "updated": "",
+  "announcement": { "on": false, "text": "", "level": "info" },
+  "news": null,
+  "rules": null,
+  "games": {},
+  "tournaments": [],
+  "settings": { "server_ip": "", "vote_admin_only": false, "next_lan": "", "lan_name": "" }
+}

@@ -1,0 +1,689 @@
+<?php
+/*
+ * Annoeu'LAN — panneau d'administration.
+ * Accessible uniquement depuis le réseau local (adresses privées), protégé par un code.
+ * Le code est choisi à la première ouverture ; pour le réinitialiser, supprimer data/admin.json.php sur le serveur.
+ */
+require __DIR__ . '/lib/annoeulan.php';
+
+header('Content-Type: text/html; charset=utf-8');
+header('Cache-Control: no-store');
+header('X-Frame-Options: DENY');
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: same-origin');
+
+const MAX_FAILS = 5;
+const LOCK_SECONDS = 300;
+const IDLE_SECONDS = 7200;
+
+function h($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
+function self_url($q = []) { return 'admin.php' . ($q ? '?' . http_build_query($q) : ''); }
+function redirect($q, $msg = '', $type = 'ok') {
+    if ($msg !== '') $_SESSION['flash'] = [$type, $msg];
+    header('Location: ' . self_url($q));
+    exit;
+}
+function post($k, $d = '') { return $_POST[$k] ?? $d; }
+function fr_date($ts) { return date('d/m/Y H:i', (int)$ts); }
+
+/* ---------- 1. réseau local uniquement ---------- */
+$ip = al_client_ip();
+if (!al_is_lan_ip($ip)) {
+    http_response_code(403);
+    page_shell('Accès refusé', '<div class="card narrow center"><h1>Accès refusé</h1><p>Le panneau d’administration n’est accessible que depuis le réseau local de la LAN.</p><p class="muted">Adresse détectée : ' . h($ip) . '</p><a class="btn ghost" href="index.html">Retour au site</a></div>');
+    exit;
+}
+
+try { al_data_dir(); al_read('admin'); } catch (Throwable $e) {}
+if (!is_dir(AL_DATA) || !is_writable(AL_DATA)) {
+    page_shell('Installation', '<div class="card narrow"><h1>Dossier data/ non accessible</h1><p>PHP doit pouvoir créer et écrire dans le dossier <code>data/</code> à côté de <code>admin.php</code>.</p><p class="muted">Sous Linux : <code>mkdir data && chown www-data data</code> (adapter l’utilisateur du serveur web).</p></div>');
+    exit;
+}
+
+al_session();
+if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(16));
+$csrf = $_SESSION['csrf'];
+$auth = al_read('admin');
+$hasCode = !empty($auth['hash']);
+$logged = !empty($_SESSION['admin']) && ($_SESSION['seen'] ?? 0) > time() - IDLE_SECONDS;
+if ($logged) $_SESSION['seen'] = time(); elseif (!empty($_SESSION['admin'])) { unset($_SESSION['admin']); $_SESSION['flash'] = ['warn', 'Session expirée : saisis à nouveau le code.']; }
+
+$action = $_SERVER['REQUEST_METHOD'] === 'POST' ? (string)post('action') : '';
+if ($action !== '' && !hash_equals($csrf, (string)post('csrf'))) redirect([], 'Formulaire expiré, recommence.', 'err');
+
+function lock_state($auth, $ip) {
+    $f = $auth['fails'][$ip] ?? ['n' => 0, 'until' => 0];
+    return $f;
+}
+
+/* ---------- 2. première ouverture : créer le code ---------- */
+if (!$hasCode) {
+    if ($action === 'setup') {
+        $code = (string)post('code'); $conf = (string)post('confirm');
+        if (strlen($code) < 6) redirect([], 'Le code doit faire au moins 6 caractères.', 'err');
+        if ($code !== $conf) redirect([], 'Les deux codes ne correspondent pas.', 'err');
+        al_update('admin', function (&$d) use ($code) { $d['hash'] = password_hash($code, PASSWORD_DEFAULT); $d['created'] = time(); $d['fails'] = []; });
+        session_regenerate_id(true);
+        $_SESSION['admin'] = true; $_SESSION['seen'] = time();
+        al_log('Code administrateur créé');
+        redirect([], 'Code créé. Bienvenue dans le panneau d’administration !');
+    }
+    page_shell('Créer le code administrateur', flash() . '<form method="post" class="card narrow">
+        <h1>Panneau d’administration</h1>
+        <p>Première ouverture : choisis le <strong>code administrateur</strong>. Il sera demandé pour accéder au panneau depuis le réseau de la LAN.</p>
+        <input type="hidden" name="csrf" value="' . h($csrf) . '"><input type="hidden" name="action" value="setup">
+        <label>Code (6 caractères minimum)<input type="password" name="code" minlength="6" required autocomplete="new-password" inputmode="text"></label>
+        <label>Confirmer le code<input type="password" name="confirm" minlength="6" required autocomplete="new-password"></label>
+        <button class="btn">Créer le code et entrer</button>
+        <p class="muted small">Code oublié ? Supprimer le fichier <code>data/admin.json.php</code> sur le serveur permet d’en choisir un nouveau.</p>
+    </form>');
+    exit;
+}
+
+/* ---------- 3. connexion ---------- */
+if (!$logged) {
+    $lock = lock_state($auth, $ip);
+    if ($action === 'login') {
+        if ($lock['until'] > time()) redirect([], 'Trop d’essais. Réessaie dans ' . ceil(($lock['until'] - time()) / 60) . ' min.', 'err');
+        if (password_verify((string)post('code'), $auth['hash'])) {
+            al_update('admin', function (&$d) use ($ip) { unset($d['fails'][$ip]); });
+            session_regenerate_id(true);
+            $_SESSION['admin'] = true; $_SESSION['seen'] = time();
+            al_log('Connexion');
+            redirect(['p' => (string)post('p', 'dashboard')]);
+        }
+        $n = al_update('admin', function (&$d) use ($ip) {
+            $f = $d['fails'][$ip] ?? ['n' => 0, 'until' => 0];
+            if ($f['until'] && $f['until'] <= time()) $f = ['n' => 0, 'until' => 0];
+            $f['n']++;
+            if ($f['n'] >= MAX_FAILS) $f['until'] = time() + LOCK_SECONDS;
+            $d['fails'][$ip] = $f;
+            return $f['n'];
+        });
+        al_log('Code erroné (' . $n . '/' . MAX_FAILS . ')');
+        redirect([], $n >= MAX_FAILS ? 'Trop d’essais : accès bloqué 5 minutes pour cet appareil.' : 'Code incorrect (' . $n . '/' . MAX_FAILS . ').', 'err');
+    }
+    $locked = $lock['until'] > time();
+    page_shell('Connexion', flash() . '<form method="post" class="card narrow">
+        <h1>Administration</h1>
+        <p>Saisis le code administrateur de la LAN.</p>
+        <input type="hidden" name="csrf" value="' . h($csrf) . '"><input type="hidden" name="action" value="login">
+        <input type="hidden" name="p" value="' . h($_GET['p'] ?? 'dashboard') . '">
+        <label>Code<input type="password" name="code" required autofocus autocomplete="current-password"' . ($locked ? ' disabled' : '') . '></label>
+        <button class="btn"' . ($locked ? ' disabled' : '') . '>Entrer</button>
+        ' . ($locked ? '<p class="muted small">Accès bloqué jusqu’à ' . date('H:i', $lock['until']) . ' après trop d’essais.</p>' : '') . '
+        <a class="link" href="index.html">← Retour au site</a>
+    </form>');
+    exit;
+}
+
+/* ---------- 4. actions (administrateur connecté) ---------- */
+$page = preg_replace('/[^a-z]/', '', (string)($_GET['p'] ?? 'dashboard')) ?: 'dashboard';
+$catalog = al_catalog();
+$STATUS = ['' => 'Comme sur le site', 'dispo' => 'Disponible', 'soon' => 'À venir', 'off' => 'Indisponible', 'bug' => 'Bug signalé', 'hidden' => 'Masqué'];
+$TSTATUS = ['open' => 'Inscriptions ouvertes', 'closed' => 'Inscriptions fermées', 'running' => 'En cours', 'done' => 'Terminé'];
+$ORIG = ['dispo' => 'Disponible', 'soon' => 'À venir', 'off' => 'Indisponible', 'bug' => 'Bug signalé', 'missing' => 'Fichier manquant'];
+
+if (isset($_GET['export'])) {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Content-Disposition: attachment; filename="annoeulan-sauvegarde-' . date('Y-m-d-His') . '.json"');
+    echo json_encode(['type' => 'annoeulan-backup', 'version' => 1, 'at' => time(), 'site' => al_site()], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PRETTY_PRINT);
+    al_log('Sauvegarde exportée');
+    exit;
+}
+
+/** Vote : même fichier que vote.php */
+function vote_update(callable $fn) {
+    return al_update('vote-state', function (&$v) use ($fn) {
+        $v += ['players' => [], 'session' => null, 'draw' => null, 'rev' => 0];
+        $r = $fn($v);
+        $v['rev'] = (int)$v['rev'] + 1;
+        if (!$v['players']) $v['players'] = (object)[];
+        return $r;
+    });
+}
+
+try {
+    switch ($action) {
+        case '': break;
+
+        case 'logout':
+            al_log('Déconnexion');
+            $_SESSION = [];
+            session_regenerate_id(true);
+            redirect([], 'Déconnecté.');
+
+        /* --- annonce --- */
+        case 'announce':
+            al_site_update(function (&$d) {
+                $d['announcement'] = ['on' => post('on') === '1', 'text' => al_text(post('text'), 400),
+                    'level' => in_array(post('level'), ['info', 'warn', 'success'], true) ? post('level') : 'info'];
+            });
+            al_log('Annonce ' . (post('on') === '1' ? 'affichée' : 'masquée'));
+            redirect(['p' => post('back', 'announce')], 'Annonce enregistrée.');
+
+        /* --- suggestions de jeux --- */
+        case 'sugg_status':
+        case 'sugg_delete':
+            $sid = preg_replace('/[^a-z0-9_]/', '', (string)post('id'));
+            $st = post('status');
+            al_site_update(function (&$d) use ($action, $sid, $st) {
+                $list = al_suggestions($d);
+                foreach ($list as $i => &$g) {
+                    if ($g['id'] !== $sid) continue;
+                    if ($action === 'sugg_delete') unset($list[$i]);
+                    else $g['status'] = in_array($st, ['', 'ok', 'added', 'no'], true) ? $st : '';
+                }
+                unset($g);
+                $d['suggestions'] = array_values($list);
+            });
+            al_log($action === 'sugg_delete' ? 'Suggestion supprimée' : 'Suggestion mise à jour');
+            redirect(['p' => 'suggestions'], $action === 'sugg_delete' ? 'Suggestion supprimée.' : 'Suggestion mise à jour.');
+        case 'sugg_reset_votes':
+            al_site_update(function (&$d) { $d['suggestions'] = array_map(function ($g) { $g['votes'] = 0; $g['voters'] = []; return $g; }, al_suggestions($d)); });
+            al_log('Votes des suggestions remis à zéro');
+            redirect(['p' => 'suggestions'], 'Votes remis à zéro.');
+
+        /* --- actualités --- */
+        /* --- chat --- */
+        case 'chat_toggle':
+            $on = !empty($_POST['on']);
+            al_update('chat', function (&$d) use ($on) { $d['on'] = $on; });
+            al_log($on ? 'Chat ouvert' : 'Chat fermé');
+            redirect(['p' => 'chat'], $on ? 'Chat ouvert.' : 'Chat fermé : plus personne ne peut écrire.');
+        case 'chat_post':
+            $txt = al_text($_POST['text'] ?? '', 300);
+            if ($txt === '') redirect(['p' => 'chat'], 'Message vide.');
+            al_update('chat', function (&$d) use ($txt) {
+                $d += ['seq' => 0, 'on' => true, 'messages' => []];
+                $d['seq']++;
+                $d['messages'][] = ['id' => $d['seq'], 'name' => 'Organisation', 'text' => $txt, 'at' => time(), 'org' => true, 'by' => 'admin'];
+                $d['messages'] = array_slice($d['messages'], -200);
+            });
+            redirect(['p' => 'chat'], 'Message envoyé dans le chat.');
+        case 'chat_delete':
+        case 'chat_block':
+            $mid = (int)($_POST['id'] ?? 0);
+            $who = '';
+            al_update('chat', function (&$d) use ($mid, $action, &$who) {
+                $d += ['messages' => [], 'blocked' => []];
+                foreach ($d['messages'] as $m) if ($m['id'] === $mid) $who = $m['by'] ?? '';
+                if ($action === 'chat_block' && $who && $who !== 'admin') {
+                    $d['blocked'][] = $who;
+                    $d['blocked'] = array_values(array_unique($d['blocked']));
+                    $d['messages'] = array_values(array_filter($d['messages'], function ($m) use ($who) { return ($m['by'] ?? '') !== $who; }));
+                } else {
+                    $d['messages'] = array_values(array_filter($d['messages'], function ($m) use ($mid) { return $m['id'] !== $mid; }));
+                }
+                $d['rev'] = ($d['rev'] ?? 0) + 1;
+            });
+            al_log($action === 'chat_block' ? 'Appareil bloqué dans le chat' : 'Message du chat supprimé');
+            redirect(['p' => 'chat'], $action === 'chat_block' ? 'Appareil bloqué et ses messages supprimés.' : 'Message supprimé.');
+        case 'chat_unblock':
+            al_update('chat', function (&$d) { $d['blocked'] = []; });
+            al_log('Blocages du chat levés');
+            redirect(['p' => 'chat'], 'Tous les appareils peuvent de nouveau écrire.');
+        case 'chat_clear':
+            al_update('chat', function (&$d) { $d['messages'] = []; $d['rev'] = ($d['rev'] ?? 0) + 1; });
+            al_log('Chat effacé');
+            redirect(['p' => 'chat'], 'Chat effacé.');
+
+        case 'news_import':
+            al_site_update(function (&$d) { if (!is_array($d['news'])) $d['news'] = al_static_content()['news']; });
+            al_log('Actualités importées depuis le site');
+            redirect(['p' => 'news'], 'Les actualités du site sont maintenant gérées ici.');
+        case 'news_save':
+            $title = al_text(post('title'), 120);
+            if ($title === '') redirect(['p' => 'news'], 'Le titre est obligatoire.', 'err');
+            $id = preg_replace('/[^a-f0-9]/', '', (string)post('id'));
+            al_site_update(function (&$d) use ($id, $title) {
+                if (!is_array($d['news'])) $d['news'] = al_static_content()['news'];
+                $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', post('date')) ? post('date') : date('Y-m-d');
+                $item = ['id' => $id ?: al_id(), 'date' => $date, 'title' => $title, 'text' => al_text(post('text'), 4000), 'pinned' => post('pinned') === '1'];
+                foreach ($d['news'] as &$n) if ($n['id'] === $id) { $n = $item; return; }
+                array_unshift($d['news'], $item);
+            });
+            al_log(($id ? 'Actualité modifiée : ' : 'Actualité ajoutée : ') . $title);
+            redirect(['p' => 'news'], $id ? 'Actualité modifiée.' : 'Actualité publiée.');
+        case 'news_delete':
+            $id = (string)post('id');
+            al_site_update(function (&$d) use ($id) { $d['news'] = array_values(array_filter((array)$d['news'], function ($n) use ($id) { return $n['id'] !== $id; })); });
+            al_log('Actualité supprimée');
+            redirect(['p' => 'news'], 'Actualité supprimée.');
+        case 'news_reset':
+            al_site_update(function (&$d) { $d['news'] = null; });
+            al_log('Actualités : retour à celles du site');
+            redirect(['p' => 'news'], 'Le site affiche de nouveau ses actualités d’origine.');
+
+        /* --- règles --- */
+        case 'rules_import':
+            al_site_update(function (&$d) { if (!is_array($d['rules'])) $d['rules'] = al_static_content()['rules']; });
+            al_log('Règles importées depuis le site');
+            redirect(['p' => 'rules'], 'Les règles du site sont maintenant gérées ici.');
+        case 'rule_save':
+            $title = al_text(post('title'), 80);
+            if ($title === '') redirect(['p' => 'rules'], 'Le titre est obligatoire.', 'err');
+            $id = preg_replace('/[^a-f0-9]/', '', (string)post('id'));
+            al_site_update(function (&$d) use ($id, $title) {
+                if (!is_array($d['rules'])) $d['rules'] = al_static_content()['rules'];
+                $item = ['id' => $id ?: al_id(), 'title' => $title, 'text' => al_text(post('text'), 600)];
+                foreach ($d['rules'] as &$r) if ($r['id'] === $id) { $r = $item; return; }
+                $d['rules'][] = $item;
+            });
+            al_log(($id ? 'Règle modifiée : ' : 'Règle ajoutée : ') . $title);
+            redirect(['p' => 'rules'], 'Règle enregistrée.');
+        case 'rule_delete':
+            $id = (string)post('id');
+            al_site_update(function (&$d) use ($id) { $d['rules'] = array_values(array_filter((array)$d['rules'], function ($r) use ($id) { return $r['id'] !== $id; })); });
+            al_log('Règle supprimée');
+            redirect(['p' => 'rules'], 'Règle supprimée.');
+        case 'rule_move':
+            $id = (string)post('id'); $dir = post('dir') === 'up' ? -1 : 1;
+            al_site_update(function (&$d) use ($id, $dir) {
+                foreach ($d['rules'] as $i => $r) if ($r['id'] === $id) {
+                    $j = $i + $dir;
+                    if (isset($d['rules'][$j])) { $t = $d['rules'][$j]; $d['rules'][$j] = $r; $d['rules'][$i] = $t; }
+                    return;
+                }
+            });
+            redirect(['p' => 'rules']);
+        case 'rules_reset':
+            al_site_update(function (&$d) { $d['rules'] = null; });
+            al_log('Règles : retour à celles du site');
+            redirect(['p' => 'rules'], 'Le site affiche de nouveau ses règles d’origine.');
+
+        /* --- jeux --- */
+        case 'games_save':
+            $in = (array)post('games', []);
+            $changes = al_site_update(function (&$d) use ($in, $catalog, $STATUS) {
+                $g = (array)$d['games']; $n = 0;
+                foreach ($in as $id => $v) {
+                    if (!isset($catalog[$id])) continue;
+                    $st = (string)($v['status'] ?? ''); $note = al_text($v['note'] ?? '', 140);
+                    if (!array_key_exists($st, $STATUS)) $st = '';
+                    $old = $g[$id] ?? ['status' => '', 'note' => ''];
+                    if ($st === '' && $note === '') { if (isset($g[$id])) { unset($g[$id]); $n++; } continue; }
+                    if ($old['status'] !== $st || $old['note'] !== $note) $n++;
+                    $g[$id] = ['status' => $st, 'note' => $note];
+                }
+                $d['games'] = $g;
+                return $n;
+            });
+            al_log('Jeux : ' . $changes . ' modification(s)');
+            redirect(['p' => 'games'], $changes ? $changes . ' jeu(x) mis à jour.' : 'Aucun changement.');
+
+        /* --- tournois --- */
+        case 'tour_save':
+            $name = al_text(post('name'), 80);
+            if ($name === '') redirect(['p' => 'tournaments'], 'Le nom du tournoi est obligatoire.', 'err');
+            $id = preg_replace('/[^a-f0-9]/', '', (string)post('id'));
+            $newId = al_site_update(function (&$d) use ($id, $name, $catalog, $TSTATUS) {
+                $game = (string)post('game');
+                $fields = ['name' => $name, 'game' => isset($catalog[$game]) ? $game : '', 'game_name' => isset($catalog[$game]) ? $catalog[$game]['name'] : al_text(post('game_free'), 60),
+                    'date' => preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', post('date')) ? post('date') : '',
+                    'format' => al_text(post('format'), 80), 'description' => al_text(post('description'), 1500),
+                    'max' => max(0, min(512, (int)post('max'))), 'status' => array_key_exists(post('status'), $TSTATUS) ? post('status') : 'open',
+                    'hidden' => post('hidden') === '1'];
+                foreach ($d['tournaments'] as &$t) if ($t['id'] === $id) { $t = array_merge($t, $fields); return $id; }
+                $nid = al_id();
+                $d['tournaments'][] = $fields + ['id' => $nid, 'players' => [], 'winner' => '', 'created' => time()];
+                return $nid;
+            });
+            al_log(($id ? 'Tournoi modifié : ' : 'Tournoi créé : ') . $name);
+            redirect(['p' => 'tournaments', 'edit' => $newId], $id ? 'Tournoi enregistré.' : 'Tournoi créé.');
+        case 'tour_delete':
+            $id = (string)post('id');
+            al_site_update(function (&$d) use ($id) { $d['tournaments'] = array_values(array_filter($d['tournaments'], function ($t) use ($id) { return $t['id'] !== $id; })); });
+            al_log('Tournoi supprimé');
+            redirect(['p' => 'tournaments'], 'Tournoi supprimé.');
+        case 'tour_player_add':
+        case 'tour_player_remove':
+        case 'tour_winner':
+            $id = (string)post('id'); $pname = al_name(post('player'));
+            $msg = al_site_update(function (&$d) use ($id, $pname, $action) {
+                foreach ($d['tournaments'] as &$t) {
+                    if ($t['id'] !== $id) continue;
+                    if ($action === 'tour_winner') { $t['winner'] = $pname; if ($pname !== '') $t['status'] = 'done'; return $pname ? 'Vainqueur : ' . $pname . '.' : 'Vainqueur retiré.'; }
+                    foreach ($t['players'] as $i => $p) if (al_lower($p['name']) === al_lower($pname)) {
+                        if ($action === 'tour_player_remove') { array_splice($t['players'], $i, 1); return $pname . ' retiré.'; }
+                        return $pname . ' est déjà inscrit.';
+                    }
+                    if ($action === 'tour_player_add' && $pname !== '') { $t['players'][] = ['name' => $pname, 'at' => time()]; return $pname . ' inscrit.'; }
+                    return 'Rien à faire.';
+                }
+                return 'Tournoi introuvable.';
+            });
+            al_log('Tournoi : ' . $msg);
+            redirect(['p' => 'tournaments', 'edit' => $id], $msg);
+
+        /* --- vote --- */
+        case 'vote_close':
+            $w = vote_update(function (&$v) {
+                $s = &$v['session'];
+                if (!$s || $s['status'] !== 'open') return '';
+                $count = array_count_values(array_values((array)$s['votes']));
+                if ($count) { $max = max($count); $best = array_keys(array_filter($count, function ($n) use ($max) { return $n === $max; })); }
+                else $best = $s['games'];
+                $s['winner'] = $best[random_int(0, count($best) - 1)]; $s['tie'] = count($best) > 1;
+                $s['status'] = 'closed'; $s['closed_by'] = 'l’organisateur'; $s['closed_at'] = time();
+                if (!$s['votes']) $s['votes'] = (object)[];
+                return $s['winner'];
+            });
+            al_log('Vote clos' . ($w ? ' : ' . ($catalog[$w]['name'] ?? $w) : ''));
+            redirect(['p' => 'vote'], $w ? 'Vote clos. Jeu choisi : ' . ($catalog[$w]['name'] ?? $w) . '.' : 'Aucun vote en cours.');
+        case 'vote_cancel':
+            vote_update(function (&$v) { $v['session'] = null; });
+            al_log('Vote annulé');
+            redirect(['p' => 'vote'], 'Vote annulé.');
+        case 'vote_draw_clear':
+            vote_update(function (&$v) { $v['draw'] = null; });
+            redirect(['p' => 'vote'], 'Dernier tirage effacé.');
+        case 'vote_kick':
+            $who = (string)post('player');
+            vote_update(function (&$v) use ($who) {
+                foreach ((array)$v['players'] as $cid => $p) if ($p['name'] === $who) {
+                    unset($v['players'][$cid]);
+                    if ($v['session'] && isset($v['session']['votes'][$cid])) unset($v['session']['votes'][$cid]);
+                }
+                if ($v['session'] && !$v['session']['votes']) $v['session']['votes'] = (object)[];
+            });
+            al_log('Joueur retiré du vote : ' . $who);
+            redirect(['p' => 'vote'], $who . ' a été retiré.');
+        case 'vote_wipe':
+            vote_update(function (&$v) { $v['players'] = (object)[]; $v['session'] = null; $v['draw'] = null; });
+            al_log('Vote réinitialisé (joueurs, vote, tirage)');
+            redirect(['p' => 'vote'], 'Tout a été remis à zéro.');
+
+        /* --- réglages --- */
+        case 'settings':
+            al_site_update(function (&$d) {
+                $ipv = trim((string)post('server_ip'));
+                $d['settings'] = ['server_ip' => preg_match('/^[A-Za-z0-9.:\-]{0,60}$/', $ipv) ? $ipv : '',
+                    'next_lan' => preg_match('/^\d{4}-\d{2}-\d{2}$/', post('next_lan')) ? post('next_lan') : '',
+                    'lan_name' => al_text(post('lan_name'), 80), 'vote_admin_only' => post('vote_admin_only') === '1'];
+            });
+            al_log('Réglages modifiés');
+            redirect(['p' => 'settings'], 'Réglages enregistrés.');
+        case 'code_change':
+            if (!password_verify((string)post('old'), $auth['hash'])) redirect(['p' => 'settings'], 'Code actuel incorrect.', 'err');
+            if (strlen((string)post('new')) < 6) redirect(['p' => 'settings'], 'Le nouveau code doit faire au moins 6 caractères.', 'err');
+            if (post('new') !== post('confirm')) redirect(['p' => 'settings'], 'Les deux nouveaux codes ne correspondent pas.', 'err');
+            al_update('admin', function (&$d) { $d['hash'] = password_hash((string)post('new'), PASSWORD_DEFAULT); });
+            al_log('Code administrateur modifié');
+            redirect(['p' => 'settings'], 'Code modifié.');
+        case 'import':
+            $f = $_FILES['backup']['tmp_name'] ?? '';
+            $j = $f && is_uploaded_file($f) ? json_decode((string)file_get_contents($f), true) : null;
+            if (!is_array($j) || ($j['type'] ?? '') !== 'annoeulan-backup' || !is_array($j['site'] ?? null)) redirect(['p' => 'settings'], 'Fichier de sauvegarde invalide.', 'err');
+            al_update('site', function (&$d) use ($j) { $d = $j['site']; });
+            al_log('Sauvegarde importée');
+            redirect(['p' => 'settings'], 'Sauvegarde importée.');
+        case 'log_clear':
+            al_update('admin-log', function (&$d) { $d = []; });
+            al_log('Journal vidé');
+            redirect(['p' => 'settings'], 'Journal vidé.');
+
+        default:
+            redirect([], 'Action inconnue.', 'err');
+    }
+} catch (RuntimeException $e) {
+    redirect(['p' => $page], $e->getMessage(), 'err');
+}
+
+/* ---------- 5. pages ---------- */
+$site = al_site();
+$vote = al_read('vote-state') + ['players' => [], 'session' => null, 'draw' => null];
+$online = [];
+foreach ((array)$vote['players'] as $p) if (time() - ($p['seen'] ?? 0) <= 40) $online[] = $p['name'];
+sort($online, SORT_NATURAL | SORT_FLAG_CASE);
+$gname = function ($id) use ($catalog) { return $catalog[$id]['name'] ?? $id; };
+$tok = '<input type="hidden" name="csrf" value="' . h($csrf) . '">';
+$form = function ($action, $inner, $attrs = '') use ($tok) { return '<form method="post"' . $attrs . '>' . $tok . '<input type="hidden" name="action" value="' . h($action) . '">' . $inner . '</form>'; };
+$confirm = function ($msg) { return ' onsubmit="return confirm(\'' . h(addslashes($msg)) . '\')"'; };
+
+$NAV = ['dashboard' => 'Tableau de bord', 'announce' => 'Annonce', 'news' => 'Actualités', 'tournaments' => 'Tournois', 'games' => 'Jeux', 'suggestions' => 'Suggestions', 'chat' => 'Chat', 'vote' => 'Vote', 'rules' => 'Règles', 'settings' => 'Réglages'];
+if (!isset($NAV[$page])) $page = 'dashboard';
+$body = '';
+
+switch ($page) {
+case 'dashboard':
+    $sess = $vote['session'];
+    $openT = count(array_filter($site['tournaments'], function ($t) { return $t['status'] === 'open' && empty($t['hidden']); }));
+    $over = count((array)$site['games']);
+    $body .= '<div class="stats">'
+        . '<a class="stat" href="' . self_url(['p' => 'vote']) . '"><b>' . count($online) . '</b><span>joueur' . (count($online) > 1 ? 's' : '') . ' connecté' . (count($online) > 1 ? 's' : '') . '</span></a>'
+        . '<a class="stat" href="' . self_url(['p' => 'vote']) . '"><b>' . ($sess ? ($sess['status'] === 'open' ? 'En cours' : 'Terminé') : '—') . '</b><span>vote</span></a>'
+        . '<a class="stat" href="' . self_url(['p' => 'tournaments']) . '"><b>' . $openT . '</b><span>tournoi' . ($openT > 1 ? 's' : '') . ' ouvert' . ($openT > 1 ? 's' : '') . '</span></a>'
+        . '<a class="stat" href="' . self_url(['p' => 'news']) . '"><b>' . (is_array($site['news']) ? count($site['news']) : 'Site') . '</b><span>actualités</span></a>'
+        . '<a class="stat" href="' . self_url(['p' => 'games']) . '"><b>' . $over . '</b><span>jeu' . ($over > 1 ? 'x' : '') . ' modifié' . ($over > 1 ? 's' : '') . '</span></a>'
+        . '<a class="stat" href="' . self_url(['p' => 'announce']) . '"><b>' . ($site['announcement']['on'] ? 'Affichée' : 'Masquée') . '</b><span>annonce</span></a>'
+        . '</div>';
+    $body .= '<div class="grid2"><section class="card"><h2>Annonce rapide</h2>' . $form('announce',
+        '<input type="hidden" name="back" value="dashboard"><label>Message affiché en haut du site<textarea name="text" rows="3" maxlength="400" placeholder="Ex. : Pizza à 20 h ! Tournoi Worms à 21 h.">' . h($site['announcement']['text']) . '</textarea></label>'
+        . '<div class="row"><select name="level">' . opts(['info' => 'Information', 'warn' => 'Important', 'success' => 'Bonne nouvelle'], $site['announcement']['level']) . '</select>'
+        . '<label class="check"><input type="checkbox" name="on" value="1"' . ($site['announcement']['on'] ? ' checked' : '') . '> Afficher</label><button class="btn">Enregistrer</button></div>') . '</section>';
+    $body .= '<section class="card"><h2>Joueurs connectés</h2>' . ($online ? '<div class="chips">' . implode('', array_map(function ($n) { return '<span class="chip">' . h($n) . '</span>'; }, $online)) . '</div>' : '<p class="muted">Personne n’est connecté à l’onglet Vote pour l’instant.</p>')
+        . ($sess && $sess['status'] === 'open' ? '<p>Vote en cours : ' . count((array)$sess['votes']) . ' vote(s).</p>' . $form('vote_close', '<button class="btn">Clore le vote maintenant</button>') : '') . '</section></div>';
+    $log = array_slice(al_read('admin-log'), 0, 8);
+    $body .= '<section class="card"><h2>Dernières actions</h2>' . log_table($log) . '<a class="link" href="' . self_url(['p' => 'settings']) . '#journal">Tout le journal →</a></section>';
+    break;
+
+case 'announce':
+    $a = $site['announcement'];
+    $body .= '<section class="card"><h2>Annonce sur le site</h2><p class="muted">Un bandeau affiché en haut de l’accueil pour tous les joueurs : horaires, repas, tournoi qui commence…</p>' . $form('announce',
+        '<label>Message<textarea name="text" rows="4" maxlength="400">' . h($a['text']) . '</textarea></label>'
+        . '<label>Style<select name="level">' . opts(['info' => 'Information (bleu)', 'warn' => 'Important (orange)', 'success' => 'Bonne nouvelle (vert)'], $a['level']) . '</select></label>'
+        . '<label class="check"><input type="checkbox" name="on" value="1"' . ($a['on'] ? ' checked' : '') . '> Afficher l’annonce sur le site</label><button class="btn">Enregistrer</button>')
+        . ($a['text'] !== '' ? '<h3>Aperçu</h3><div class="announce ' . h($a['level']) . '">' . nl2br(h($a['text'])) . '</div>' : '') . '</section>';
+    break;
+
+case 'news':
+    $edit = null;
+    if (is_array($site['news'])) foreach ($site['news'] as $n) if ($n['id'] === ($_GET['edit'] ?? '')) $edit = $n;
+    $e = $edit ?: ['id' => '', 'date' => date('Y-m-d'), 'title' => '', 'text' => '', 'pinned' => false];
+    $body .= '<section class="card"><h2>' . ($edit ? 'Modifier l’actualité' : 'Publier une actualité') . '</h2>' . $form('news_save',
+        '<input type="hidden" name="id" value="' . h($e['id']) . '"><div class="row"><label>Date<input type="date" name="date" value="' . h($e['date']) . '"></label>'
+        . '<label class="grow">Titre<input name="title" maxlength="120" required value="' . h($e['title']) . '"></label></div>'
+        . '<label>Texte<textarea name="text" rows="5" maxlength="4000">' . h($e['text']) . '</textarea></label>'
+        . '<label class="check"><input type="checkbox" name="pinned" value="1"' . (!empty($e['pinned']) ? ' checked' : '') . '> Épingler en premier</label>'
+        . '<div class="row"><button class="btn">' . ($edit ? 'Enregistrer' : 'Publier') . '</button>' . ($edit ? '<a class="btn ghost" href="' . self_url(['p' => 'news']) . '">Annuler</a>' : '') . '</div>') . '</section>';
+    $body .= '<section class="card"><h2>Actualités publiées</h2>';
+    if (!is_array($site['news'])) {
+        $st = al_static_content()['news'];
+        $body .= '<p class="muted">Le site affiche ses actualités d’origine (' . count($st) . '). Publier une actualité ou les importer permet de les gérer ici.</p>' . $form('news_import', '<button class="btn ghost">Importer les actualités du site pour les modifier</button>');
+    } elseif (!$site['news']) {
+        $body .= '<p class="muted">Aucune actualité : la section est vide sur le site.</p>';
+    } else {
+        foreach ($site['news'] as $n) $body .= '<article class="item"><div><span class="date">' . h(date('d/m/Y', strtotime($n['date']))) . '</span>' . (!empty($n['pinned']) ? ' <span class="pill">Épinglée</span>' : '') . '<h3>' . h($n['title']) . '</h3><p class="clip">' . h($n['text']) . '</p></div><div class="actions">'
+            . '<a class="btn ghost small" href="' . self_url(['p' => 'news', 'edit' => $n['id']]) . '">Modifier</a>' . $form('news_delete', '<input type="hidden" name="id" value="' . h($n['id']) . '"><button class="btn danger small">Supprimer</button>', $confirm('Supprimer cette actualité ?')) . '</div></article>';
+    }
+    if (is_array($site['news'])) $body .= $form('news_reset', '<button class="link">Revenir aux actualités d’origine du site</button>', $confirm('Revenir aux actualités d’origine ? Les actualités gérées ici ne seront plus affichées.'));
+    $body .= '</section>';
+    break;
+
+case 'rules':
+    $edit = null;
+    if (is_array($site['rules'])) foreach ($site['rules'] as $r) if ($r['id'] === ($_GET['edit'] ?? '')) $edit = $r;
+    $e = $edit ?: ['id' => '', 'title' => '', 'text' => ''];
+    $body .= '<section class="card"><h2>' . ($edit ? 'Modifier la règle' : 'Ajouter une règle') . '</h2>' . $form('rule_save',
+        '<input type="hidden" name="id" value="' . h($e['id']) . '"><label>Titre<input name="title" maxlength="80" required value="' . h($e['title']) . '"></label>'
+        . '<label>Texte<textarea name="text" rows="3" maxlength="600">' . h($e['text']) . '</textarea></label><div class="row"><button class="btn">Enregistrer</button>'
+        . ($edit ? '<a class="btn ghost" href="' . self_url(['p' => 'rules']) . '">Annuler</a>' : '') . '</div>') . '</section><section class="card"><h2>Règles affichées</h2>';
+    if (!is_array($site['rules'])) {
+        $st = al_static_content()['rules'];
+        $body .= '<p class="muted">Le site affiche ses règles d’origine (' . count($st) . ').</p>' . $form('rules_import', '<button class="btn ghost">Importer les règles du site pour les modifier</button>');
+    } else {
+        foreach ($site['rules'] as $i => $r) $body .= '<article class="item"><div><span class="date">' . sprintf('%02d', $i + 1) . '</span><h3>' . h($r['title']) . '</h3><p>' . h($r['text']) . '</p></div><div class="actions">'
+            . $form('rule_move', '<input type="hidden" name="id" value="' . h($r['id']) . '"><input type="hidden" name="dir" value="up"><button class="btn ghost small" aria-label="Monter"' . ($i ? '' : ' disabled') . '>↑</button>')
+            . $form('rule_move', '<input type="hidden" name="id" value="' . h($r['id']) . '"><input type="hidden" name="dir" value="down"><button class="btn ghost small" aria-label="Descendre"' . ($i < count($site['rules']) - 1 ? '' : ' disabled') . '>↓</button>')
+            . '<a class="btn ghost small" href="' . self_url(['p' => 'rules', 'edit' => $r['id']]) . '">Modifier</a>'
+            . $form('rule_delete', '<input type="hidden" name="id" value="' . h($r['id']) . '"><button class="btn danger small">Supprimer</button>', $confirm('Supprimer cette règle ?')) . '</div></article>';
+        $body .= $form('rules_reset', '<button class="link">Revenir aux règles d’origine du site</button>', $confirm('Revenir aux règles d’origine ?'));
+    }
+    $body .= '</section>';
+    break;
+
+case 'games':
+    $g = (array)$site['games'];
+    $body .= '<section class="card"><h2>État des jeux</h2><p class="muted">Change la disponibilité affichée sur le site (badge et bouton de téléchargement), ajoute une note, ou masque un jeu. « Comme sur le site » garde l’état d’origine.</p>'
+        . '<input class="search" type="search" placeholder="Filtrer les jeux…" oninput="var q=this.value.toLowerCase();document.querySelectorAll(\'.game-row\').forEach(function(r){r.hidden=r.dataset.n.indexOf(q)<0})">';
+    $rows = '';
+    foreach (['lan' => 'Jeux LAN', 'solo' => 'Jeux solo'] as $cat => $label) {
+        $rows .= '<h3>' . $label . '</h3>';
+        foreach ($catalog as $id => $c) {
+            if ($c['cat'] !== $cat) continue;
+            $o = $g[$id] ?? ['status' => '', 'note' => ''];
+            $rows .= '<div class="game-row' . ($o['status'] !== '' || $o['note'] !== '' ? ' changed' : '') . '" data-n="' . h(al_lower($c['name'])) . '"><div class="gname"><strong>' . h($c['name']) . '</strong><small>Sur le site : ' . h($ORIG[$c['state']] ?? $c['state']) . '</small></div>'
+                . '<select name="games[' . h($id) . '][status]" aria-label="État de ' . h($c['name']) . '">' . opts($STATUS, $o['status']) . '</select>'
+                . '<input name="games[' . h($id) . '][note]" maxlength="140" placeholder="Note (facultatif)" value="' . h($o['note']) . '" aria-label="Note pour ' . h($c['name']) . '"></div>';
+        }
+    }
+    $body .= $form('games_save', $rows . '<div class="sticky"><button class="btn">Enregistrer les changements</button></div>') . '</section>';
+    break;
+
+case 'suggestions':
+    $SST = ['' => 'En attente', 'ok' => 'Retenu', 'added' => 'Ajouté au catalogue', 'no' => 'Refusé (masqué)'];
+    $list = al_suggestions($site);
+    usort($list, function ($a, $b) { return [(int)$b['votes'], $b['at'] ?? 0] <=> [(int)$a['votes'], $a['at'] ?? 0]; });
+    $body .= '<section class="card"><h2>Suggestions des joueurs (' . count($list) . ')</h2><p class="muted">Les joueurs proposent des jeux et votent depuis l’accueil du site, sur le réseau de la LAN (un vote par appareil). Indique ici la décision : elle s’affiche à côté de la suggestion. « Refusé » la masque du site.</p>';
+    if (!$list) $body .= '<p class="muted">Aucune suggestion.</p>';
+    foreach ($list as $g) {
+        $body .= '<article class="item"><div><span class="pill' . ($g['status'] === 'added' ? ' done' : ($g['status'] === 'ok' ? ' open' : ($g['status'] === 'no' ? ' closed' : ''))) . '">' . h($SST[$g['status'] ?? ''] ?? '') . '</span><h3>' . h($g['jeu']) . '</h3><p class="muted">'
+            . (int)$g['votes'] . ' vote' . ((int)$g['votes'] > 1 ? 's' : '') . ' · proposé par ' . h($g['pseudo'] ?: 'Anonyme') . (!empty($g['at']) ? ' le ' . date('d/m/Y', (int)$g['at']) : '') . '</p></div>'
+            . '<div class="actions">' . $form('sugg_status', '<input type="hidden" name="id" value="' . h($g['id']) . '"><div class="row"><select name="status" aria-label="Décision pour ' . h($g['jeu']) . '">' . opts($SST, $g['status'] ?? '') . '</select><button class="btn ghost small">OK</button></div>')
+            . $form('sugg_delete', '<input type="hidden" name="id" value="' . h($g['id']) . '"><button class="btn danger small">Supprimer</button>', $confirm('Supprimer cette suggestion ?')) . '</div></article>';
+    }
+    if ($list) $body .= $form('sugg_reset_votes', '<button class="link">Remettre tous les votes à zéro</button>', $confirm('Remettre tous les votes à zéro ?'));
+    $body .= '</section>';
+    break;
+
+case 'chat':
+    $chat = al_read('chat') + ['on' => true, 'messages' => [], 'presence' => [], 'blocked' => []];
+    $here = [];
+    foreach ($chat['presence'] as $pr) if (time() - $pr['at'] <= 30 && $pr['name'] !== '') $here[al_lower($pr['name'])] = $pr['name'];
+    $body .= '<section class="card"><h2>Chat de la LAN</h2><p class="muted">Le chat est accessible à tous les joueurs du réseau de la LAN, depuis le bouton « Chat » en bas à droite du site. Il n’existe pas sur le site en ligne.</p><p>'
+        . ($chat['on'] ? '<span class="pill open">Ouvert</span>' : '<span class="pill closed">Fermé</span>') . ' ' . count($here) . ' joueur' . (count($here) > 1 ? 's' : '') . ' sur le chat'
+        . ($here ? ' : ' . h(implode(', ', $here)) : '') . '</p><div class="row">'
+        . $form('chat_toggle', '<input type="hidden" name="on" value="' . ($chat['on'] ? '' : '1') . '"><button class="btn ' . ($chat['on'] ? 'ghost' : '') . '">' . ($chat['on'] ? 'Fermer le chat' : 'Ouvrir le chat') . '</button>')
+        . ($chat['blocked'] ? $form('chat_unblock', '<button class="btn ghost">Débloquer ' . (count($chat['blocked']) > 1 ? 'les ' . count($chat['blocked']) . ' appareils bloqués' : 'l’appareil bloqué') . '</button>') : '')
+        . ($chat['messages'] ? $form('chat_clear', '<button class="btn danger">Effacer tous les messages</button>', $confirm('Effacer tous les messages du chat ?')) : '') . '</div></section>';
+    $body .= '<section class="card"><h2>Écrire en tant qu’organisation</h2>' . $form('chat_post', '<div class="row"><input class="grow" name="text" maxlength="300" required placeholder="Ex. : Les pizzas sont arrivées !" aria-label="Message"><button class="btn">Envoyer</button></div>') . '</section>';
+    $msgs = array_reverse($chat['messages']);
+    $body .= '<section class="card"><h2>Derniers messages (' . count($msgs) . ')</h2>';
+    if (!$msgs) $body .= '<p class="muted">Aucun message.</p>';
+    foreach (array_slice($msgs, 0, 100) as $m) {
+        $body .= '<article class="item"><div><h3>' . h($m['name']) . (!empty($m['org']) ? ' <span class="pill open">Organisation</span>' : '') . ' <span class="muted small">' . date('d/m H:i', (int)$m['at']) . '</span></h3><p>' . h($m['text']) . '</p></div><div class="actions">'
+            . $form('chat_delete', '<input type="hidden" name="id" value="' . (int)$m['id'] . '"><button class="btn ghost small">Supprimer</button>')
+            . (empty($m['org']) ? $form('chat_block', '<input type="hidden" name="id" value="' . (int)$m['id'] . '"><button class="btn danger small">Bloquer</button>', $confirm('Bloquer l’appareil de ' . $m['name'] . ' et supprimer tous ses messages ?')) : '')
+            . '</div></article>';
+    }
+    $body .= '</section>';
+    break;
+
+case 'tournaments':
+    $edit = null;
+    foreach ($site['tournaments'] as $t) if ($t['id'] === ($_GET['edit'] ?? '')) $edit = $t;
+    $e = $edit ?: ['id' => '', 'name' => '', 'game' => '', 'game_name' => '', 'date' => '', 'format' => '', 'description' => '', 'max' => 0, 'status' => 'open', 'hidden' => false, 'players' => [], 'winner' => ''];
+    $gopts = ['' => '— Autre jeu (préciser) —'];
+    foreach ($catalog as $id => $c) if ($c['cat'] === 'lan') $gopts[$id] = $c['name'];
+    $body .= '<section class="card"><h2>' . ($edit ? 'Tournoi : ' . h($e['name']) : 'Créer un tournoi') . '</h2>' . $form('tour_save',
+        '<input type="hidden" name="id" value="' . h($e['id']) . '"><label>Nom<input name="name" maxlength="80" required value="' . h($e['name']) . '" placeholder="Ex. : Coupe Worms du samedi"></label>'
+        . '<div class="row"><label class="grow">Jeu<select name="game">' . opts($gopts, $e['game']) . '</select></label><label class="grow">Autre jeu<input name="game_free" maxlength="60" value="' . h($e['game'] === '' ? $e['game_name'] : '') . '"></label></div>'
+        . '<div class="row"><label>Date et heure<input type="datetime-local" name="date" value="' . h($e['date']) . '"></label><label>Places (0 = illimité)<input type="number" name="max" min="0" max="512" value="' . (int)$e['max'] . '"></label>'
+        . '<label class="grow">Format<input name="format" maxlength="80" value="' . h($e['format']) . '" placeholder="Ex. : 1v1, élimination directe"></label></div>'
+        . '<label>Description / règlement<textarea name="description" rows="4" maxlength="1500">' . h($e['description']) . '</textarea></label>'
+        . '<div class="row"><label class="grow">Statut<select name="status">' . opts($TSTATUS, $e['status']) . '</select></label><label class="check"><input type="checkbox" name="hidden" value="1"' . (!empty($e['hidden']) ? ' checked' : '') . '> Masquer sur le site</label></div>'
+        . '<div class="row"><button class="btn">' . ($edit ? 'Enregistrer' : 'Créer le tournoi') . '</button>' . ($edit ? '<a class="btn ghost" href="' . self_url(['p' => 'tournaments']) . '">Fermer</a>' : '') . '</div>');
+    if ($edit) {
+        $body .= '<h3>Inscrits (' . count($e['players']) . ($e['max'] ? ' / ' . (int)$e['max'] : '') . ')</h3>';
+        $body .= $e['players'] ? '<div class="chips">' . implode('', array_map(function ($p) use ($form, $e) {
+            return '<span class="chip">' . h($p['name']) . $form('tour_player_remove', '<input type="hidden" name="id" value="' . h($e['id']) . '"><input type="hidden" name="player" value="' . h($p['name']) . '"><button class="x" aria-label="Retirer ' . h($p['name']) . '">×</button>', ' class="inline"') . '</span>';
+        }, $e['players'])) . '</div>' : '<p class="muted">Aucun inscrit pour l’instant. Les joueurs s’inscrivent depuis l’onglet Tournois du site.</p>';
+        $body .= $form('tour_player_add', '<input type="hidden" name="id" value="' . h($e['id']) . '"><div class="row"><input class="grow" name="player" maxlength="24" placeholder="Pseudo à inscrire" required><button class="btn ghost">Inscrire</button></div>');
+        $wopts = ['' => '— Pas encore de vainqueur —'];
+        foreach ($e['players'] as $p) $wopts[$p['name']] = $p['name'];
+        $body .= '<h3>Vainqueur</h3>' . $form('tour_winner', '<input type="hidden" name="id" value="' . h($e['id']) . '"><div class="row"><select class="grow" name="player">' . opts($wopts, $e['winner']) . '</select><button class="btn ghost">Valider</button></div>');
+        $body .= $form('tour_delete', '<input type="hidden" name="id" value="' . h($e['id']) . '"><button class="btn danger">Supprimer ce tournoi</button>', $confirm('Supprimer définitivement ce tournoi et ses inscriptions ?'));
+    }
+    $body .= '</section><section class="card"><h2>Tous les tournois</h2>';
+    if (!$site['tournaments']) $body .= '<p class="muted">Aucun tournoi. Le site affiche « Aucun tournoi en cours ».</p>';
+    foreach ($site['tournaments'] as $t) $body .= '<article class="item"><div><span class="pill ' . h($t['status']) . '">' . h($TSTATUS[$t['status']] ?? $t['status']) . '</span>' . (!empty($t['hidden']) ? ' <span class="pill">Masqué</span>' : '') . '<h3>' . h($t['name']) . '</h3><p class="muted">'
+        . h(trim(($t['game_name'] ?: '') . ($t['date'] ? ' · ' . date('d/m H:i', strtotime($t['date'])) : '') . ' · ' . count($t['players']) . ' inscrit(s)' . ($t['winner'] ? ' · 🏆 ' . $t['winner'] : ''), ' ·')) . '</p></div>'
+        . '<div class="actions"><a class="btn ghost small" href="' . self_url(['p' => 'tournaments', 'edit' => $t['id']]) . '">Gérer</a></div></article>';
+    $body .= '</section>';
+    break;
+
+case 'vote':
+    $sess = $vote['session'];
+    $body .= '<section class="card"><h2>Joueurs connectés (' . count($online) . ')</h2>';
+    $body .= $online ? '<div class="chips">' . implode('', array_map(function ($n) use ($form, $confirm) {
+        return '<span class="chip">' . h($n) . $form('vote_kick', '<input type="hidden" name="player" value="' . h($n) . '"><button class="x" aria-label="Retirer ' . h($n) . '">×</button>', ' class="inline"' . $confirm('Retirer ' . $n . ' ?')) . '</span>';
+    }, $online)) . '</div>' : '<p class="muted">Personne n’est connecté à l’onglet Vote.</p>';
+    $body .= '<p class="muted small">Un joueur est « connecté » tant que l’onglet Vote est ouvert sur son appareil (signe de vie toutes les 10 s).</p></section>';
+    $body .= '<section class="card"><h2>Vote</h2>';
+    if (!$sess) $body .= '<p class="muted">Aucun vote. Les votes se lancent depuis l’onglet Vote du site.</p>';
+    else {
+        $count = array_count_values(array_values((array)$sess['votes']));
+        $total = array_sum($count);
+        $body .= '<p>' . ($sess['status'] === 'open' ? '<span class="pill open">En cours</span>' : '<span class="pill done">Terminé</span>') . ' Lancé par ' . h($sess['by'] ?? '?') . ' — ' . $total . ' vote(s).</p><div class="bars">';
+        foreach ($sess['games'] as $gid) {
+            $c = $count[$gid] ?? 0; $pct = $total ? round($c * 100 / $total) : 0;
+            $body .= '<div class="bar' . (($sess['winner'] ?? '') === $gid ? ' win' : '') . '"><span>' . h($gname($gid)) . '</span><i style="width:' . $pct . '%"></i><b>' . $c . '</b></div>';
+        }
+        $body .= '</div><div class="row">' . ($sess['status'] === 'open' ? $form('vote_close', '<button class="btn">Clore et désigner le gagnant</button>') : '')
+            . $form('vote_cancel', '<button class="btn ghost">' . ($sess['status'] === 'open' ? 'Annuler le vote' : 'Effacer le résultat') . '</button>', $confirm('Effacer ce vote ?')) . '</div>';
+    }
+    if ($vote['draw']) $body .= '<h3>Dernier tirage</h3><p>' . h($gname($vote['draw']['game'])) . ' <span class="muted">(par ' . h($vote['draw']['by']) . ', ' . date('H:i', $vote['draw']['at']) . ')</span></p>' . $form('vote_draw_clear', '<button class="link">Effacer le tirage</button>');
+    $body .= '</section><section class="card"><h2>Options</h2>' . $form('settings',
+        hidden_settings($site['settings'], ['vote_admin_only']) . '<label class="check"><input type="checkbox" name="vote_admin_only" value="1"' . ($site['settings']['vote_admin_only'] ? ' checked' : '') . '> Seul l’organisateur (connecté au panneau sur cet appareil) peut lancer, clore ou annuler un vote et faire un tirage</label><button class="btn ghost">Enregistrer</button>')
+        . $form('vote_wipe', '<button class="btn danger">Tout remettre à zéro (joueurs, vote, tirage)</button>', $confirm('Remettre à zéro les joueurs, le vote et le tirage ?')) . '</section>';
+    break;
+
+case 'settings':
+    $s = $site['settings'];
+    $body .= '<section class="card"><h2>Réglages du site</h2>' . $form('settings',
+        '<label>Nom de la LAN (facultatif)<input name="lan_name" maxlength="80" value="' . h($s['lan_name']) . '" placeholder="Ex. : Annoeu’LAN #12"></label>'
+        . '<div class="row"><label class="grow">Date de la prochaine LAN<input type="date" name="next_lan" value="' . h($s['next_lan']) . '"></label>'
+        . '<label class="grow">Adresse du serveur affichée<input name="server_ip" maxlength="100" value="' . h($s['server_ip']) . '" placeholder="192.168.1.10 (ou 192.168.1.10/annoeulan avec WAMP)"></label></div>'
+        . '<input type="hidden" name="vote_admin_only" value="' . ($s['vote_admin_only'] ? '1' : '') . '"><button class="btn">Enregistrer</button>') . '</section>';
+    $body .= '<section class="card"><h2>Code administrateur</h2>' . $form('code_change',
+        '<label>Code actuel<input type="password" name="old" required autocomplete="current-password"></label><div class="row"><label class="grow">Nouveau code<input type="password" name="new" minlength="6" required autocomplete="new-password"></label>'
+        . '<label class="grow">Confirmer<input type="password" name="confirm" minlength="6" required autocomplete="new-password"></label></div><button class="btn ghost">Changer le code</button>') . '</section>';
+    $body .= '<section class="card"><h2>Sauvegarde</h2><p class="muted">Exporte tout le contenu géré ici (annonce, actualités, tournois, jeux, règles, réglages) dans un fichier, pour le garder ou le restaurer.</p><div class="row"><a class="btn ghost" href="' . self_url(['export' => 1]) . '">Télécharger une sauvegarde</a></div>'
+        . $form('import', '<div class="row"><input type="file" name="backup" accept=".json,application/json" required><button class="btn ghost">Restaurer</button></div>', ' enctype="multipart/form-data"' . $confirm('Remplacer le contenu actuel par cette sauvegarde ?')) . '</section>';
+    $body .= '<section class="card" id="journal"><h2>Journal</h2>' . log_table(al_read('admin-log')) . $form('log_clear', '<button class="link">Vider le journal</button>', $confirm('Vider le journal ?')) . '</section>';
+    break;
+}
+
+$nav = '';
+foreach ($NAV as $k => $label) $nav .= '<a href="' . self_url(['p' => $k]) . '"' . ($k === $page ? ' class="on" aria-current="page"' : '') . '>' . h($label) . '</a>';
+page_shell($NAV[$page], '<header class="top"><a class="brand" href="' . self_url() . '">ANNOEU<span>\'LAN</span> <em>admin</em></a><div class="top-r"><a class="btn ghost small" href="index.html" target="_blank">Voir le site</a>'
+    . $form('logout', '<button class="btn ghost small">Déconnexion</button>') . '</div></header><nav class="tabs">' . $nav . '</nav><main class="wrap"><h1>' . h($NAV[$page]) . '</h1>' . flash() . $body . '</main>');
+
+/* ---------- gabarit ---------- */
+function opts($list, $sel) {
+    $o = '';
+    foreach ($list as $k => $v) $o .= '<option value="' . h($k) . '"' . ((string)$k === (string)$sel ? ' selected' : '') . '>' . h($v) . '</option>';
+    return $o;
+}
+function hidden_settings($s, $except) {
+    $o = '';
+    foreach ($s as $k => $v) if (!in_array($k, $except, true)) $o .= '<input type="hidden" name="' . h($k) . '" value="' . h(is_bool($v) ? ($v ? '1' : '') : $v) . '">';
+    return $o;
+}
+function log_table($log) {
+    if (!$log) return '<p class="muted">Rien pour l’instant.</p>';
+    $o = '<div class="log">';
+    foreach ($log as $l) $o .= '<div><time>' . fr_date($l['at']) . '</time><span>' . h($l['msg']) . '</span><small>' . h($l['ip']) . '</small></div>';
+    return $o . '</div>';
+}
+function flash() {
+    if (empty($_SESSION['flash'])) return '';
+    list($t, $m) = $_SESSION['flash'];
+    unset($_SESSION['flash']);
+    return '<p class="flash ' . h($t) . '" role="status">' . h($m) . '</p>';
+}
+function page_shell($title, $content) {
+    echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex">'
+        . '<meta name="theme-color" content="#0a0118"><title>' . h($title) . ' — Administration Annoeu\'LAN</title><link rel="stylesheet" href="admin.css"></head><body>' . $content . '</body></html>';
+}

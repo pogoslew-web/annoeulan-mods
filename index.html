@@ -7,12 +7,12 @@ if(!window.fetch&&window.Promise)window.fetch=function(u,o){o=o||{};return new P
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Annoeu&#039;LAN — Hub Réseau Local</title>
 <style>
-:root{--void:#0a0118;--void-2:#170b2e;--surface:#1b0f33;--surface-hover:#251642;--line:rgba(255,255,255,0.07);--neon-cyan:#00f0ff;--neon-magenta:#ff2e9a;--neon-violet:#8b5cf6;--neon-amber:#ffb627;--green:#39ff88;--red:#ff4d6a;--text-main:#f3eefc;--text-muted:#a392c4;--font-display:'Consolas','Courier New',monospace;--font-body:'Segoe UI','Helvetica Neue',Arial,sans-serif;--font-mono:'Consolas','Courier New',monospace;
+:root{--void:#0b0e14;--void-2:#10141c;--surface:#131822;--surface-hover:#1a202c;--line:rgba(255,255,255,0.07);--neon-cyan:#7aa2ff;--neon-magenta:#a78bfa;--neon-violet:#a78bfa;--neon-amber:#fbbf24;--green:#4ade80;--red:#f87171;--text-main:#e6e9ef;--text-muted:#8b93a5;--font-display:'Consolas','Courier New',monospace;--font-body:'Segoe UI','Helvetica Neue',Arial,sans-serif;--font-mono:'Consolas','Courier New',monospace;
 /* Glassmorphism */
---g-card:rgba(22,10,44,0.5);--g-sidebar:rgba(6,1,18,0.7);--g-modal:rgba(12,4,30,0.88);--g-border:rgba(255,255,255,0.09);--g-highlight:rgba(255,255,255,0.13);--g-blur:blur(14px) saturate(1.35);}
+--g-card:rgba(18,22,31,0.5);--g-sidebar:rgba(11,14,20,0.7);--g-modal:rgba(16,20,28,0.88);--g-border:rgba(255,255,255,0.09);--g-highlight:rgba(255,255,255,0.13);--g-blur:blur(14px) saturate(1.35);}
 *{margin:0;padding:0;box-sizing:border-box;font-family:var(--font-body);}html,body{height:100%;}
 body{display:flex;min-height:100vh;color:var(--text-main);background:
-    linear-gradient(180deg,rgba(10,1,24,0.72) 0%,rgba(10,1,24,0.55) 40%,rgba(10,1,24,0.82) 100%),
+    linear-gradient(180deg,rgba(11,14,20,0.72) 0%,rgba(11,14,20,0.55) 40%,rgba(11,14,20,0.82) 100%),
     url('assets/theme-bg.jpg') center center / cover no-repeat fixed,
     var(--void);
 }
@@ -21,20 +21,20 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:9999;
 a{color:inherit;}.icon{width:1em;height:1em;display:inline-block;vertical-align:-0.15em;flex-shrink:0;}
 
 /* SIDEBAR */
-.sidebar{position:relative;z-index:2;width:250px;flex-shrink:0;background:var(--g-sidebar);backdrop-filter:var(--g-blur);-webkit-backdrop-filter:var(--g-blur);padding:25px 20px;display:flex;flex-direction:column;border-right:1px solid rgba(139,92,246,0.18);box-shadow:2px 0 40px rgba(0,0,0,0.45),inset -1px 0 0 rgba(255,255,255,0.04);}
+.sidebar{position:relative;z-index:2;width:250px;flex-shrink:0;background:var(--g-sidebar);backdrop-filter:var(--g-blur);-webkit-backdrop-filter:var(--g-blur);padding:25px 20px;display:flex;flex-direction:column;border-right:1px solid rgba(167,139,250,0.18);box-shadow:2px 0 40px rgba(0,0,0,0.45),inset -1px 0 0 rgba(255,255,255,0.04);}
 .logo{display:flex;align-items:center;gap:14px;margin-bottom:30px;padding-bottom:22px;border-bottom:1px solid rgba(255,255,255,0.07);}
-.logo-mark{flex-shrink:0;width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,rgba(0,240,255,0.18),rgba(255,46,154,0.18));border:1px solid rgba(0,240,255,0.35);box-shadow:0 0 18px rgba(0,240,255,0.25),inset 0 1px 0 rgba(255,255,255,0.15);animation:flicker 7s infinite;}
+.logo-mark{flex-shrink:0;width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,rgba(122,162,255,0.18),rgba(167,139,250,0.18));border:1px solid rgba(122,162,255,0.35);box-shadow:0 0 18px rgba(122,162,255,0.25),inset 0 1px 0 rgba(255,255,255,0.15);animation:flicker 7s infinite;}
 .logo-mark .icon{width:24px;height:24px;color:var(--neon-cyan);filter:drop-shadow(0 0 6px var(--neon-cyan));}
 .logo-type{display:flex;flex-direction:column;line-height:1.3;min-width:0;}
-.logo-name{font-family:var(--font-display);font-size:1.25rem;font-weight:700;color:var(--text-main);text-shadow:0 0 10px rgba(0,240,255,0.5);white-space:nowrap;}
-.logo-name em{font-style:normal;color:var(--neon-magenta);text-shadow:0 0 10px rgba(255,46,154,0.6);}
+.logo-name{font-family:var(--font-display);font-size:1.25rem;font-weight:700;color:var(--text-main);text-shadow:0 0 10px rgba(122,162,255,0.5);white-space:nowrap;}
+.logo-name em{font-style:normal;color:var(--neon-magenta);text-shadow:0 0 10px rgba(167,139,250,0.6);}
 .logo-tag{font-family:var(--font-mono);font-size:0.66rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:1.5px;margin-top:4px;}
 .nav-links{list-style:none;flex-grow:1;}
 .nav-links li{margin-bottom:10px;}
 .nav-links a{text-decoration:none;font-weight:600;font-size:0.95rem;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:6px;color:var(--text-muted);border-left:3px solid transparent;transition:all 0.25s;}
 .nav-links a .icon{width:18px;height:18px;}
-.nav-links a:hover{background:rgba(37,22,66,0.6);backdrop-filter:blur(6px);color:var(--neon-cyan);}
-.nav-links a.active{background:rgba(37,22,66,0.75);backdrop-filter:blur(6px);color:var(--neon-cyan);border-left-color:var(--neon-magenta);box-shadow:inset 0 1px 0 rgba(255,255,255,0.06);}
+.nav-links a:hover{background:rgba(26,32,44,0.6);backdrop-filter:blur(6px);color:var(--neon-cyan);}
+.nav-links a.active{background:rgba(26,32,44,0.75);backdrop-filter:blur(6px);color:var(--neon-cyan);border-left-color:var(--neon-magenta);box-shadow:inset 0 1px 0 rgba(255,255,255,0.06);}
 .server-status{background:rgba(0,0,0,0.28);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.07);padding:15px;border-radius:8px;margin-top:auto;font-family:var(--font-mono);font-size:0.8rem;color:var(--text-muted);}
 .server-status .row{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
 .server-status .row:last-child{margin-bottom:0;}
@@ -42,10 +42,10 @@ a{color:inherit;}.icon{width:1em;height:1em;display:inline-block;vertical-align:
 .server-status .ok{color:var(--neon-cyan);}
 /* MAIN */
 .main-content{position:relative;z-index:2;flex-grow:1;display:flex;flex-direction:column;overflow-y:auto;min-width:0;}
-header{position:relative;overflow:hidden;isolation:isolate;background:rgba(18,7,40,0.78);backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);padding:26px 40px 34px;border-bottom:1px solid rgba(255,255,255,0.07);box-shadow:0 2px 30px rgba(0,0,0,0.3);}
-header::before{content:"";position:absolute;left:-10%;right:-10%;bottom:0;height:26px;background-image:repeating-linear-gradient(0deg,transparent 0 7px,rgba(0,240,255,0.12) 7px 8px);transform:perspective(140px) rotateX(58deg);transform-origin:bottom;-webkit-mask-image:linear-gradient(to bottom,transparent,black 75%);mask-image:linear-gradient(to bottom,transparent,black 75%);}
+header{position:relative;overflow:hidden;isolation:isolate;background:rgba(11,14,20,0.78);backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);padding:26px 40px 34px;border-bottom:1px solid rgba(255,255,255,0.07);box-shadow:0 2px 30px rgba(0,0,0,0.3);}
+header::before{content:"";position:absolute;left:-10%;right:-10%;bottom:0;height:26px;background-image:repeating-linear-gradient(0deg,transparent 0 7px,rgba(122,162,255,0.12) 7px 8px);transform:perspective(140px) rotateX(58deg);transform-origin:bottom;-webkit-mask-image:linear-gradient(to bottom,transparent,black 75%);mask-image:linear-gradient(to bottom,transparent,black 75%);}
 header .hi{position:relative;z-index:2;}
-header h1{font-size:1.7rem;font-weight:700;text-shadow:0 0 4px var(--neon-cyan),0 0 16px rgba(0,240,255,0.45);}
+header h1{font-size:1.7rem;font-weight:700;text-shadow:0 0 4px var(--neon-cyan),0 0 16px rgba(122,162,255,0.45);}
 header p#page-subtitle{font-family:var(--font-mono);color:var(--neon-amber);font-size:0.85rem;margin-top:6px;}
 .view{display:none;}.view.active{display:block;}
 
@@ -74,9 +74,9 @@ header p#page-subtitle{font-family:var(--font-mono);color:var(--neon-amber);font
 .tag-btn{background:transparent;border:1px solid var(--line);border-radius:20px;padding:5px 13px;font-size:0.75rem;font-family:var(--font-mono);color:var(--text-muted);cursor:pointer;display:flex;align-items:center;gap:5px;transition:all 0.2s;white-space:nowrap;}
 .tag-btn .icon{width:0.75rem;height:0.75rem;}
 .tag-btn:hover{border-color:var(--neon-violet);color:var(--neon-violet);}
-.tag-btn.active{background:rgba(139,92,246,0.15);border-color:var(--neon-violet);color:var(--neon-violet);}
+.tag-btn.active{background:rgba(167,139,250,0.15);border-color:var(--neon-violet);color:var(--neon-violet);}
 .no-result-msg{padding:40px;text-align:center;color:var(--text-muted);font-style:italic;}
-.legal-notice{display:flex;align-items:flex-start;gap:12px;margin:14px 40px 0;padding:14px 20px;background:rgba(255,182,39,.06);border:1px solid rgba(255,182,39,.22);border-left:3px solid var(--neon-amber);border-radius:8px;}
+.legal-notice{display:flex;align-items:flex-start;gap:12px;margin:14px 40px 0;padding:14px 20px;background:rgba(251,191,36,.06);border:1px solid rgba(251,191,36,.22);border-left:3px solid var(--neon-amber);border-radius:8px;}
 .legal-notice .icon{width:1.05rem;height:1.05rem;color:var(--neon-amber);flex-shrink:0;margin-top:2px;}
 .legal-notice p{font-size:.84rem;line-height:1.6;color:var(--text-main);font-weight:600;}
 @media(max-width:860px){.legal-notice{margin-left:24px;margin-right:24px;}}
@@ -85,19 +85,19 @@ header p#page-subtitle{font-family:var(--font-mono);color:var(--neon-amber);font
 .games-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:25px;padding:20px 40px 40px;}
 .game-card{position:relative;background:var(--g-card);backdrop-filter:var(--g-blur);-webkit-backdrop-filter:var(--g-blur);border-radius:8px;overflow:hidden;border:1px solid var(--g-border);display:flex;flex-direction:column;transition:transform 0.25s,border-color 0.25s,box-shadow 0.25s;}
 .game-card::before{content:"";position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--g-highlight),transparent);pointer-events:none;z-index:3;}
-.game-card:hover{transform:translateY(-5px);border-color:rgba(0,240,255,0.5);box-shadow:0 0 0 1px rgba(0,240,255,0.3),0 20px 40px rgba(0,0,0,0.5),0 0 30px rgba(0,240,255,0.08),inset 0 1px 0 rgba(255,255,255,0.12);}
+.game-card:hover{transform:translateY(-5px);border-color:rgba(122,162,255,0.5);box-shadow:0 0 0 1px rgba(122,162,255,0.3),0 20px 40px rgba(0,0,0,0.5),0 0 30px rgba(122,162,255,0.08),inset 0 1px 0 rgba(255,255,255,0.12);}
 .game-card.missing{opacity:0.65;}
 .game-card.missing .game-banner{filter:grayscale(1) blur(3px);transform:scale(1.05);}
-.game-banner{position:relative;height:150px;background-size:cover;background-position:center;background-color:#2e1f4e;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,0.2);}
+.game-banner{position:relative;height:150px;background-size:cover;background-position:center;background-color:#1d2433;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,0.2);}
 .game-banner .icon{width:3rem;height:3rem;}
-.game-banner::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 50%,rgba(10,1,24,0.85) 100%);}
+.game-banner::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 50%,rgba(11,14,20,0.85) 100%);}
 .size-badge{position:absolute;top:10px;right:10px;z-index:2;background:var(--neon-amber);color:#1a0a05;font-family:var(--font-mono);font-size:0.75rem;font-weight:700;padding:4px 9px;border-radius:4px;transform:skewX(-8deg);}
-.missing-badge{position:absolute;top:10px;right:10px;z-index:2;background:rgba(255,46,154,0.8);color:#fff;font-family:var(--font-mono);font-size:0.7rem;font-weight:700;padding:4px 9px;border-radius:4px;transform:skewX(-8deg);}
+.missing-badge{position:absolute;top:10px;right:10px;z-index:2;background:rgba(167,139,250,0.8);color:#fff;font-family:var(--font-mono);font-size:0.7rem;font-weight:700;padding:4px 9px;border-radius:4px;transform:skewX(-8deg);}
 .status-badge-corner{position:absolute;top:10px;right:10px;z-index:2;display:flex;align-items:center;gap:5px;font-family:var(--font-mono);font-size:0.68rem;font-weight:700;padding:5px 10px;border-radius:4px;}
 .status-badge-corner .icon{width:0.75rem;height:0.75rem;}
-.sb-upcoming{background:rgba(0,240,255,0.85);color:#04222b;}
-.sb-bug{background:rgba(255,77,106,0.88);color:#fff;}
-.game-card.status-upcoming{border-color:rgba(0,240,255,0.25);}
+.sb-upcoming{background:rgba(122,162,255,0.85);color:#04222b;}
+.sb-bug{background:rgba(248,113,113,0.88);color:#fff;}
+.game-card.status-upcoming{border-color:rgba(122,162,255,0.25);}
 .game-card.status-bug{opacity:0.75;}
 .game-status-note{display:flex;align-items:flex-start;gap:6px;font-size:0.76rem;color:var(--neon-amber);margin-top:8px;line-height:1.4;}
 .game-status-note .icon{width:0.75rem;height:0.75rem;flex-shrink:0;margin-top:2px;}
@@ -105,15 +105,15 @@ header p#page-subtitle{font-family:var(--font-mono);color:var(--neon-amber);font
 .game-info h2{font-size:1.1rem;margin-bottom:8px;color:#fff;}
 .game-info p{font-size:0.85rem;color:var(--text-muted);line-height:1.5;}
 .game-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px;}
-.game-tag{font-family:var(--font-mono);font-size:0.68rem;padding:3px 8px;border-radius:3px;background:rgba(139,92,246,0.2);border:1px solid rgba(139,92,246,0.4);color:var(--neon-violet);}
+.game-tag{font-family:var(--font-mono);font-size:0.68rem;padding:3px 8px;border-radius:3px;background:rgba(167,139,250,0.2);border:1px solid rgba(167,139,250,0.4);color:var(--neon-violet);}
 .card-actions{display:flex;gap:10px;margin-top:16px;}
 .btn{flex:1;padding:11px;border:none;border-radius:5px;font-family:var(--font-body);font-weight:700;text-transform:uppercase;letter-spacing:0.5px;cursor:pointer;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center;gap:8px;font-size:0.82rem;transition:all 0.2s;}
 .btn-download{background:linear-gradient(135deg,var(--neon-magenta),var(--neon-violet));color:#fff;}
-.btn-download:hover{box-shadow:0 0 16px rgba(255,46,154,0.6);transform:translateY(-1px);}
+.btn-download:hover{box-shadow:0 0 16px rgba(167,139,250,0.6);transform:translateY(-1px);}
 .btn-download.disabled{background:#3a3550;color:var(--text-muted);cursor:not-allowed;}
 .btn-download.disabled:hover{box-shadow:none;transform:none;}
 .btn-info{background:transparent;border:1px solid var(--neon-cyan);color:var(--neon-cyan);}
-.btn-info:hover{background:rgba(0,240,255,0.1);}
+.btn-info:hover{background:rgba(122,162,255,0.1);}
 .empty-state{grid-column:1/-1;text-align:center;padding:70px 20px;color:var(--text-muted);border:1px dashed var(--line);border-radius:8px;}
 .empty-state .icon{width:2.4rem;height:2.4rem;color:var(--neon-violet);margin:0 auto 16px;display:block;}
 .empty-state h3{color:var(--text-main);margin-bottom:8px;}
@@ -132,7 +132,7 @@ header p#page-subtitle{font-family:var(--font-mono);color:var(--neon-amber);font
 .games-grid.list-mode .btn{padding:8px 12px;font-size:0.75rem;}
 
 /* MODALE */
-.modal-content{background:var(--g-modal);backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);border:1px solid rgba(0,240,255,0.22);box-shadow:0 0 0 1px rgba(255,255,255,0.05),0 0 50px rgba(0,240,255,0.15),0 30px 60px rgba(0,0,0,0.7);padding:30px;border-radius:10px;width:90%;max-width:560px;position:relative;max-height:85vh;overflow-y:auto;}
+.modal-content{background:var(--g-modal);backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);border:1px solid rgba(122,162,255,0.22);box-shadow:0 0 0 1px rgba(255,255,255,0.05),0 0 50px rgba(122,162,255,0.15),0 30px 60px rgba(0,0,0,0.7);padding:30px;border-radius:10px;width:90%;max-width:560px;position:relative;max-height:85vh;overflow-y:auto;}
 .modal-content h3{color:var(--neon-cyan);margin-bottom:15px;font-size:1.2rem;display:flex;align-items:center;gap:10px;}
 .modal-content p{color:var(--text-muted);font-size:0.9rem;margin-bottom:10px;line-height:1.5;}
 .modal-content h4{font-family:var(--font-mono);font-size:0.78rem;text-transform:uppercase;color:var(--neon-amber);margin-top:18px;letter-spacing:1px;}
@@ -161,24 +161,24 @@ header p#page-subtitle{font-family:var(--font-mono);color:var(--neon-amber);font
 /* Carte tournoi */
 .tourn-card{position:relative;background:var(--g-card);backdrop-filter:var(--g-blur);-webkit-backdrop-filter:var(--g-blur);border:1px solid var(--g-border);border-radius:12px;overflow:hidden;transition:border-color 0.3s,box-shadow 0.3s;}
 .tourn-card::before{content:"";position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--g-highlight),transparent);pointer-events:none;z-index:2;}
-.tourn-card:hover{border-color:rgba(255,182,39,0.25);box-shadow:0 8px 30px rgba(0,0,0,0.35);}
+.tourn-card:hover{border-color:rgba(251,191,36,0.25);box-shadow:0 8px 30px rgba(0,0,0,0.35);}
 .tourn-card-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 24px;border-bottom:1px solid rgba(255,255,255,0.06);background:rgba(0,0,0,0.22);}
 .tourn-title-group{display:flex;align-items:center;gap:14px;min-width:0;}
 .tourn-title-group>.icon{width:1.4rem;height:1.4rem;color:var(--neon-amber);flex-shrink:0;}
 .tourn-title{font-size:1.15rem;font-weight:700;color:#fff;margin-bottom:4px;}
 .tourn-sub{font-size:0.78rem;color:var(--text-muted);font-family:var(--font-mono);}
 .status-badge{display:inline-flex;align-items:center;gap:5px;font-family:var(--font-mono);font-size:0.72rem;padding:5px 12px;border-radius:20px;white-space:nowrap;flex-shrink:0;}
-.status-open{background:rgba(57,255,136,0.1);border:1px solid rgba(57,255,136,0.35);color:var(--green);}
-.status-bracket{background:rgba(255,182,39,0.1);border:1px solid rgba(255,182,39,0.35);color:var(--neon-amber);}
-.status-closed{background:rgba(255,77,106,0.1);border:1px solid rgba(255,77,106,0.3);color:var(--red);}
+.status-open{background:rgba(74,222,128,0.1);border:1px solid rgba(74,222,128,0.35);color:var(--green);}
+.status-bracket{background:rgba(251,191,36,0.1);border:1px solid rgba(251,191,36,0.35);color:var(--neon-amber);}
+.status-closed{background:rgba(248,113,113,0.1);border:1px solid rgba(248,113,113,0.3);color:var(--red);}
 .status-finished{background:rgba(255,255,255,0.05);border:1px solid var(--line);color:var(--text-muted);}
 .tourn-body{padding:24px;display:flex;flex-direction:column;gap:24px;}
 
 /* Champion */
-.champion-banner{display:flex;align-items:center;gap:18px;background:linear-gradient(135deg,rgba(255,182,39,0.14),rgba(255,182,39,0.04));backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,182,39,0.4);border-radius:10px;padding:18px 24px;box-shadow:0 0 30px rgba(255,182,39,0.15),inset 0 1px 0 rgba(255,255,255,0.1);}
-.champion-banner .icon{width:2.2rem;height:2.2rem;color:var(--neon-amber);filter:drop-shadow(0 0 10px rgba(255,182,39,0.7));flex-shrink:0;}
+.champion-banner{display:flex;align-items:center;gap:18px;background:linear-gradient(135deg,rgba(251,191,36,0.14),rgba(251,191,36,0.04));backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(251,191,36,0.4);border-radius:10px;padding:18px 24px;box-shadow:0 0 30px rgba(251,191,36,0.15),inset 0 1px 0 rgba(255,255,255,0.1);}
+.champion-banner .icon{width:2.2rem;height:2.2rem;color:var(--neon-amber);filter:drop-shadow(0 0 10px rgba(251,191,36,0.7));flex-shrink:0;}
 .champion-label{font-family:var(--font-mono);font-size:0.72rem;text-transform:uppercase;letter-spacing:2px;color:var(--neon-amber);display:block;margin-bottom:4px;}
-.champion-name{font-size:1.5rem;font-weight:700;color:#fff;text-shadow:0 0 14px rgba(255,182,39,0.5);}
+.champion-name{font-size:1.5rem;font-weight:700;color:#fff;text-shadow:0 0 14px rgba(251,191,36,0.5);}
 
 /* Bloc inscriptions */
 .tourn-section{background:rgba(5,0,14,0.35);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.07);border-radius:8px;padding:18px 22px;}
@@ -193,10 +193,10 @@ header p#page-subtitle{font-family:var(--font-mono);color:var(--neon-amber);font
 .reg-input:focus{outline:none;border-color:var(--neon-cyan);}
 .reg-input::placeholder{color:var(--text-muted);}
 .reg-btn-t{background:linear-gradient(135deg,var(--neon-magenta),var(--neon-violet));color:#fff;border:none;border-radius:6px;padding:10px 18px;font-weight:700;font-size:0.82rem;cursor:pointer;display:flex;align-items:center;gap:7px;white-space:nowrap;transition:box-shadow 0.2s;}
-.reg-btn-t:hover{box-shadow:0 0 16px rgba(255,46,154,0.5);}
+.reg-btn-t:hover{box-shadow:0 0 16px rgba(167,139,250,0.5);}
 .reg-msg{font-family:var(--font-mono);font-size:0.8rem;padding:8px 12px;border-radius:5px;min-height:34px;}
-.reg-msg.ok{background:rgba(0,240,255,0.08);color:var(--neon-cyan);border:1px solid rgba(0,240,255,0.25);}
-.reg-msg.err{background:rgba(255,46,154,0.08);color:var(--neon-magenta);border:1px solid rgba(255,46,154,0.25);}
+.reg-msg.ok{background:rgba(122,162,255,0.08);color:var(--neon-cyan);border:1px solid rgba(122,162,255,0.25);}
+.reg-msg.err{background:rgba(167,139,250,0.08);color:var(--neon-magenta);border:1px solid rgba(167,139,250,0.25);}
 .reg-list{display:flex;flex-direction:column;gap:7px;margin-top:14px;}
 .reg-player{display:flex;align-items:center;gap:9px;padding:9px 12px;background:var(--void);border:1px solid var(--line);border-radius:6px;font-size:0.86rem;}
 .reg-player .icon{width:0.85rem;height:0.85rem;color:var(--neon-cyan);flex-shrink:0;}
@@ -208,9 +208,9 @@ header p#page-subtitle{font-family:var(--font-mono);color:var(--neon-amber);font
 .bracket-round{min-width:200px;display:flex;flex-direction:column;gap:10px;}
 .round-label{font-family:var(--font-mono);font-size:0.68rem;color:var(--text-muted);text-transform:uppercase;text-align:center;letter-spacing:1px;padding:4px 0;border-bottom:1px solid var(--line);margin-bottom:4px;}
 .match{background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden;transition:border-color 0.2s;}
-.match.final{border-color:var(--neon-amber);box-shadow:0 0 16px rgba(255,182,39,0.2);}
-.match.active{border-color:rgba(0,240,255,0.4);box-shadow:0 0 10px rgba(0,240,255,0.15);}
-.match.done{border-color:rgba(57,255,136,0.2);}
+.match.final{border-color:var(--neon-amber);box-shadow:0 0 16px rgba(251,191,36,0.2);}
+.match.active{border-color:rgba(122,162,255,0.4);box-shadow:0 0 10px rgba(122,162,255,0.15);}
+.match.done{border-color:rgba(74,222,128,0.2);}
 .match.bye{opacity:0.35;}
 .player-row{display:flex;align-items:center;gap:8px;padding:10px 13px;border-bottom:1px solid var(--line);min-height:40px;}
 .player-row:last-child{border-bottom:none;}
@@ -219,7 +219,7 @@ header p#page-subtitle{font-family:var(--font-mono);color:var(--neon-amber);font
 .player-name{flex:1;font-size:0.86rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .player-name.real{color:var(--text-main);}
 .player-name.placeholder{font-style:italic;}
-.player-row.winner{background:rgba(57,255,136,0.05);}
+.player-row.winner{background:rgba(74,222,128,0.05);}
 .player-row.winner .player-name{color:var(--green);font-weight:700;}
 .player-row.loser .player-name{text-decoration:line-through;opacity:0.5;}
 .score-badge{font-family:var(--font-mono);font-size:0.88rem;font-weight:700;min-width:22px;text-align:center;color:var(--text-muted);}
@@ -243,14 +243,14 @@ header p#page-subtitle{font-family:var(--font-mono);color:var(--neon-amber);font
 .player-name{flex:1;font-size:0.86rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .player-name.real{color:var(--text-main);}
 .player-name.placeholder{font-style:italic;}
-.player-row.winner{background:rgba(57,255,136,0.07);}
+.player-row.winner{background:rgba(74,222,128,0.07);}
 .player-row.winner .player-name{color:var(--green);font-weight:700;}
 .player-row.loser{background:rgba(0,0,0,0.18);}
 .player-row.loser .player-name{text-decoration:line-through;opacity:0.4;}
 .score-badge{font-family:var(--font-mono);font-size:0.95rem;font-weight:700;min-width:30px;text-align:center;padding:2px 7px;border-radius:5px;border:1px solid var(--line);background:rgba(255,255,255,0.04);color:var(--text-muted);line-height:1.5;flex-shrink:0;}
-.player-row.winner .score-badge{color:var(--green);background:rgba(57,255,136,0.12);border-color:rgba(57,255,136,0.35);box-shadow:0 0 8px rgba(57,255,136,0.2);}
+.player-row.winner .score-badge{color:var(--green);background:rgba(74,222,128,0.12);border-color:rgba(74,222,128,0.35);box-shadow:0 0 8px rgba(74,222,128,0.2);}
 .player-row.loser .score-badge{color:rgba(163,146,196,0.3);border-color:rgba(255,255,255,0.04);background:transparent;}
-.match-live{display:flex;align-items:center;justify-content:center;gap:5px;padding:4px;font-family:var(--font-mono);font-size:0.62rem;text-transform:uppercase;letter-spacing:1px;color:var(--neon-cyan);border-bottom:1px solid rgba(0,240,255,0.15);background:rgba(0,240,255,0.04);}
+.match-live{display:flex;align-items:center;justify-content:center;gap:5px;padding:4px;font-family:var(--font-mono);font-size:0.62rem;text-transform:uppercase;letter-spacing:1px;color:var(--neon-cyan);border-bottom:1px solid rgba(122,162,255,0.15);background:rgba(122,162,255,0.04);}
 .match-live-dot{width:5px;height:5px;border-radius:50%;background:var(--neon-cyan);box-shadow:0 0 6px var(--neon-cyan);animation:pulse 1s infinite;}
 
 /* Tournois terminés — fiches dépliables */
@@ -258,7 +258,7 @@ header p#page-subtitle{font-family:var(--font-mono);color:var(--neon-amber);font
 .finished-stack{display:flex;flex-direction:column;gap:14px;}
 .finished-card{position:relative;background:var(--g-card);backdrop-filter:var(--g-blur);-webkit-backdrop-filter:var(--g-blur);border:1px solid var(--g-border);border-radius:10px;overflow:hidden;transition:border-color 0.2s,box-shadow 0.2s;}
 .finished-card::before{content:"";position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--g-highlight),transparent);pointer-events:none;z-index:2;}
-.finished-card:hover{border-color:rgba(255,182,39,0.2);box-shadow:0 8px 28px rgba(0,0,0,0.3);}
+.finished-card:hover{border-color:rgba(251,191,36,0.2);box-shadow:0 8px 28px rgba(0,0,0,0.3);}
 .finished-header{display:flex;align-items:center;gap:14px;padding:16px 22px;background:rgba(0,0,0,0.2);}
 .finished-badge{font-family:var(--font-mono);font-size:0.65rem;text-transform:uppercase;letter-spacing:1.5px;color:var(--text-muted);background:rgba(255,255,255,0.05);border:1px solid var(--line);padding:3px 9px;border-radius:3px;white-space:nowrap;flex-shrink:0;}
 .finished-info{flex:1;min-width:0;}
@@ -267,10 +267,10 @@ header p#page-subtitle{font-family:var(--font-mono);color:var(--neon-amber);font
 .finished-toggle{display:flex;align-items:center;gap:7px;background:transparent;border:1px solid var(--line);border-radius:6px;padding:7px 13px;color:var(--text-muted);font-size:0.76rem;cursor:pointer;white-space:nowrap;transition:all 0.2s;flex-shrink:0;}
 .finished-toggle .icon{width:0.8rem;height:0.8rem;transition:transform 0.25s;}
 .finished-toggle:hover{border-color:var(--neon-cyan);color:var(--neon-cyan);}
-.finished-champion-row{display:flex;align-items:center;gap:14px;padding:13px 22px;background:linear-gradient(135deg,rgba(255,182,39,0.1),rgba(255,182,39,0.03));border-top:1px solid rgba(255,182,39,0.2);}
-.finished-champion-row .icon{width:1.2rem;height:1.2rem;color:var(--neon-amber);filter:drop-shadow(0 0 7px rgba(255,182,39,0.6));flex-shrink:0;}
+.finished-champion-row{display:flex;align-items:center;gap:14px;padding:13px 22px;background:linear-gradient(135deg,rgba(251,191,36,0.1),rgba(251,191,36,0.03));border-top:1px solid rgba(251,191,36,0.2);}
+.finished-champion-row .icon{width:1.2rem;height:1.2rem;color:var(--neon-amber);filter:drop-shadow(0 0 7px rgba(251,191,36,0.6));flex-shrink:0;}
 .fc-label{font-family:var(--font-mono);font-size:0.65rem;text-transform:uppercase;letter-spacing:1.5px;color:var(--neon-amber);display:block;margin-bottom:2px;}
-.fc-name{font-size:1.1rem;font-weight:700;color:#fff;text-shadow:0 0 12px rgba(255,182,39,0.4);}
+.fc-name{font-size:1.1rem;font-weight:700;color:#fff;text-shadow:0 0 12px rgba(251,191,36,0.4);}
 .finished-detail{padding:22px;border-top:1px solid var(--line);display:none;}
 .fd-block{margin-bottom:22px;}
 .fd-block:last-child{margin-bottom:0;}
@@ -278,34 +278,34 @@ header p#page-subtitle{font-family:var(--font-mono);color:var(--neon-amber);font
 .fd-title .icon{width:0.85rem;height:0.85rem;}
 .fd-players{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:7px;}
 .fd-player{display:flex;align-items:center;gap:8px;padding:7px 11px;background:var(--void-2);border:1px solid var(--line);border-radius:6px;font-size:0.83rem;}
-.fd-player.is-champ{border-color:rgba(255,182,39,0.4);background:rgba(255,182,39,0.06);}
+.fd-player.is-champ{border-color:rgba(251,191,36,0.4);background:rgba(251,191,36,0.06);}
 .fd-player .icon{width:0.78rem;height:0.78rem;color:var(--text-muted);flex-shrink:0;}
 .fd-player.is-champ .icon{color:var(--neon-amber);}
 .fd-num{font-family:var(--font-mono);font-size:0.65rem;color:var(--text-muted);min-width:18px;}
 .fd-pname{color:var(--text-main);}
 .fd-player.is-champ .fd-pname{color:var(--neon-amber);font-weight:700;}
-.section-heading{font-size:1.05rem;font-weight:700;color:var(--neon-cyan);margin-bottom:16px;display:flex;align-items:center;gap:9px;text-shadow:0 0 10px rgba(0,240,255,0.3);}
+.section-heading{font-size:1.05rem;font-weight:700;color:var(--neon-cyan);margin-bottom:16px;display:flex;align-items:center;gap:9px;text-shadow:0 0 10px rgba(122,162,255,0.3);}
 .note-flag{margin-top:14px;font-family:var(--font-mono);font-size:0.78rem;color:var(--neon-amber);border-left:2px solid var(--neon-amber);padding-left:12px;display:flex;align-items:center;gap:8px;}
 
 /* ══ SONDAGE ══ */
-.nav-links a.nav-poll{color:var(--neon-amber);background:rgba(255,182,39,0.09);border-left-color:var(--neon-amber);animation:pollGlow 2.5s ease-in-out infinite;}
-.nav-links a.nav-poll:hover,.nav-links a.nav-poll.active{color:var(--neon-amber)!important;background:rgba(255,182,39,0.18)!important;border-left-color:var(--neon-amber)!important;}
-@keyframes pollGlow{0%,100%{background:rgba(255,182,39,0.07);}50%{background:rgba(255,182,39,0.17);box-shadow:inset 4px 0 20px rgba(255,182,39,0.08);}}
+.nav-links a.nav-poll{color:var(--neon-amber);background:rgba(251,191,36,0.09);border-left-color:var(--neon-amber);animation:pollGlow 2.5s ease-in-out infinite;}
+.nav-links a.nav-poll:hover,.nav-links a.nav-poll.active{color:var(--neon-amber)!important;background:rgba(251,191,36,0.18)!important;border-left-color:var(--neon-amber)!important;}
+@keyframes pollGlow{0%,100%{background:rgba(251,191,36,0.07);}50%{background:rgba(251,191,36,0.17);box-shadow:inset 4px 0 20px rgba(251,191,36,0.08);}}
 .poll-nav-badge{margin-left:auto;background:var(--neon-amber);color:#1a0a05;font-family:var(--font-mono);font-size:0.62rem;font-weight:700;padding:2px 7px;border-radius:10px;flex-shrink:0;}
 .poll-wrap{padding:40px;max-width:680px;}
 .poll-card{position:relative;background:var(--g-card);backdrop-filter:var(--g-blur);-webkit-backdrop-filter:var(--g-blur);border:1px solid var(--g-border);border-radius:12px;overflow:hidden;}
-.poll-card::before{content:"";position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,182,39,0.2),transparent);pointer-events:none;z-index:2;}
+.poll-card::before{content:"";position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(251,191,36,0.2),transparent);pointer-events:none;z-index:2;}
 .poll-header{display:flex;align-items:flex-start;gap:16px;padding:24px;border-bottom:1px solid var(--line);background:rgba(0,0,0,0.15);}
-.poll-header .icon{width:1.6rem;height:1.6rem;color:var(--neon-amber);flex-shrink:0;filter:drop-shadow(0 0 8px rgba(255,182,39,0.5));}
+.poll-header .icon{width:1.6rem;height:1.6rem;color:var(--neon-amber);flex-shrink:0;filter:drop-shadow(0 0 8px rgba(251,191,36,0.5));}
 .poll-question{font-size:1.2rem;font-weight:700;color:#fff;margin-bottom:8px;line-height:1.3;}
 .poll-meta{display:flex;align-items:center;gap:10px;font-family:var(--font-mono);font-size:0.75rem;color:var(--text-muted);}
-.poll-badge-open{padding:2px 9px;border-radius:10px;background:rgba(57,255,136,0.1);border:1px solid rgba(57,255,136,0.3);color:var(--green);}
+.poll-badge-open{padding:2px 9px;border-radius:10px;background:rgba(74,222,128,0.1);border:1px solid rgba(74,222,128,0.3);color:var(--green);}
 .poll-badge-closed{padding:2px 9px;border-radius:10px;background:rgba(255,255,255,0.05);border:1px solid var(--line);color:var(--text-muted);}
 .poll-options{padding:20px 24px;display:flex;flex-direction:column;gap:10px;}
 .poll-opt{border:1px solid var(--line);border-radius:8px;padding:14px 18px;cursor:pointer;transition:all 0.2s;user-select:none;}
-.poll-opt:not(.has-voted):hover{border-color:var(--neon-amber);background:rgba(255,182,39,0.07);transform:translateX(3px);}
+.poll-opt:not(.has-voted):hover{border-color:var(--neon-amber);background:rgba(251,191,36,0.07);transform:translateX(3px);}
 .poll-opt.has-voted{cursor:default;}
-.poll-opt.winner{border-color:rgba(57,255,136,0.4);background:rgba(57,255,136,0.05);}
+.poll-opt.winner{border-color:rgba(74,222,128,0.4);background:rgba(74,222,128,0.05);}
 .poll-opt-top{display:flex;align-items:center;gap:10px;}
 .poll-opt-top.has-bar{margin-bottom:10px;}
 .poll-opt-top .icon{width:0.85rem;height:0.85rem;color:var(--green);opacity:0;flex-shrink:0;}
@@ -323,10 +323,10 @@ header p#page-subtitle{font-family:var(--font-mono);color:var(--neon-amber);font
 .poll-feedback.info{color:var(--text-muted);}
 
 /* ══ BOÎTE À SUGGESTIONS ══ */
-.sugg-box{background:var(--surface);border:1px solid rgba(0,240,255,0.28);border-radius:10px;padding:22px;box-shadow:0 0 24px rgba(0,240,255,0.1);margin-top:22px;}
+.sugg-box{background:var(--surface);border:1px solid rgba(122,162,255,0.28);border-radius:10px;padding:22px;box-shadow:0 0 24px rgba(122,162,255,0.1);margin-top:22px;}
 .sugg-form{display:flex;flex-direction:column;gap:9px;margin-bottom:14px;}
 .sugg-intro{font-size:0.83rem;color:var(--text-muted);line-height:1.5;margin-bottom:14px;}
-.sugg-criteria{background:rgba(0,240,255,0.05);border:1px solid rgba(0,240,255,0.16);border-radius:7px;padding:12px 14px;margin-bottom:16px;}
+.sugg-criteria{background:rgba(122,162,255,0.05);border:1px solid rgba(122,162,255,0.16);border-radius:7px;padding:12px 14px;margin-bottom:16px;}
 .sugg-criteria-label{display:flex;align-items:center;gap:7px;font-family:var(--font-mono);font-size:0.7rem;text-transform:uppercase;letter-spacing:0.8px;color:var(--neon-cyan);margin-bottom:8px;}
 .sugg-criteria-label .icon{width:0.85rem;height:0.85rem;}
 .sugg-criteria ul{list-style:none;display:flex;flex-direction:column;gap:5px;}
@@ -339,7 +339,7 @@ header p#page-subtitle{font-family:var(--font-mono);color:var(--neon-amber);font
 .sugg-row-inputs .sugg-input:first-child{flex:2;}
 .sugg-row-inputs .sugg-input:last-child{flex:1;}
 .sugg-submit{background:linear-gradient(135deg,var(--neon-cyan),var(--neon-violet));border:none;border-radius:6px;padding:9px 14px;color:#05111a;font-weight:700;font-size:0.82rem;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;transition:box-shadow 0.2s;}
-.sugg-submit:hover{box-shadow:0 0 14px rgba(0,240,255,0.45);}
+.sugg-submit:hover{box-shadow:0 0 14px rgba(122,162,255,0.45);}
 .sugg-submit:disabled{opacity:0.5;cursor:not-allowed;}
 .sugg-msg{font-family:var(--font-mono);font-size:0.76rem;min-height:18px;}
 .sugg-msg.ok{color:var(--neon-cyan);}
@@ -349,13 +349,13 @@ header p#page-subtitle{font-family:var(--font-mono);color:var(--neon-amber);font
 .sugg-item-body{flex:1;min-width:0;}
 .sugg-item-name{font-size:0.87rem;color:var(--text-main);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .sugg-item-meta{font-family:var(--font-mono);font-size:0.68rem;color:var(--text-muted);margin-top:2px;}
-.sugg-vote-btn{display:flex;flex-direction:column;align-items:center;gap:2px;background:rgba(0,240,255,0.07);border:1px solid rgba(0,240,255,0.22);border-radius:6px;padding:6px 11px;cursor:pointer;color:var(--neon-cyan);font-family:var(--font-mono);font-size:0.68rem;transition:all 0.2s;flex-shrink:0;min-width:44px;}
-.sugg-vote-btn:hover:not(.voted){background:rgba(0,240,255,0.16);border-color:var(--neon-cyan);transform:translateY(-1px);}
+.sugg-vote-btn{display:flex;flex-direction:column;align-items:center;gap:2px;background:rgba(122,162,255,0.07);border:1px solid rgba(122,162,255,0.22);border-radius:6px;padding:6px 11px;cursor:pointer;color:var(--neon-cyan);font-family:var(--font-mono);font-size:0.68rem;transition:all 0.2s;flex-shrink:0;min-width:44px;}
+.sugg-vote-btn:hover:not(.voted){background:rgba(122,162,255,0.16);border-color:var(--neon-cyan);transform:translateY(-1px);}
 .sugg-vote-btn .sugg-count{font-size:0.95rem;font-weight:700;line-height:1;}
 .sugg-vote-btn.voted{opacity:0.55;cursor:default;}
 .sugg-empty{color:var(--text-muted);font-size:0.82rem;text-align:center;padding:14px;font-style:italic;}
 .sugg-list::-webkit-scrollbar{width:6px;}
-.sugg-list::-webkit-scrollbar-thumb{background:rgba(0,240,255,0.25);border-radius:3px;}
+.sugg-list::-webkit-scrollbar-thumb{background:rgba(122,162,255,0.25);border-radius:3px;}
 
 /* ══ NOS LAN PASSÉES ══ */
 .lans-wrap{padding:32px 40px 48px;max-width:1100px;}
@@ -364,9 +364,9 @@ header p#page-subtitle{font-family:var(--font-mono);color:var(--neon-amber);font
 .lans-stack{display:flex;flex-direction:column;gap:18px;}
 .lan-card{position:relative;background:var(--g-card);backdrop-filter:var(--g-blur);-webkit-backdrop-filter:var(--g-blur);border:1px solid var(--g-border);border-radius:10px;overflow:hidden;transition:border-color 0.2s;}
 .lan-card::before{content:"";position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--g-highlight),transparent);pointer-events:none;z-index:2;}
-.lan-card:hover{border-color:rgba(139,92,246,0.3);}
+.lan-card:hover{border-color:rgba(167,139,250,0.3);}
 .lan-header{display:flex;align-items:center;gap:16px;padding:18px 22px;background:rgba(0,0,0,0.22);}
-.lan-date-badge{font-family:var(--font-mono);font-size:0.72rem;color:var(--neon-violet);background:rgba(139,92,246,0.12);border:1px solid rgba(139,92,246,0.3);border-radius:6px;padding:6px 12px;text-align:center;white-space:nowrap;flex-shrink:0;line-height:1.3;}
+.lan-date-badge{font-family:var(--font-mono);font-size:0.72rem;color:var(--neon-violet);background:rgba(167,139,250,0.12);border:1px solid rgba(167,139,250,0.3);border-radius:6px;padding:6px 12px;text-align:center;white-space:nowrap;flex-shrink:0;line-height:1.3;}
 .lan-info{flex:1;min-width:0;}
 .lan-title{font-size:1rem;font-weight:700;color:var(--text-main);margin-bottom:3px;}
 .lan-meta{font-family:var(--font-mono);font-size:0.73rem;color:var(--text-muted);}
@@ -383,7 +383,7 @@ header p#page-subtitle{font-family:var(--font-mono);color:var(--neon-amber);font
 .lan-photo{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;border:1px solid var(--line);cursor:pointer;transition:transform 0.2s,border-color 0.2s;}
 .lan-photo:hover{transform:scale(1.03);border-color:var(--neon-cyan);}
 .lan-jeux-list{display:flex;flex-wrap:wrap;gap:7px;}
-.lan-jeu-chip{font-family:var(--font-mono);font-size:0.75rem;padding:5px 12px;background:rgba(139,92,246,0.12);border:1px solid rgba(139,92,246,0.3);border-radius:20px;color:var(--neon-violet);}
+.lan-jeu-chip{font-family:var(--font-mono);font-size:0.75rem;padding:5px 12px;background:rgba(167,139,250,0.12);border:1px solid rgba(167,139,250,0.3);border-radius:20px;color:var(--neon-violet);}
 .lan-tourn-list{display:flex;flex-direction:column;gap:10px;}
 .lan-tourn-card{display:flex;align-items:center;gap:14px;padding:14px;background:var(--void);border:1px solid var(--line);border-radius:8px;}
 .lan-tourn-card .icon{width:1.1rem;height:1.1rem;color:var(--neon-amber);flex-shrink:0;}
@@ -403,16 +403,16 @@ header p#page-subtitle{font-family:var(--font-mono);color:var(--neon-amber);font
 
 /* ACCUEIL */
 .home-wrap{padding:40px;max-width:1200px;}
-.home-hero{display:flex;flex-wrap:wrap;gap:30px;justify-content:space-between;align-items:center;border:1px solid var(--line);border-radius:14px;padding:32px 36px;margin-bottom:40px;position:relative;overflow:hidden;background:linear-gradient(135deg,rgba(139,92,246,0.18),rgba(0,240,255,0.07));}
-.home-hero.has-banner{background-color:#0a0118;}
-.home-hero.has-banner::before{content:"";position:absolute;inset:0;background:rgba(10,1,24,0.6);z-index:0;}
-.home-hero::after{content:"";position:absolute;width:280px;height:280px;border-radius:50%;background:radial-gradient(circle,rgba(0,240,255,0.22),transparent 70%);top:-130px;right:-80px;pointer-events:none;z-index:1;}
+.home-hero{display:flex;flex-wrap:wrap;gap:30px;justify-content:space-between;align-items:center;border:1px solid var(--line);border-radius:14px;padding:32px 36px;margin-bottom:40px;position:relative;overflow:hidden;background:linear-gradient(135deg,rgba(167,139,250,0.18),rgba(122,162,255,0.07));}
+.home-hero.has-banner{background-color:#0b0e14;}
+.home-hero.has-banner::before{content:"";position:absolute;inset:0;background:rgba(11,14,20,0.6);z-index:0;}
+.home-hero::after{content:"";position:absolute;width:280px;height:280px;border-radius:50%;background:radial-gradient(circle,rgba(122,162,255,0.22),transparent 70%);top:-130px;right:-80px;pointer-events:none;z-index:1;}
 .home-hero-content{max-width:520px;position:relative;z-index:2;}
 .home-hero-eyebrow{font-family:var(--font-mono);font-size:0.75rem;color:var(--neon-amber);text-transform:uppercase;letter-spacing:2px;display:block;margin-bottom:10px;}
-.home-hero-content h2{font-size:1.7rem;color:#fff;margin-bottom:12px;text-shadow:0 0 16px rgba(0,240,255,0.35);}
+.home-hero-content h2{font-size:1.7rem;color:#fff;margin-bottom:12px;text-shadow:0 0 16px rgba(122,162,255,0.35);}
 .home-hero-content p{color:var(--text-muted);line-height:1.6;font-size:0.92rem;}
 .home-hero-stats{display:flex;gap:16px;position:relative;z-index:2;flex-wrap:wrap;}
-.home-stat{display:flex;align-items:center;gap:12px;background:rgba(5,0,15,0.5);border:1px solid var(--line);border-radius:10px;padding:14px 20px;min-width:120px;cursor:pointer;transition:border-color 0.2s,transform 0.2s;}
+.home-stat{display:flex;align-items:center;gap:12px;background:rgba(8,10,15,0.5);border:1px solid var(--line);border-radius:10px;padding:14px 20px;min-width:120px;cursor:pointer;transition:border-color 0.2s,transform 0.2s;}
 .home-stat:hover{border-color:var(--neon-cyan);transform:translateY(-2px);}
 .home-stat .icon{width:1.3rem;height:1.3rem;color:var(--neon-cyan);flex-shrink:0;}
 .home-stat strong{display:block;font-size:1.3rem;color:#fff;line-height:1.1;}
@@ -422,19 +422,19 @@ header p#page-subtitle{font-family:var(--font-mono);color:var(--neon-amber);font
 .home-section+.home-section{margin-top:36px;}
 .news-list{display:flex;flex-direction:column;gap:12px;margin-bottom:16px;}
 .news-item{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px 20px;display:flex;gap:16px;align-items:flex-start;}
-.news-date{font-family:var(--font-mono);font-size:0.7rem;color:var(--neon-cyan);background:rgba(0,240,255,0.08);border:1px solid rgba(0,240,255,0.25);border-radius:5px;padding:5px 9px;white-space:nowrap;flex-shrink:0;margin-top:2px;}
+.news-date{font-family:var(--font-mono);font-size:0.7rem;color:var(--neon-cyan);background:rgba(122,162,255,0.08);border:1px solid rgba(122,162,255,0.25);border-radius:5px;padding:5px 9px;white-space:nowrap;flex-shrink:0;margin-top:2px;}
 .news-body strong{display:block;color:var(--text-main);margin-bottom:4px;font-size:0.93rem;}
 .news-body p{color:var(--text-muted);font-size:0.85rem;line-height:1.5;}
 .new-games-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px;}
 .mini-game-card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:10px;transition:border-color 0.2s,transform 0.2s;}
 .mini-game-card:hover{border-color:var(--neon-cyan);transform:translateY(-3px);}
-.mini-icon{width:36px;height:36px;border-radius:8px;background:rgba(255,46,154,0.1);display:flex;align-items:center;justify-content:center;color:var(--neon-magenta);}
+.mini-icon{width:36px;height:36px;border-radius:8px;background:rgba(167,139,250,0.1);display:flex;align-items:center;justify-content:center;color:var(--neon-magenta);}
 .mini-icon .icon{width:1.1rem;height:1.1rem;}
 .mini-game-card strong{font-size:0.85rem;color:var(--text-main);}
 .mini-link{font-family:var(--font-mono);font-size:0.72rem;color:var(--neon-cyan);text-decoration:none;display:inline-flex;align-items:center;gap:5px;margin-top:auto;}
 .mini-link .icon{width:0.8rem;height:0.8rem;}
 .home-aside{position:sticky;top:0;}
-.session-box{background:var(--surface);border:1px solid var(--neon-violet);border-radius:10px;padding:22px;box-shadow:0 0 24px rgba(139,92,246,0.15);}
+.session-box{background:var(--surface);border:1px solid var(--neon-violet);border-radius:10px;padding:22px;box-shadow:0 0 24px rgba(167,139,250,0.15);}
 .session-list{display:flex;flex-direction:column;gap:14px;margin-bottom:6px;}
 .session-item{display:flex;gap:12px;align-items:flex-start;}
 .session-item .icon{width:1.1rem;height:1.1rem;color:var(--neon-amber);margin-top:2px;flex-shrink:0;}
@@ -451,30 +451,30 @@ footer{text-align:center;padding:18px;color:var(--text-muted);font-size:0.78rem;
 .flash-banner .fb-msg{flex:1;text-align:center;}
 .flash-banner .fb-close{background:none;border:1px solid rgba(255,255,255,0.15);border-radius:4px;cursor:pointer;color:inherit;opacity:0.55;font-size:1rem;line-height:1;padding:3px 8px;margin-left:6px;transition:all 0.2s;flex-shrink:0;}
 .flash-banner .fb-close:hover{opacity:1;background:rgba(255,255,255,0.1);}
-.fb-warning{background:linear-gradient(135deg,rgba(255,182,39,0.25),rgba(255,140,0,0.1));border-top:2px solid var(--neon-amber);border-bottom:2px solid rgba(255,182,39,0.45);color:var(--neon-amber);text-shadow:0 0 10px rgba(255,182,39,0.5);animation:slideDown 0.4s ease,glowAmber 2.5s ease-in-out infinite;}
-.fb-info{background:linear-gradient(135deg,rgba(0,240,255,0.2),rgba(0,200,240,0.07));border-top:2px solid var(--neon-cyan);border-bottom:2px solid rgba(0,240,255,0.4);color:var(--neon-cyan);text-shadow:0 0 10px rgba(0,240,255,0.5);animation:slideDown 0.4s ease,glowCyan 2.5s ease-in-out infinite;}
-.fb-success{background:linear-gradient(135deg,rgba(57,255,136,0.2),rgba(30,200,90,0.07));border-top:2px solid var(--green);border-bottom:2px solid rgba(57,255,136,0.4);color:var(--green);text-shadow:0 0 10px rgba(57,255,136,0.5);animation:slideDown 0.4s ease,glowGreen 2.5s ease-in-out infinite;}
-.fb-alert{background:linear-gradient(135deg,rgba(255,46,154,0.25),rgba(200,0,100,0.1));border-top:2px solid var(--neon-magenta);border-bottom:2px solid rgba(255,46,154,0.45);color:var(--neon-magenta);text-shadow:0 0 10px rgba(255,46,154,0.5);animation:slideDown 0.4s ease,glowMagenta 1.8s ease-in-out infinite;}
-@keyframes glowAmber{0%,100%{box-shadow:0 3px 20px rgba(255,182,39,0.12);}50%{box-shadow:0 3px 40px rgba(255,182,39,0.45),0 0 60px rgba(255,182,39,0.08);}}
-@keyframes glowCyan{0%,100%{box-shadow:0 3px 20px rgba(0,240,255,0.12);}50%{box-shadow:0 3px 40px rgba(0,240,255,0.4);}}
-@keyframes glowGreen{0%,100%{box-shadow:0 3px 20px rgba(57,255,136,0.12);}50%{box-shadow:0 3px 40px rgba(57,255,136,0.35);}}
-@keyframes glowMagenta{0%,100%{box-shadow:0 3px 20px rgba(255,46,154,0.15);}50%{box-shadow:0 3px 45px rgba(255,46,154,0.5),0 0 70px rgba(255,46,154,0.1);}}
+.fb-warning{background:linear-gradient(135deg,rgba(251,191,36,0.25),rgba(255,140,0,0.1));border-top:2px solid var(--neon-amber);border-bottom:2px solid rgba(251,191,36,0.45);color:var(--neon-amber);text-shadow:0 0 10px rgba(251,191,36,0.5);animation:slideDown 0.4s ease,glowAmber 2.5s ease-in-out infinite;}
+.fb-info{background:linear-gradient(135deg,rgba(122,162,255,0.2),rgba(0,200,240,0.07));border-top:2px solid var(--neon-cyan);border-bottom:2px solid rgba(122,162,255,0.4);color:var(--neon-cyan);text-shadow:0 0 10px rgba(122,162,255,0.5);animation:slideDown 0.4s ease,glowCyan 2.5s ease-in-out infinite;}
+.fb-success{background:linear-gradient(135deg,rgba(74,222,128,0.2),rgba(30,200,90,0.07));border-top:2px solid var(--green);border-bottom:2px solid rgba(74,222,128,0.4);color:var(--green);text-shadow:0 0 10px rgba(74,222,128,0.5);animation:slideDown 0.4s ease,glowGreen 2.5s ease-in-out infinite;}
+.fb-alert{background:linear-gradient(135deg,rgba(167,139,250,0.25),rgba(200,0,100,0.1));border-top:2px solid var(--neon-magenta);border-bottom:2px solid rgba(167,139,250,0.45);color:var(--neon-magenta);text-shadow:0 0 10px rgba(167,139,250,0.5);animation:slideDown 0.4s ease,glowMagenta 1.8s ease-in-out infinite;}
+@keyframes glowAmber{0%,100%{box-shadow:0 3px 20px rgba(251,191,36,0.12);}50%{box-shadow:0 3px 40px rgba(251,191,36,0.45),0 0 60px rgba(251,191,36,0.08);}}
+@keyframes glowCyan{0%,100%{box-shadow:0 3px 20px rgba(122,162,255,0.12);}50%{box-shadow:0 3px 40px rgba(122,162,255,0.4);}}
+@keyframes glowGreen{0%,100%{box-shadow:0 3px 20px rgba(74,222,128,0.12);}50%{box-shadow:0 3px 40px rgba(74,222,128,0.35);}}
+@keyframes glowMagenta{0%,100%{box-shadow:0 3px 20px rgba(167,139,250,0.15);}50%{box-shadow:0 3px 45px rgba(167,139,250,0.5),0 0 70px rgba(167,139,250,0.1);}}
 
 /* ══ TIMER BAR (pleine largeur, toujours visible) ══ */
-.timer-bar{display:flex;align-items:center;justify-content:center;gap:18px;padding:10px 40px;background:rgba(139,92,246,0.1);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid rgba(139,92,246,0.3);}
+.timer-bar{display:flex;align-items:center;justify-content:center;gap:18px;padding:10px 40px;background:rgba(167,139,250,0.1);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid rgba(167,139,250,0.3);}
 .timer-bar-label{font-family:var(--font-mono);font-size:0.72rem;text-transform:uppercase;letter-spacing:1.5px;color:var(--text-muted);}
 .timer-bar-sep{color:var(--line);}
-.timer-bar-digits{font-family:var(--font-mono);font-size:1.35rem;font-weight:700;color:var(--neon-violet);text-shadow:0 0 14px rgba(139,92,246,0.65);letter-spacing:3px;min-width:90px;text-align:center;}
-.timer-bar-digits.urgent{color:var(--neon-amber);text-shadow:0 0 14px rgba(255,182,39,0.7);animation:pulse 0.7s infinite;}
-.timer-bar-digits.expired{color:var(--green);text-shadow:0 0 14px rgba(57,255,136,0.7);animation:pulse 1.5s infinite;letter-spacing:0;font-size:1rem;}
+.timer-bar-digits{font-family:var(--font-mono);font-size:1.35rem;font-weight:700;color:var(--neon-violet);text-shadow:0 0 14px rgba(167,139,250,0.65);letter-spacing:3px;min-width:90px;text-align:center;}
+.timer-bar-digits.urgent{color:var(--neon-amber);text-shadow:0 0 14px rgba(251,191,36,0.7);animation:pulse 0.7s infinite;}
+.timer-bar-digits.expired{color:var(--green);text-shadow:0 0 14px rgba(74,222,128,0.7);animation:pulse 1.5s infinite;letter-spacing:0;font-size:1rem;}
 
 /* ══ SERVER STATUS amélioré ══ */
 .server-status{background:rgba(0,0,0,0.3);border:1px solid var(--line);padding:14px 12px;border-radius:8px;margin-top:auto;}
 .srv-header{display:flex;align-items:center;gap:7px;font-family:var(--font-mono);font-size:0.68rem;text-transform:uppercase;letter-spacing:1px;color:var(--text-muted);margin-bottom:10px;}
 .srv-ip-wrap{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
-.srv-ip{font-family:var(--font-mono);font-size:1rem;font-weight:700;color:var(--neon-cyan);text-shadow:0 0 8px rgba(0,240,255,0.45);flex:1;}
-.srv-copy{background:rgba(0,240,255,0.08);border:1px solid rgba(0,240,255,0.2);border-radius:5px;padding:4px 8px;cursor:pointer;color:var(--neon-cyan);font-family:var(--font-mono);font-size:0.65rem;transition:all 0.2s;white-space:nowrap;}
-.srv-copy:hover{background:rgba(0,240,255,0.18);border-color:rgba(0,240,255,0.5);}
+.srv-ip{font-family:var(--font-mono);font-size:1rem;font-weight:700;color:var(--neon-cyan);text-shadow:0 0 8px rgba(122,162,255,0.45);flex:1;}
+.srv-copy{background:rgba(122,162,255,0.08);border:1px solid rgba(122,162,255,0.2);border-radius:5px;padding:4px 8px;cursor:pointer;color:var(--neon-cyan);font-family:var(--font-mono);font-size:0.65rem;transition:all 0.2s;white-space:nowrap;}
+.srv-copy:hover{background:rgba(122,162,255,0.18);border-color:rgba(122,162,255,0.5);}
 .srv-foot{display:flex;align-items:center;gap:7px;font-family:var(--font-mono);font-size:0.72rem;color:var(--text-muted);}
 .srv-foot .ok{color:var(--green);}
 @keyframes flicker{0%,89%,100%{opacity:1;}90%{opacity:0.7;}91%{opacity:1;}}
@@ -528,14 +528,14 @@ header{padding:20px 24px 28px;}
 .toast{display:flex;align-items:center;gap:10px;padding:13px 18px;border-radius:9px;font-family:var(--font-mono);font-size:0.81rem;font-weight:600;pointer-events:auto;cursor:pointer;box-shadow:0 6px 28px rgba(0,0,0,0.55);min-width:220px;background:rgba(8,1,20,0.97);backdrop-filter:blur(8px);animation:toastIn 0.3s cubic-bezier(0.34,1.56,0.64,1) both;}
 .toast.out{animation:toastOut 0.25s ease forwards;}
 .toast .icon{width:1rem;height:1rem;flex-shrink:0;}
-.toast.t-ok{border:1px solid rgba(0,240,255,0.35);color:var(--neon-cyan);}
-.toast.t-err{border:1px solid rgba(255,46,154,0.35);color:var(--neon-magenta);}
-.toast.t-warn{border:1px solid rgba(255,182,39,0.35);color:var(--neon-amber);}
+.toast.t-ok{border:1px solid rgba(122,162,255,0.35);color:var(--neon-cyan);}
+.toast.t-err{border:1px solid rgba(167,139,250,0.35);color:var(--neon-magenta);}
+.toast.t-warn{border:1px solid rgba(251,191,36,0.35);color:var(--neon-amber);}
 @keyframes toastIn{from{opacity:0;transform:translateX(22px) scale(0.9);}to{opacity:1;transform:translateX(0) scale(1);}}
 @keyframes toastOut{from{opacity:1;transform:translateX(0) scale(1);}to{opacity:0;transform:translateX(22px) scale(0.9);}}
 /* Étape 1 : navigation horizontale, catalogue LAN en accueil */
 body{display:block;}
-.sidebar{position:sticky;top:0;z-index:100;width:100%;min-height:68px;padding:0 28px;display:flex;flex-direction:row;align-items:center;gap:16px;border-right:0;border-bottom:1px solid rgba(0,240,255,0.18);background:rgba(8,11,17,0.96);box-shadow:0 8px 24px rgba(0,0,0,0.28);}
+.sidebar{position:sticky;top:0;z-index:100;width:100%;min-height:68px;padding:0 28px;display:flex;flex-direction:row;align-items:center;gap:16px;border-right:0;border-bottom:1px solid rgba(122,162,255,0.18);background:rgba(8,11,17,0.96);box-shadow:0 8px 24px rgba(0,0,0,0.28);}
 .logo{flex:0 0 auto;display:flex;align-items:center;gap:9px;margin:0;padding:0;border:0;text-decoration:none;}
 .logo-mark{width:32px;height:32px;border-radius:5px;}
 .logo-mark .icon{width:19px;height:19px;}
@@ -548,8 +548,8 @@ body{display:block;}
 .nav-links a{height:100%;display:flex;align-items:center;gap:5px;padding:0 11px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;font-size:0.76rem;font-weight:700;letter-spacing:0.03em;text-transform:uppercase;white-space:nowrap;}
 .nav-links a .icon{display:none;}
 .nav-links a span.label{display:inline;}
-.nav-links a.active{border:0;border-bottom:2px solid var(--neon-cyan);border-radius:0;background:rgba(0,240,255,0.07);box-shadow:none;color:var(--text-main);}
-.nav-links a:hover:not(.active){transform:none;background:rgba(0,240,255,0.05);}
+.nav-links a.active{border:0;border-bottom:2px solid var(--neon-cyan);border-radius:0;background:rgba(122,162,255,0.07);box-shadow:none;color:var(--text-main);}
+.nav-links a:hover:not(.active){transform:none;background:rgba(122,162,255,0.05);}
 .nav-links a.nav-poll,.nav-links a.nav-poll.active{border-left:0!important;}
 .server-status{flex:0 0 auto;display:flex;align-items:center;margin:0;padding:0;border:0;background:none;box-shadow:none;}
 .srv-header,.srv-foot,.srv-copy{display:none;}
@@ -563,7 +563,7 @@ body{display:block;}
 
 /* Étape 2 : catalogue de jeux compact */
 .catalogue-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;padding:18px 40px 28px;}
-.catalogue-grid .game-card{min-width:0;border-radius:4px;background:#101720;border-color:#263541;backdrop-filter:none;-webkit-backdrop-filter:none;}
+.catalogue-grid .game-card{min-width:0;border-radius:4px;background:#12161f;border-color:#252c3a;backdrop-filter:none;-webkit-backdrop-filter:none;}
 .catalogue-grid .game-card:hover{transform:translateY(-2px);border-color:var(--neon-cyan);box-shadow:0 9px 24px rgba(0,0,0,0.35);}
 .catalogue-grid .game-card.missing{opacity:1;}
 .catalogue-grid .game-card.missing .game-banner{filter:none;transform:none;}
@@ -603,21 +603,21 @@ body{display:block;}
 #view-utils .catalogue-grid .game-info>p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-height:2.8em;font-size:.73rem;line-height:1.4;}
 #view-utils .catalogue-grid .game-info h2{min-height:0;}
 #view-utils .catalogue-grid .game-tags{display:flex;margin-top:9px;}
-#view-utils .catalogue-grid .game-tag{border-radius:2px;background:#17232b;border-color:#344955;color:#9bd7df;}
+#view-utils .catalogue-grid .game-tag{border-radius:2px;background:#17232b;border-color:#344955;color:#b4c6ff;}
 #view-utils .tags-bar{padding-bottom:4px;}
 .tourn-page,.lans-wrap{max-width:1500px;padding:24px 40px 48px;}
 .rules-wrap{max-width:1250px;padding:24px 40px 48px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;align-content:start;}
 .rules-wrap>p.intro{max-width:750px;margin-bottom:22px;font-size:.9rem;}
 .rules-wrap>p.intro{grid-column:1/-1;}
 .rules-wrap>p:not(.intro){grid-column:1/-1;padding:24px;}
-.rule-item{min-width:0;margin:0;border-radius:4px;background:#101720;border-color:#263541;padding:19px 20px;}
+.rule-item{min-width:0;margin:0;border-radius:4px;background:#12161f;border-color:#252c3a;padding:19px 20px;}
 .rule-item:hover{border-color:#4b7781;}
 .rule-item .num{color:var(--neon-cyan);font-size:.82rem;letter-spacing:.08em;}
 .rule-item .icon{color:#75a8b5;}
 .rule-item .text strong{font-size:.91rem;}
 .rule-item .text p{font-size:.81rem;line-height:1.55;}
 .tourn-stack{gap:18px;}
-.tourn-card,.finished-card,.lan-card{border-radius:4px;background:#101720;border-color:#263541;backdrop-filter:none;-webkit-backdrop-filter:none;}
+.tourn-card,.finished-card,.lan-card{border-radius:4px;background:#12161f;border-color:#252c3a;backdrop-filter:none;-webkit-backdrop-filter:none;}
 .tourn-card:hover,.finished-card:hover,.lan-card:hover{border-color:#4b7781;box-shadow:0 8px 24px rgba(0,0,0,.25);}
 .tourn-card-header,.finished-header,.lan-header{background:#151e28;}
 .tourn-section,.match,.reg-player,.fd-player,.lan-tourn-card{border-radius:3px;background:#0d151d;border-color:#2b3b45;backdrop-filter:none;-webkit-backdrop-filter:none;}
@@ -625,26 +625,26 @@ body{display:block;}
 .tourn-section-heading,.section-heading,.fd-title,.lan-block-title{color:var(--neon-cyan);text-shadow:none;}
 .reg-input,.reg-btn-t,.finished-toggle,.lan-toggle{border-radius:3px;}
 .reg-btn-t{background:var(--neon-cyan);color:#081018;}
-.reg-btn-t:hover{box-shadow:0 0 0 2px rgba(0,240,255,.22);}
+.reg-btn-t:hover{box-shadow:0 0 0 2px rgba(122,162,255,.22);}
 .reg-gauge-fill{background:var(--neon-cyan);}
 .champion-banner,.finished-champion-row{border-radius:3px;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;}
-.lan-date-badge,.lan-jeu-chip{border-radius:3px;background:#192932;border-color:#335361;color:#9bd7df;}
+.lan-date-badge,.lan-jeu-chip{border-radius:3px;background:#192932;border-color:#335361;color:#b4c6ff;}
 .lan-photo{border-radius:3px;}
-.tourn-empty,.lans-empty,.rules-wrap>p:not(.intro){border:1px dashed #344955;background:#101720;border-radius:4px;}
+.tourn-empty,.lans-empty,.rules-wrap>p:not(.intro){border:1px dashed #344955;background:#12161f;border-radius:4px;}
 @media(max-width:999px){#view-utils .legal-notice{margin-left:24px;margin-right:24px;}.tourn-page,.lans-wrap,.rules-wrap{padding-left:24px;padding-right:24px;}}
 @media(max-width:700px){.rules-wrap{grid-template-columns:1fr;}.tourn-page,.lans-wrap,.rules-wrap{padding-left:16px;padding-right:16px;}.tourn-card-header,.finished-header,.lan-header{flex-wrap:wrap;}#view-utils .legal-notice{margin-left:12px;margin-right:12px;}}
 </style>
 <style id="polish-index">@media (min-width:1700px){.games-grid{grid-template-columns:repeat(auto-fill,minmax(290px,1fr))!important}}@media (max-width:600px){.home-wrap{padding:16px 12px!important}.home-hero{flex-direction:column;padding:24px 18px!important}.home-hero>*{width:100%;max-width:100%}.search-wrap{flex:1 1 100%;width:100%}.search-input{width:100%}}.home-grid>*,.home-main,.home-section{min-width:0}.news-list,.news-list *{overflow-wrap:anywhere}input,select,textarea{max-width:100%;min-width:0}@media (max-width:600px){.sugg-input{flex:1 1 100%;width:100%}.sugg-input+*,.sugg-input~button{flex:1 1 auto}}@media (max-width:900px){.home-grid{grid-template-columns:minmax(0,1fr)!important}}.legal-notice{background:rgba(28,20,6,.88)!important;backdrop-filter:blur(8px)}.tag-btn{background:rgba(10,12,22,.82);backdrop-filter:blur(6px)}.view-stats{background:rgba(10,12,22,.75);padding:4px 10px;border-radius:8px}@media (max-width:760px){html,body{overflow-x:hidden}.sidebar{max-width:100vw;min-width:0;box-sizing:border-box}.nav-links{flex:1 1 0;min-width:0;max-width:100%;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}.nav-links::-webkit-scrollbar{display:none}.nav-links li,.nav-links a{flex:none;white-space:nowrap}.controls-right{flex-wrap:wrap;max-width:100%;min-width:0}.controls-right>*{min-width:0;max-width:100%}}</style>
 <link rel="stylesheet" href="vote.css">
 <link rel="stylesheet" href="mobile-nav.css?v=6">
-<style id="polish-v2">.tags-bar{align-items:center}.tags-bar .tag-group{flex:none;font:700 .62rem var(--font-mono,monospace);letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted);opacity:.75;padding:0 2px 0 8px}.tags-bar .tag-group{color:var(--neon-cyan,#00f0ff);opacity:.9}.tags-bar .tag-break{flex-basis:100%;height:0}.tags-bar .tag-group-inline{margin-left:14px}@media (max-width:760px){.tags-bar{flex-wrap:nowrap!important;overflow-x:auto!important;max-width:100%;min-width:0;width:auto;box-sizing:border-box;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:6px;mask-image:linear-gradient(90deg,#000 88%,transparent)}.tags-bar::-webkit-scrollbar{display:none}.tags-bar .tag-btn{flex:none!important}.tags-bar .tag-break{display:none}.tags-bar .tag-group{padding-left:10px}}</style>
+<style id="polish-v2">.tags-bar{align-items:center}.tags-bar .tag-group{flex:none;font:700 .62rem var(--font-mono,monospace);letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted);opacity:.75;padding:0 2px 0 8px}.tags-bar .tag-group{color:var(--neon-cyan,#7aa2ff);opacity:.9}.tags-bar .tag-break{flex-basis:100%;height:0}.tags-bar .tag-group-inline{margin-left:14px}@media (max-width:760px){.tags-bar{flex-wrap:nowrap!important;overflow-x:auto!important;max-width:100%;min-width:0;width:auto;box-sizing:border-box;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:6px;mask-image:linear-gradient(90deg,#000 88%,transparent)}.tags-bar::-webkit-scrollbar{display:none}.tags-bar .tag-btn{flex:none!important}.tags-bar .tag-break{display:none}.tags-bar .tag-group{padding-left:10px}}</style>
 <link rel="stylesheet" href="content.css">
 <link rel="stylesheet" href="chat.css?v=6">
 <style id="perf-v1">
 /* Fond photo sur une couche fixe composée par le GPU (au lieu d'un background-attachment:fixed redessiné à chaque scroll) */
 html{background:var(--void)}
 body{background:transparent!important}
-#bg-photo{position:fixed;inset:0;z-index:0;pointer-events:none;transform:translateZ(0);background:linear-gradient(180deg,rgba(10,1,24,.72) 0%,rgba(10,1,24,.55) 40%,rgba(10,1,24,.82) 100%),url('assets/theme-bg.jpg') center/cover no-repeat,var(--void)}
+#bg-photo{position:fixed;inset:0;z-index:0;pointer-events:none;transform:translateZ(0);background:linear-gradient(180deg,rgba(11,14,20,.72) 0%,rgba(11,14,20,.55) 40%,rgba(11,14,20,.82) 100%),url('assets/theme-bg.jpg') center/cover no-repeat,var(--void)}
 /* Lignes de balayage : plus de mix-blend-mode (fusion recalculée sur tout l'écran à chaque image) */
 body::before{mix-blend-mode:normal!important;background:repeating-linear-gradient(to bottom,rgba(255,255,255,.018) 0,rgba(255,255,255,.018) 1px,transparent 1px,transparent 3px)!important;transform:translateZ(0)}
 #bg-canvas{transform:translateZ(0)}
@@ -657,11 +657,12 @@ html.is-scrolling .game-card,html.is-scrolling .tourn-card,html.is-scrolling .po
 html.is-scrolling .game-card:hover{transform:none}
 @media (max-width:760px),(hover:none){.game-card,.tourn-card,.poll-card,.lan-card,.finished-card,.tag-btn,.server-status,.legal-notice,.tourn-section,.champion-banner{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}#bg-canvas{display:none}}
-.game-banner.no-img{background:radial-gradient(circle at 30% 20%,rgba(0,240,255,.18),transparent 55%),radial-gradient(circle at 80% 90%,rgba(255,46,154,.16),transparent 55%),linear-gradient(135deg,#1a0f38,#0c0820)!important}
+.game-banner.no-img{background:radial-gradient(circle at 30% 20%,rgba(122,162,255,.18),transparent 55%),radial-gradient(circle at 80% 90%,rgba(167,139,250,.16),transparent 55%),linear-gradient(135deg,#1a0f38,#0c0820)!important}
 .game-banner.no-img::after{content:"";position:absolute;inset:0;margin:auto;width:54px;height:54px;opacity:.5;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2300f0ff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='7' width='19' height='11' rx='5'/%3E%3Cpath d='M7.5 10.5v4M5.5 12.5h4'/%3E%3Ccircle cx='15.5' cy='11.5' r='1'/%3E%3Ccircle cx='18' cy='13.5' r='1'/%3E%3C/svg%3E")}
-#view-utils .game-banner.no-img{background:#2e1f4e!important}
+#view-utils .game-banner.no-img{background:#1d2433!important}
 #view-utils .game-banner.no-img::after{width:46px;height:46px;opacity:.22;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.7 6.3a4 4 0 0 0-5.6 5.6L3 18l3 3 6.1-6.1a4 4 0 0 0 5.6-5.6l-2.3 2.3-2.6-.6-.6-2.6 2.5-2.7z'/%3E%3C/svg%3E")}
 </style>
+<link rel="stylesheet" href="theme-dev.css?v=1">
 </head>
 <body>
 <div id="toast-container"></div>
@@ -2116,30 +2117,30 @@ html.is-scrolling .game-card:hover{transform:none}
 <footer><p>&copy; 2026 Association Annoeu&#039;LAN — Mis à jour le 07/12/2026 &nbsp;|&nbsp; <a href="#" style="color:var(--text-muted);">Administration</a></p></footer>
 </div>
 
-<div id="modal_util__NET_Framework" class="modal" style="display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;background:rgba(5,0,15,0.85);align-items:center;justify-content:center;" onclick="closeModalOnLayout(event,'modal_util__NET_Framework')"><div class="modal-content"><span class="close-modal" onclick="closeModal('modal_util__NET_Framework')" tabindex="0" role="button">&times;</span><h3><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.6 5.6L3 18l3 3 6.1-6.1a4 4 0 0 0 5.6-5.6l-2.3 2.3-2.6-.6-.6-2.6 2.5-2.7z"/></svg> .NET Framework</h3><p>.NET Framework est un environnement d&#039;exécution Microsoft requis par certains jeux et launchers pour fonctionner correctement.</p><h4>Guide d'installation LAN</h4><pre>1. Téléchargez l&#039;archive.
+<div id="modal_util__NET_Framework" class="modal" style="display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;background:rgba(8,10,15,0.85);align-items:center;justify-content:center;" onclick="closeModalOnLayout(event,'modal_util__NET_Framework')"><div class="modal-content"><span class="close-modal" onclick="closeModal('modal_util__NET_Framework')" tabindex="0" role="button">&times;</span><h3><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.6 5.6L3 18l3 3 6.1-6.1a4 4 0 0 0 5.6-5.6l-2.3 2.3-2.6-.6-.6-2.6 2.5-2.7z"/></svg> .NET Framework</h3><p>.NET Framework est un environnement d&#039;exécution Microsoft requis par certains jeux et launchers pour fonctionner correctement.</p><h4>Guide d'installation LAN</h4><pre>1. Téléchargez l&#039;archive.
 2. Extrayez.
-3. Installez !</pre></div></div><div id="modal_util_Daemon_Tools_ULTRA" class="modal" style="display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;background:rgba(5,0,15,0.85);align-items:center;justify-content:center;" onclick="closeModalOnLayout(event,'modal_util_Daemon_Tools_ULTRA')"><div class="modal-content"><span class="close-modal" onclick="closeModal('modal_util_Daemon_Tools_ULTRA')" tabindex="0" role="button">&times;</span><h3><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.6 5.6L3 18l3 3 6.1-6.1a4 4 0 0 0 5.6-5.6l-2.3 2.3-2.6-.6-.6-2.6 2.5-2.7z"/></svg> Daemon Tools ULTRA</h3><p>Daemon Tools est un logiciel permettant de créer des lecteurs virtuels pour émuler des images de disques (comme les fichiers ISO) sans avoir à graver de CD ou DVD physiques, notamment.</p><h4>Guide d'installation LAN</h4><pre>1. Téléchargez l&#039;archive.
+3. Installez !</pre></div></div><div id="modal_util_Daemon_Tools_ULTRA" class="modal" style="display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;background:rgba(8,10,15,0.85);align-items:center;justify-content:center;" onclick="closeModalOnLayout(event,'modal_util_Daemon_Tools_ULTRA')"><div class="modal-content"><span class="close-modal" onclick="closeModal('modal_util_Daemon_Tools_ULTRA')" tabindex="0" role="button">&times;</span><h3><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.6 5.6L3 18l3 3 6.1-6.1a4 4 0 0 0 5.6-5.6l-2.3 2.3-2.6-.6-.6-2.6 2.5-2.7z"/></svg> Daemon Tools ULTRA</h3><p>Daemon Tools est un logiciel permettant de créer des lecteurs virtuels pour émuler des images de disques (comme les fichiers ISO) sans avoir à graver de CD ou DVD physiques, notamment.</p><h4>Guide d'installation LAN</h4><pre>1. Téléchargez l&#039;archive.
 2. Extrayez.
-3. Installez !</pre></div></div><div id="modal_util_dgVoodoo2" class="modal" style="display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;background:rgba(5,0,15,0.85);align-items:center;justify-content:center;" onclick="closeModalOnLayout(event,'modal_util_dgVoodoo2')"><div class="modal-content"><span class="close-modal" onclick="closeModal('modal_util_dgVoodoo2')" tabindex="0" role="button">&times;</span><h3><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.6 5.6L3 18l3 3 6.1-6.1a4 4 0 0 0 5.6-5.6l-2.3 2.3-2.6-.6-.6-2.6 2.5-2.7z"/></svg> DgVoodoo2</h3><p>dgVoodoo2 est un wrapper graphique qui améliore la compatibilité des anciens jeux DirectX/Glide avec les cartes graphiques et systèmes modernes, en corrigeant bugs d&#039;affichage et problèmes de résolution.</p><h4>Guide d'installation LAN</h4><pre>1. Téléchargez l&#039;archive.
+3. Installez !</pre></div></div><div id="modal_util_dgVoodoo2" class="modal" style="display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;background:rgba(8,10,15,0.85);align-items:center;justify-content:center;" onclick="closeModalOnLayout(event,'modal_util_dgVoodoo2')"><div class="modal-content"><span class="close-modal" onclick="closeModal('modal_util_dgVoodoo2')" tabindex="0" role="button">&times;</span><h3><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.6 5.6L3 18l3 3 6.1-6.1a4 4 0 0 0 5.6-5.6l-2.3 2.3-2.6-.6-.6-2.6 2.5-2.7z"/></svg> DgVoodoo2</h3><p>dgVoodoo2 est un wrapper graphique qui améliore la compatibilité des anciens jeux DirectX/Glide avec les cartes graphiques et systèmes modernes, en corrigeant bugs d&#039;affichage et problèmes de résolution.</p><h4>Guide d'installation LAN</h4><pre>1. Téléchargez l&#039;archive.
 2. Extrayez.
-3. Installez !</pre></div></div><div id="modal_util_DirectX_End_User_Runtime" class="modal" style="display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;background:rgba(5,0,15,0.85);align-items:center;justify-content:center;" onclick="closeModalOnLayout(event,'modal_util_DirectX_End_User_Runtime')"><div class="modal-content"><span class="close-modal" onclick="closeModal('modal_util_DirectX_End_User_Runtime')" tabindex="0" role="button">&times;</span><h3><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.6 5.6L3 18l3 3 6.1-6.1a4 4 0 0 0 5.6-5.6l-2.3 2.3-2.6-.6-.6-2.6 2.5-2.7z"/></svg> DirectX End-User Runtime</h3><p>DirectX End-User Runtime installe les composants DirectX (notamment DirectX 9c) requis par de nombreux jeux anciens pour fonctionner correctement sur des systèmes Windows récents.</p><h4>Guide d'installation LAN</h4><pre>1. Téléchargez l&#039;archive.
+3. Installez !</pre></div></div><div id="modal_util_DirectX_End_User_Runtime" class="modal" style="display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;background:rgba(8,10,15,0.85);align-items:center;justify-content:center;" onclick="closeModalOnLayout(event,'modal_util_DirectX_End_User_Runtime')"><div class="modal-content"><span class="close-modal" onclick="closeModal('modal_util_DirectX_End_User_Runtime')" tabindex="0" role="button">&times;</span><h3><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.6 5.6L3 18l3 3 6.1-6.1a4 4 0 0 0 5.6-5.6l-2.3 2.3-2.6-.6-.6-2.6 2.5-2.7z"/></svg> DirectX End-User Runtime</h3><p>DirectX End-User Runtime installe les composants DirectX (notamment DirectX 9c) requis par de nombreux jeux anciens pour fonctionner correctement sur des systèmes Windows récents.</p><h4>Guide d'installation LAN</h4><pre>1. Téléchargez l&#039;archive.
 2. Extrayez.
-3. Installez !</pre></div></div><div id="modal_util_GTA_IV_Multi_Client" class="modal" style="display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;background:rgba(5,0,15,0.85);align-items:center;justify-content:center;" onclick="closeModalOnLayout(event,'modal_util_GTA_IV_Multi_Client')"><div class="modal-content"><span class="close-modal" onclick="closeModal('modal_util_GTA_IV_Multi_Client')" tabindex="0" role="button">&times;</span><h3><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.6 5.6L3 18l3 3 6.1-6.1a4 4 0 0 0 5.6-5.6l-2.3 2.3-2.6-.6-.6-2.6 2.5-2.7z"/></svg> GTA IV Multi Client</h3><p>Utilitaire disponible via le réseau local.</p><h4>Guide d'installation LAN</h4><pre>1. Téléchargez l&#039;archive.
+3. Installez !</pre></div></div><div id="modal_util_GTA_IV_Multi_Client" class="modal" style="display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;background:rgba(8,10,15,0.85);align-items:center;justify-content:center;" onclick="closeModalOnLayout(event,'modal_util_GTA_IV_Multi_Client')"><div class="modal-content"><span class="close-modal" onclick="closeModal('modal_util_GTA_IV_Multi_Client')" tabindex="0" role="button">&times;</span><h3><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.6 5.6L3 18l3 3 6.1-6.1a4 4 0 0 0 5.6-5.6l-2.3 2.3-2.6-.6-.6-2.6 2.5-2.7z"/></svg> GTA IV Multi Client</h3><p>Utilitaire disponible via le réseau local.</p><h4>Guide d'installation LAN</h4><pre>1. Téléchargez l&#039;archive.
 2. Extrayez.
-3. Installez !</pre></div></div><div id="modal_util_GTA_IV_Multi_Server" class="modal" style="display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;background:rgba(5,0,15,0.85);align-items:center;justify-content:center;" onclick="closeModalOnLayout(event,'modal_util_GTA_IV_Multi_Server')"><div class="modal-content"><span class="close-modal" onclick="closeModal('modal_util_GTA_IV_Multi_Server')" tabindex="0" role="button">&times;</span><h3><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.6 5.6L3 18l3 3 6.1-6.1a4 4 0 0 0 5.6-5.6l-2.3 2.3-2.6-.6-.6-2.6 2.5-2.7z"/></svg> GTA IV Multi Server</h3><p>Utilitaire disponible via le réseau local.</p><h4>Guide d'installation LAN</h4><pre>1. Téléchargez l&#039;archive.
+3. Installez !</pre></div></div><div id="modal_util_GTA_IV_Multi_Server" class="modal" style="display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;background:rgba(8,10,15,0.85);align-items:center;justify-content:center;" onclick="closeModalOnLayout(event,'modal_util_GTA_IV_Multi_Server')"><div class="modal-content"><span class="close-modal" onclick="closeModal('modal_util_GTA_IV_Multi_Server')" tabindex="0" role="button">&times;</span><h3><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.6 5.6L3 18l3 3 6.1-6.1a4 4 0 0 0 5.6-5.6l-2.3 2.3-2.6-.6-.6-2.6 2.5-2.7z"/></svg> GTA IV Multi Server</h3><p>Utilitaire disponible via le réseau local.</p><h4>Guide d'installation LAN</h4><pre>1. Téléchargez l&#039;archive.
 2. Extrayez.
-3. Installez !</pre></div></div><div id="modal_util_Mumble_Client" class="modal" style="display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;background:rgba(5,0,15,0.85);align-items:center;justify-content:center;" onclick="closeModalOnLayout(event,'modal_util_Mumble_Client')"><div class="modal-content"><span class="close-modal" onclick="closeModal('modal_util_Mumble_Client')" tabindex="0" role="button">&times;</span><h3><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.6 5.6L3 18l3 3 6.1-6.1a4 4 0 0 0 5.6-5.6l-2.3 2.3-2.6-.6-.6-2.6 2.5-2.7z"/></svg> Mumble Client</h3><p>Mumble est un logiciel de communication vocale à faible latence permettant aux joueurs de discuter en équipe pendant leurs parties en LAN ou en ligne.</p><h4>Guide d'installation LAN</h4><pre>1. Téléchargez l&#039;archive.
+3. Installez !</pre></div></div><div id="modal_util_Mumble_Client" class="modal" style="display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;background:rgba(8,10,15,0.85);align-items:center;justify-content:center;" onclick="closeModalOnLayout(event,'modal_util_Mumble_Client')"><div class="modal-content"><span class="close-modal" onclick="closeModal('modal_util_Mumble_Client')" tabindex="0" role="button">&times;</span><h3><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.6 5.6L3 18l3 3 6.1-6.1a4 4 0 0 0 5.6-5.6l-2.3 2.3-2.6-.6-.6-2.6 2.5-2.7z"/></svg> Mumble Client</h3><p>Mumble est un logiciel de communication vocale à faible latence permettant aux joueurs de discuter en équipe pendant leurs parties en LAN ou en ligne.</p><h4>Guide d'installation LAN</h4><pre>1. Téléchargez l&#039;archive.
 2. Extrayez.
-3. Installez !</pre></div></div><div id="modal_util_Pilote_AMD" class="modal" style="display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;background:rgba(5,0,15,0.85);align-items:center;justify-content:center;" onclick="closeModalOnLayout(event,'modal_util_Pilote_AMD')"><div class="modal-content"><span class="close-modal" onclick="closeModal('modal_util_Pilote_AMD')" tabindex="0" role="button">&times;</span><h3><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.6 5.6L3 18l3 3 6.1-6.1a4 4 0 0 0 5.6-5.6l-2.3 2.3-2.6-.6-.6-2.6 2.5-2.7z"/></svg> Pilote AMD</h3><p>Pilote graphique officiel AMD permettant d&#039;installer ou mettre à jour les drivers nécessaires au bon fonctionnement des cartes graphiques AMD Radeon pour faire tourner les jeux.</p><h4>Guide d'installation LAN</h4><pre>1. Téléchargez l&#039;archive.
+3. Installez !</pre></div></div><div id="modal_util_Pilote_AMD" class="modal" style="display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;background:rgba(8,10,15,0.85);align-items:center;justify-content:center;" onclick="closeModalOnLayout(event,'modal_util_Pilote_AMD')"><div class="modal-content"><span class="close-modal" onclick="closeModal('modal_util_Pilote_AMD')" tabindex="0" role="button">&times;</span><h3><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.6 5.6L3 18l3 3 6.1-6.1a4 4 0 0 0 5.6-5.6l-2.3 2.3-2.6-.6-.6-2.6 2.5-2.7z"/></svg> Pilote AMD</h3><p>Pilote graphique officiel AMD permettant d&#039;installer ou mettre à jour les drivers nécessaires au bon fonctionnement des cartes graphiques AMD Radeon pour faire tourner les jeux.</p><h4>Guide d'installation LAN</h4><pre>1. Téléchargez l&#039;archive.
 2. Extrayez.
-3. Installez !</pre></div></div><div id="modal_util_Pilote_NVIDIA" class="modal" style="display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;background:rgba(5,0,15,0.85);align-items:center;justify-content:center;" onclick="closeModalOnLayout(event,'modal_util_Pilote_NVIDIA')"><div class="modal-content"><span class="close-modal" onclick="closeModal('modal_util_Pilote_NVIDIA')" tabindex="0" role="button">&times;</span><h3><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.6 5.6L3 18l3 3 6.1-6.1a4 4 0 0 0 5.6-5.6l-2.3 2.3-2.6-.6-.6-2.6 2.5-2.7z"/></svg> Pilote NVIDIA</h3><p>Pilote graphique officiel NVIDIA permettant d&#039;installer ou mettre à jour les drivers nécessaires au bon fonctionnement des cartes graphiques NVIDIA GeForce pour faire tourner les jeux.</p><h4>Guide d'installation LAN</h4><pre>1. Téléchargez l&#039;archive.
+3. Installez !</pre></div></div><div id="modal_util_Pilote_NVIDIA" class="modal" style="display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;background:rgba(8,10,15,0.85);align-items:center;justify-content:center;" onclick="closeModalOnLayout(event,'modal_util_Pilote_NVIDIA')"><div class="modal-content"><span class="close-modal" onclick="closeModal('modal_util_Pilote_NVIDIA')" tabindex="0" role="button">&times;</span><h3><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.6 5.6L3 18l3 3 6.1-6.1a4 4 0 0 0 5.6-5.6l-2.3 2.3-2.6-.6-.6-2.6 2.5-2.7z"/></svg> Pilote NVIDIA</h3><p>Pilote graphique officiel NVIDIA permettant d&#039;installer ou mettre à jour les drivers nécessaires au bon fonctionnement des cartes graphiques NVIDIA GeForce pour faire tourner les jeux.</p><h4>Guide d'installation LAN</h4><pre>1. Téléchargez l&#039;archive.
 2. Extrayez.
-3. Installez !</pre></div></div><div id="modal_util_Smart_Steam_Emu" class="modal" style="display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;background:rgba(5,0,15,0.85);align-items:center;justify-content:center;" onclick="closeModalOnLayout(event,'modal_util_Smart_Steam_Emu')"><div class="modal-content"><span class="close-modal" onclick="closeModal('modal_util_Smart_Steam_Emu')" tabindex="0" role="button">&times;</span><h3><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.6 5.6L3 18l3 3 6.1-6.1a4 4 0 0 0 5.6-5.6l-2.3 2.3-2.6-.6-.6-2.6 2.5-2.7z"/></svg> Smart Steam Emu</h3><p>SmartSteamEmu est un outil permettant de simuler l&#039;environnement Steam pour exécuter des jeux sans le client officiel, facilitant ainsi le lancement de sessions de jeu en réseau local (LAN) hors ligne pour les titres qui dépendent normalement de la plateforme.</p><h4>Guide d'installation LAN</h4><pre>1. Copier le contenu du dossier &#039;SmartSteamEmu147&#039; dans le dossier du jeu qui en a besoin (là où se situe l&#039;éxécutable du jeu).
-2. Lancer le jeu via &#039;SSELauncher.exe&#039;</pre></div></div><div id="modal_util_Tunngle" class="modal" style="display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;background:rgba(5,0,15,0.85);align-items:center;justify-content:center;" onclick="closeModalOnLayout(event,'modal_util_Tunngle')"><div class="modal-content"><span class="close-modal" onclick="closeModal('modal_util_Tunngle')" tabindex="0" role="button">&times;</span><h3><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.6 5.6L3 18l3 3 6.1-6.1a4 4 0 0 0 5.6-5.6l-2.3 2.3-2.6-.6-.6-2.6 2.5-2.7z"/></svg> Tunngle</h3><p>Tunngle est un logiciel de réseau virtuel qui simule une connexion LAN entre joueurs distants, permettant de jouer en multijoueur local à des jeux ne supportant pas le jeu en ligne classique.</p><h4>Guide d'installation LAN</h4><pre>1. Téléchargez l&#039;archive.
+3. Installez !</pre></div></div><div id="modal_util_Smart_Steam_Emu" class="modal" style="display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;background:rgba(8,10,15,0.85);align-items:center;justify-content:center;" onclick="closeModalOnLayout(event,'modal_util_Smart_Steam_Emu')"><div class="modal-content"><span class="close-modal" onclick="closeModal('modal_util_Smart_Steam_Emu')" tabindex="0" role="button">&times;</span><h3><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.6 5.6L3 18l3 3 6.1-6.1a4 4 0 0 0 5.6-5.6l-2.3 2.3-2.6-.6-.6-2.6 2.5-2.7z"/></svg> Smart Steam Emu</h3><p>SmartSteamEmu est un outil permettant de simuler l&#039;environnement Steam pour exécuter des jeux sans le client officiel, facilitant ainsi le lancement de sessions de jeu en réseau local (LAN) hors ligne pour les titres qui dépendent normalement de la plateforme.</p><h4>Guide d'installation LAN</h4><pre>1. Copier le contenu du dossier &#039;SmartSteamEmu147&#039; dans le dossier du jeu qui en a besoin (là où se situe l&#039;éxécutable du jeu).
+2. Lancer le jeu via &#039;SSELauncher.exe&#039;</pre></div></div><div id="modal_util_Tunngle" class="modal" style="display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;background:rgba(8,10,15,0.85);align-items:center;justify-content:center;" onclick="closeModalOnLayout(event,'modal_util_Tunngle')"><div class="modal-content"><span class="close-modal" onclick="closeModal('modal_util_Tunngle')" tabindex="0" role="button">&times;</span><h3><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.6 5.6L3 18l3 3 6.1-6.1a4 4 0 0 0 5.6-5.6l-2.3 2.3-2.6-.6-.6-2.6 2.5-2.7z"/></svg> Tunngle</h3><p>Tunngle est un logiciel de réseau virtuel qui simule une connexion LAN entre joueurs distants, permettant de jouer en multijoueur local à des jeux ne supportant pas le jeu en ligne classique.</p><h4>Guide d'installation LAN</h4><pre>1. Téléchargez l&#039;archive.
 2. Extrayez.
-3. Installez !</pre></div></div><div id="modal_util_Visual_C___Redistributables" class="modal" style="display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;background:rgba(5,0,15,0.85);align-items:center;justify-content:center;" onclick="closeModalOnLayout(event,'modal_util_Visual_C___Redistributables')"><div class="modal-content"><span class="close-modal" onclick="closeModal('modal_util_Visual_C___Redistributables')" tabindex="0" role="button">&times;</span><h3><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.6 5.6L3 18l3 3 6.1-6.1a4 4 0 0 0 5.6-5.6l-2.3 2.3-2.6-.6-.6-2.6 2.5-2.7z"/></svg> Visual C++ Redistributables</h3><p>Les Visual C++ Redistributables installent les bibliothèques runtime de Microsoft nécessaires au lancement de nombreux jeux et logiciels développés avec Visual Studio.</p><h4>Guide d'installation LAN</h4><pre>1. Téléchargez l&#039;archive.
+3. Installez !</pre></div></div><div id="modal_util_Visual_C___Redistributables" class="modal" style="display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;background:rgba(8,10,15,0.85);align-items:center;justify-content:center;" onclick="closeModalOnLayout(event,'modal_util_Visual_C___Redistributables')"><div class="modal-content"><span class="close-modal" onclick="closeModal('modal_util_Visual_C___Redistributables')" tabindex="0" role="button">&times;</span><h3><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.6 5.6L3 18l3 3 6.1-6.1a4 4 0 0 0 5.6-5.6l-2.3 2.3-2.6-.6-.6-2.6 2.5-2.7z"/></svg> Visual C++ Redistributables</h3><p>Les Visual C++ Redistributables installent les bibliothèques runtime de Microsoft nécessaires au lancement de nombreux jeux et logiciels développés avec Visual Studio.</p><h4>Guide d'installation LAN</h4><pre>1. Téléchargez l&#039;archive.
 2. Extrayez.
-3. Installez !</pre></div></div><div id="modal_util_Winrar_5_30" class="modal" style="display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;background:rgba(5,0,15,0.85);align-items:center;justify-content:center;" onclick="closeModalOnLayout(event,'modal_util_Winrar_5_30')"><div class="modal-content"><span class="close-modal" onclick="closeModal('modal_util_Winrar_5_30')" tabindex="0" role="button">&times;</span><h3><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.6 5.6L3 18l3 3 6.1-6.1a4 4 0 0 0 5.6-5.6l-2.3 2.3-2.6-.6-.6-2.6 2.5-2.7z"/></svg> Winrar 5.30</h3><p>WinRAR est un logiciel utilitaire qui permet de compresser et de décompresser des fichiers, notamment aux formats RAR et ZIP, pour réduire leur taille et faciliter leur partage.</p><h4>Guide d'installation LAN</h4><pre>1. Téléchargez l&#039;archive.
+3. Installez !</pre></div></div><div id="modal_util_Winrar_5_30" class="modal" style="display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;background:rgba(8,10,15,0.85);align-items:center;justify-content:center;" onclick="closeModalOnLayout(event,'modal_util_Winrar_5_30')"><div class="modal-content"><span class="close-modal" onclick="closeModal('modal_util_Winrar_5_30')" tabindex="0" role="button">&times;</span><h3><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.6 5.6L3 18l3 3 6.1-6.1a4 4 0 0 0 5.6-5.6l-2.3 2.3-2.6-.6-.6-2.6 2.5-2.7z"/></svg> Winrar 5.30</h3><p>WinRAR est un logiciel utilitaire qui permet de compresser et de décompresser des fichiers, notamment aux formats RAR et ZIP, pour réduire leur taille et faciliter leur partage.</p><h4>Guide d'installation LAN</h4><pre>1. Téléchargez l&#039;archive.
 2. Extrayez.
 3. Installez !</pre></div></div>
 <script>
@@ -2505,7 +2506,7 @@ function applyPollResults(votes, total) {
                 var d2 = dx*dx+dy*dy;
                 if (d2 < LINK2){
                     ctx.beginPath();
-                    ctx.strokeStyle = 'rgba(139,92,246,'+((1-Math.sqrt(d2)/LINK)*0.075)+')';
+                    ctx.strokeStyle = 'rgba(167,139,250,'+((1-Math.sqrt(d2)/LINK)*0.075)+')';
                     ctx.moveTo(pts[i].x,pts[i].y);
                     ctx.lineTo(pts[j].x,pts[j].y);
                     ctx.stroke();

@@ -394,11 +394,16 @@
       games(d.games);
       if (d.settings && d.settings.server_ip) [].forEach.call(document.querySelectorAll('.srv-ip'), function (e) { e.textContent = d.settings.server_ip; });
     }
+    // le reste (téléchargements, tournois, suggestions, vote) : seulement si quelque chose a changé
+    var all = JSON.stringify([d.files, d.games, d.tournaments, d.suggestions, d.comments, isStatic]);
+    if (all === lastAll) return;
+    lastAll = all;
     files(d.files, d.games);
     tournaments(d.tournaments || []);
     if (SG) SG.update(Array.isArray(d.suggestions) ? d.suggestions : null, isStatic ? 'readonly' : 'lan');
     document.dispatchEvent(new CustomEvent('annoeulan:site', { detail: d }));
   }
+  var lastAll = '';
   // Premier essai : si site.php ne répond pas (pas de serveur), on n'insiste pas.
   // Ensuite : rafraîchissement toutes les 20 s (60 s si la page est en arrière-plan).
   function goOnline(d) {

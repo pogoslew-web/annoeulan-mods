@@ -86,9 +86,11 @@
     var had = !!S.server;
     var prevDraw = had && S.server.draw ? S.server.draw.id : null;
     var prevClosed = had && S.server.session && S.server.session.status === 'closed';
-    S.server = d; S.error = '';
+    var key = JSON.stringify([d.online, d.session, d.draw, d.admin_only, d.is_admin]);
+    var same = had && key === S.key && !S.error;
+    S.server = d; S.error = ''; S.key = key;
     S.joined = d.online.some(function (p) { return p.me; });
-    render();
+    if (!same) render();                     // rien n'a changé : pas de nouveau rendu (page fluide)
     if (had && d.draw && d.draw.id !== prevDraw) spin(d.draw.game, '#vt-draw-result');
     if (had && d.session && d.session.status === 'closed' && !prevClosed) celebrate();
   }

@@ -152,8 +152,9 @@ function al_chat_defaults(&$d) {
     }
     unset($m, $d['presence'], $d['blocked']);
 }
-function al_chat_data() {
+function al_chat_data($reset = false) {
     static $c = null;
+    if ($reset) { $c = null; return []; }
     if ($c === null) { $c = al_read('chat'); al_chat_defaults($c); }
     return $c;
 }
@@ -169,7 +170,8 @@ function al_chat_update(callable $fn) {
         $rev = $d['rev'];
         return $res;
     });
-    @file_put_contents(al_chat_rev_file(), (string)$rev, LOCK_EX);
+    al_chat_data(true);                                     // la réponse renvoyée ensuite relit le chat à jour
+    if ($r !== false) @file_put_contents(al_chat_rev_file(), (string)$rev, LOCK_EX);
     return $r;
 }
 function al_chat_channel($d, $id) { foreach ($d['channels'] as $c) if ($c['id'] === $id) return $c; return null; }
@@ -186,10 +188,15 @@ function al_chat_public($m, $dev) {
     }
     return $o;
 }
+function al_presence_data($set = null) {
+    static $x = null;
+    if ($set !== null) $x = $set;
+    elseif ($x === null) $x = al_read('chat-presence');
+    return $x;
+}
 function al_presence_update($dev, $name, $ch, $typing) {
-    $f = al_file('chat-presence');
     $now = time();
-    $cur = al_read('chat-presence');
+    $cur = al_presence_data();
     $p = $cur['p'][$dev] ?? null;
     $typ = $typing ? $now : (int)($p['t'] ?? 0);
     if ($p && $p['n'] === $name && $p['c'] === $ch && $now - $p['a'] < 15 && (!$typing || $now - (int)$p['t'] < 3)) return (int)($cur['rev'] ?? 0);
@@ -199,11 +206,12 @@ function al_presence_update($dev, $name, $ch, $typing) {
         $x['p'][$dev] = ['n' => $name, 'c' => $ch, 'a' => $now, 't' => $typ];
         foreach ($x['p'] as $k => $v) if ($now - $v['a'] > 600) unset($x['p'][$k]);
         $x['rev']++; $rev = $x['rev'];
+        al_presence_data($x);
     });
     return $rev;
 }
 function al_presence_list() {
-    $x = al_read('chat-presence');
+    $x = al_presence_data();
     $now = time(); $on = []; $typing = [];
     foreach ((array)($x['p'] ?? []) as $dev => $v) {
         if ($now - $v['a'] > 40 || $v['n'] === '') continue;

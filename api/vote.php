@@ -72,6 +72,7 @@ if ($me && $me['dev'] !== '') $cid = $me['dev'];
 if ($AL && !al_is_lan_ip(al_client_ip())) out(['ok' => false, 'error' => 'Disponible uniquement sur le réseau de la LAN'], 403);
 if ($me && $me['banned'] && $action !== 'state') out(['ok' => false, 'error' => al_write_block(false)], 403);
 $changed = false;
+$touched = false;                 // seulement « vu à » mis à jour : écrit sans réveiller les autres appareils
 
 foreach ($state['players'] as $id => $p) {
     if ($now - ($p['seen'] ?? 0) > FORGET_SECONDS) { unset($state['players'][$id]); $changed = true; }
@@ -88,14 +89,17 @@ if ($admin_only && !$is_admin && in_array($action, ['start_vote', 'close_vote', 
 
 switch ($action) {
     case 'state':
-        if ($cid && isset($state['players'][$cid])) { $state['players'][$cid]['seen'] = $now; $changed = true; }
+        // signe de vie : écrit au plus toutes les 15 s (« connecté » = vu depuis 40 s), sans changer la révision
+        if ($cid && isset($state['players'][$cid]) && $now - (int)$state['players'][$cid]['seen'] >= 15) { $state['players'][$cid]['seen'] = $now; $touched = true; }
         break;
 
     case 'join':
         $name = ($me && $me['name'] !== '') ? $me['name'] : clean_name($_POST['name'] ?? '');
         if ($name === '') out(['ok' => false, 'error' => 'Choisis un pseudo'], 400);
+        $old = $state['players'][$cid] ?? null;
+        if ($old && $old['name'] === $name && $now - (int)$old['seen'] < 15) break;          // déjà à jour : aucune écriture
         $state['players'][$cid] = ['name' => $name, 'seen' => $now];
-        $changed = true;
+        if ($old && $old['name'] === $name && $now - (int)$old['seen'] <= ONLINE_SECONDS) $touched = true; else $changed = true;
         break;
 
     case 'leave':
@@ -161,8 +165,8 @@ switch ($action) {
         out(['ok' => false, 'error' => 'Action inconnue'], 400);
 }
 
-if ($changed) {
-    $state['rev']++;
+if ($changed || $touched) {
+    if ($changed) $state['rev']++;
     $json = json_encode($state, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     if ($json !== false) {                                    // ne jamais vider le fichier si l'encodage échoue
         ftruncate($fp, 0);

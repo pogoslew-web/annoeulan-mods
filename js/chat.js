@@ -380,8 +380,10 @@
     var q = { ch: S.ch, t: Date.now() };
     if (!full && S.rev !== null) { q.rev = S.rev; q.prev = S.prev == null ? -1 : S.prev; }
     if (Date.now() - S.typing < 4000) q.typing = 1;
+    var want = S.ch, seq = S.seq = (S.seq || 0) + 1;
     var p = DEMO ? demo.call(null) : AL.api('chat.php', null, { query: q });
-    p.then(function (d) { S.fails = 0; apply(d); }).catch(function () {
+    // réponse d'une requête dépassée (salon changé, requête plus récente partie) : ignorée
+    p.then(function (d) { S.fails = 0; if (want === S.ch && seq === S.seq) apply(d); }).catch(function () {
       S.fails++;
       if (S.up && S.fails > 2) onlineEl.textContent = 'Connexion perdue… nouvelle tentative';
     }).then(function () {
@@ -395,8 +397,10 @@
     if (S.busy) return Promise.resolve();
     S.busy = true;
     params.ch = S.ch;
+    var want = S.ch;
+    S.seq = (S.seq || 0) + 1;                       // un relevé déjà parti ne doit pas écraser cette réponse
     return call(params).then(function (d) {
-      if (d.api === 'annoeulan-chat' && !d.same) apply(d, params.action === 'send' || params.action === 'invite');
+      if (d.api === 'annoeulan-chat' && !d.same && (want === S.ch || params.action === 'invite')) apply(d, params.action === 'send' || params.action === 'invite');
       if (d.ok === false) { err(d.error || 'Action impossible.'); return false; }
       err(d.notice || '');
       if (okFn) okFn(d);

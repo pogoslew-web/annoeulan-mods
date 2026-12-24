@@ -52,9 +52,15 @@ function al_update($name, callable $fn) {
     $fp = @fopen($f, 'c+');
     if (!$fp) throw new RuntimeException('Impossible d’écrire dans data/' . $name . '.json.php (droits du dossier data/ ?)');
     flock($fp, LOCK_EX);
-    $d = al_decode(stream_get_contents($fp));
+    $raw = (string)stream_get_contents($fp);
+    $d = al_decode($raw);
     $result = $fn($d);
-    $out = al_encode($d);
+    $out = al_encode($d, false);                            // compact : fichiers plus petits, lus plus vite
+    if ($result === false || $out === $raw) {               // refus ou rien de changé : aucune écriture disque
+        flock($fp, LOCK_UN);
+        fclose($fp);
+        return $result;
+    }
     if (strlen($out) <= strlen(AL_GUARD)) {                 // encodage impossible : on ne touche pas au fichier
         flock($fp, LOCK_UN);
         fclose($fp);

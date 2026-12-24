@@ -176,9 +176,12 @@
     clearTimeout(S.timer);
     return AL.api('comments.php', null, { query: { page: PAGE } }).then(function (d) {
       if (d.api !== 'annoeulan-comments') throw new Error('nojson');
+      // rien de nouveau : pas de nouveau rendu (une vidéo en lecture ou une saisie en cours ne sont pas interrompues)
+      var key = JSON.stringify(d);
+      if (key === S.key) return;
       S.d = d;
       if (d.me) AL.setMe({ api: 'annoeulan-pseudo', name: d.me.name, banned: d.me.banned, muted: d.me.muted, reason: d.me.reason });
-      if (!S.editing && !box.querySelector('.cm-form.reply textarea:focus')) render();
+      if (!S.editing && !box.querySelector('.cm-form.reply textarea:focus') && ![].some.call(box.querySelectorAll('video'), function (v) { return !v.paused; })) { S.key = key; render(); }
     }).catch(function () {}).then(function () { S.timer = setTimeout(function () { if (!document.hidden) load(); else S.timer = 0; }, 30000); });
   }
   function post(p) {
@@ -186,7 +189,7 @@
     S.busy = true;
     p.page = PAGE;
     return AL.api('comments.php', p).then(function (d) {
-      if (d.api === 'annoeulan-comments') { S.d = d; }
+      if (d.api === 'annoeulan-comments') { S.d = d; S.key = JSON.stringify(d); }
       if (!d.ok) { msg(d.error || 'Action impossible.', true); if (p.action !== 'post') alert(d.error || 'Action impossible.'); return false; }
       if (d.notice) msg(d.notice);
       return true;

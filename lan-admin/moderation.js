@@ -41,11 +41,13 @@
     clearTimeout(timer);
     call(null).then(function (d) {
       if (d.api !== 'annoeulan-moderation') throw new Error(d.error || 'réponse inattendue');
+      var key = JSON.stringify(d);
+      if (key === load.key && root.querySelector('.mod-stats')) return;    // rien de nouveau : la page ne bouge pas
       D = d;
       var a = document.activeElement;
-      if (!(a && root.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) && !root.querySelector('dialog[open]')) render();
+      if (!(a && root.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) && !root.querySelector('dialog[open], details.more[open]')) { load.key = key; render(); }
     }).catch(function (e) {
-      root.querySelector('.mod-body').innerHTML = '<p class="flash err">Modération indisponible pour « ' + esc(site) + ' » : ' + esc(e.message === 'Unexpected token \'<\', "<!DOCTYPE "... is not valid JSON' ? 'le site ne répond pas (désactivé ou ancien ?)' : e.message) + '. Mets le site à jour avec l’installateur.</p>';
+      root.querySelector('.mod-body').innerHTML = '<p class="flash err">Modération indisponible pour « ' + esc(site) + ' » : ' + esc(/JSON|token|Unexpected/i.test(e.message) ? 'le site ne répond pas comme prévu (ancienne version ?)' : e.message) + '. Mets le site à jour avec l’installateur.</p>';
     }).then(function () { timer = setTimeout(function () { if (!document.hidden) load(); else timer = 0; }, 5000); });
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden && !timer) load(); });

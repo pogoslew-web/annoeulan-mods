@@ -272,11 +272,17 @@ function ago(int $t): string {
     if ($d < 60) return 'à l’instant';
     return 'il y a ' . floor($d / 60) . ' min';
 }
+/** Registre des pseudos commun aux sites (voir al_shared_dir() dans lib/annoeulan.php des sites), '' s'il n'existe pas encore. */
+function pseudos_file(string $www): string {
+    foreach ([dirname($www) . '/annoeulan-donnees/pseudos.json.php', $www . '/lan-admin/data/commun/pseudos.json.php'] as $f) if (is_file($f)) return $f;
+    return '';
+}
 /** Pseudo(s) et dernier jeu téléchargé par adresse IP, lus dans les données des sites (lecture seule). */
 function device_info(string $www, array $sites, array $cat): array {
     $info = [];
-    foreach ($sites as $site) {
-        $p = read_json("$www/$site/data/pseudos.json.php");
+    $shared = pseudos_file($www);
+    foreach ($sites as $k => $site) {
+        $p = $shared !== '' ? ($k === 0 ? read_json($shared) : []) : read_json("$www/$site/data/pseudos.json.php");
         foreach ((array)($p['users'] ?? []) as $u) {
             $ip = (string)($u['ip'] ?? ''); $n = (string)($u['name'] ?? '');
             if ($ip === '' || $n === '' || ($u['seen'] ?? 0) < time() - 86400) continue;
@@ -307,13 +313,14 @@ function devices_html(array $dev, string $logFile, array $info = []): string {
 function ago_long(int $t): string { $d = max(0, time() - $t); return $d < 3600 ? ago($t) : ($d < 86400 ? 'il y a ' . floor($d / 3600) . ' h' : date('d/m H:i', $t)); }
 
 /* ---------- sauvegarde des données d'un site ---------- */
-function zip_dir_stream(string $dir, string $name): bool {
+function zip_dir_stream(string $dir, string $name, string $extra = ''): bool {
     if (!class_exists('ZipArchive') || !is_dir($dir)) return false;
     $tmp = tempnam(sys_get_temp_dir(), 'lan');
     $z = new ZipArchive();
     if ($z->open($tmp, ZipArchive::OVERWRITE) !== true) return false;
     $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS));
     foreach ($it as $f) { if ($f->isFile()) $z->addFile($f->getPathname(), ltrim(str_replace('\\', '/', substr($f->getPathname(), strlen($dir))), '/')); }
+    if ($extra !== '' && is_file($extra)) $z->addFile($extra, 'registre-commun/' . basename($extra));   // pseudos de tout le serveur
     $z->close();
     header('Content-Type: application/zip');
     header('Content-Disposition: attachment; filename="' . $name . '"');
@@ -336,6 +343,11 @@ function health_checks($WWW, $sites, $ips, $free, $gFound) {
     $c[] = [$free === false || $free > 5e9, 'Espace libre sur le disque' . ($free !== false ? ' : ' . human((float)$free) : ''), 'Moins de 5 Go libres : les fichiers partagés dans les commentaires risquent de manquer de place.'];
     $c[] = [class_exists('ZipArchive'), 'Extension PHP zip (sauvegardes)', 'Active « zip » dans WAMP : clic gauche sur l’icône > PHP > Extensions PHP > zip.'];
     $c[] = [function_exists('password_hash'), 'Chiffrement des codes (pseudos, admin)', 'Version de PHP trop ancienne.'];
+    $pf = pseudos_file($WWW);
+    $np = 0; $npin = 0;
+    if ($pf !== '') foreach ((array)(read_json($pf)['users'] ?? []) as $u) if (($u['name'] ?? '') !== '') { $np++; if (!empty($u['pin'])) $npin++; }
+    $c[] = [$pf !== '', 'Registre des pseudos conservé sur le serveur' . ($pf !== '' ? ' : ' . $np . ' pseudo' . ($np > 1 ? 's' : '') . ', ' . $npin . ' protégé' . ($npin > 1 ? 's' : '') . ' par un code (' . $pf . ')' : ''),
+        'Il sera créé à la première visite d’un joueur. S’il n’apparaît pas, vérifie que le dossier ' . dirname($WWW) . DIRECTORY_SEPARATOR . 'annoeulan-donnees peut être créé.'];
     $ht = (string)@file_get_contents($WWW . '/.htaccess');
     $c[] = [strpos($ht, '# >>> lan-admin') !== false, 'Règles d’accès Apache installées', 'Clique sur « Réactiver » d’un site (ou relance l’installateur) pour réécrire les règles.'];
     foreach ($sites as $s) {
@@ -609,7 +621,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $name = preg_replace('/[^A-Za-z0-9._-]/', '_', $target) . '-donnees-' . date('Y-m-d-His') . '.zip';
         journal($LOG, 'Sauvegarde des données : ' . $target);
         session_write_close();
-        if (zip_dir_stream("$WWW/$target/data", $name)) exit;
+        if (zip_dir_stream("$WWW/$target/data", $name, pseudos_file($WWW))) exit;
         $say('err', 'Sauvegarde impossible (extension PHP zip absente ou dossier data vide).');
     } elseif ($act === 'scan' || $act === 'scan-start') {
         $drives = list_drives();

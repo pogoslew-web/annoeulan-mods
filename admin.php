@@ -448,7 +448,7 @@ $DESC = [
     'chat' => 'Allumer ou couper le chat, écrire au nom de l’organisation, supprimer ou épingler des messages.',
     'vote' => 'Joueurs présents, vote en cours et options du tirage au sort.',
     'tournaments' => 'Créer un tournoi, gérer les inscrits et désigner le vainqueur.',
-    'players' => 'Pseudos des appareils : protégés par un code secret ou non, dernière visite. Réinitialise un code oublié ou retire un pseudo.',
+    'players' => 'Pseudos des joueurs, communs à tous les sites du serveur et gardés d’une LAN à l’autre : protection par code secret, dernière visite. Réinitialise un code oublié ou retire un pseudo.',
     'announce' => 'Le bandeau affiché en haut de l’accueil pour tous les joueurs.',
     'news' => 'Les actualités de l’accueil.',
     'rules' => 'Les règles de l’onglet Règles, dans l’ordre d’affichage.',
@@ -668,7 +668,7 @@ case 'players':
     $prot = count(array_filter($rows, function ($u) { return !empty($u['pin']); }));
     $body .= '<div class="stats"><div class="stat"><b>' . count($rows) . '</b><span>pseudo' . (count($rows) > 1 ? 's' : '') . '</span></div><div class="stat"><b>' . $prot . '</b><span>protégé' . ($prot > 1 ? 's' : '') . ' par un code</span></div><div class="stat"><b>' . (count($rows) - $prot) . '</b><span>sans code</span></div></div>';
     $body .= '<section class="card"><h2>Comment ça marche</h2><p class="muted">Chaque joueur choisit un pseudo et un <b>code secret</b>. Personne d’autre ne peut prendre ce pseudo, ni un pseudo qui lui ressemble (B0b, Bob, BOB…). '
-        . 'Sur un autre appareil, le joueur le récupère avec « Récupérer mon pseudo » et son code ; 5 codes faux bloquent 15 minutes. Un pseudo sans code et inutilisé depuis 30 jours est libéré. '
+        . 'Sur un autre appareil, le joueur le récupère avec « Récupérer mon pseudo » et son code ; 5 codes faux bloquent 15 minutes. Un pseudo sans code et inutilisé depuis 30 jours est libéré ; un pseudo protégé est gardé pour toujours. Le registre est commun à tous les sites et conservé sur le serveur, hors du dossier web (dossier <code>annoeulan-donnees</code> à côté de <code>www</code>), même si un site est réinstallé. '
         . 'Pour sanctionner (sourdine, exclusion) ou renommer : panneau du serveur, partie Modération.</p></section>';
     $body .= '<section class="card"><h2>Pseudos (' . count($rows) . ')</h2>';
     if (!$rows) $body .= '<p class="muted">Aucun pseudo pour l’instant.</p>';

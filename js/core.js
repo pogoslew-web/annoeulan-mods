@@ -16,14 +16,26 @@
     set: function (k, v) { try { localStorage.setItem(PREFIX + k, JSON.stringify(v)); } catch (e) {} },
     del: function (k) { try { localStorage.removeItem(PREFIX + k); } catch (e) {} }
   };
-  // jeton de l'appareil (32 caractères hexadécimaux), propre à ce site
-  var dev = store.get('dev', '');
-  if (!/^[a-f0-9]{32}$/.test(dev)) {
+  // jeton de l'appareil (32 caractères hexadécimaux), COMMUN à tous les sites du serveur (le registre des pseudos l'est aussi) :
+  // gardé dans le navigateur d'une LAN à l'autre. Les anciens jetons propres à un site sont envoyés une fois (X-AL-Prev)
+  // pour que le serveur rattache leur pseudo à ce jeton, puis effacés.
+  var HEX = /^[a-f0-9]{32}$/, GKEY = 'al:appareil', prev = [], dev = '';
+  try { dev = localStorage.getItem(GKEY) || ''; } catch (e) {}
+  try {
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (/^al:.*:dev$/.test(k)) { var v = ''; try { v = JSON.parse(localStorage.getItem(k)); } catch (e) {} if (HEX.test(v) && v !== dev && prev.indexOf(v) < 0) prev.push(v); }
+    }
+  } catch (e) {}
+  if (!HEX.test(dev)) dev = store.get('dev', '');                    // le jeton de CE site devient le jeton commun
+  if (!HEX.test(dev)) {
     var a = new Uint8Array(16);
     (window.crypto || window.msCrypto).getRandomValues(a);
     dev = Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
-    store.set('dev', dev);
   }
+  prev = prev.filter(function (t) { return t !== dev; }).slice(0, 6);
+  try { localStorage.setItem(GKEY, dev); } catch (e) {}
+  function forgetPrev() { try { for (var i = localStorage.length - 1; i >= 0; i--) { var k = localStorage.key(i); if (/^al:.*:dev$/.test(k)) localStorage.removeItem(k); } } catch (e) {} prev = []; }
   // ancien pseudo (avant la gestion par site) : proposé dans la fenêtre, jamais pris d'office
   var legacy = '';
   try { legacy = JSON.parse(localStorage.getItem('annoeulan-vote:name') || '""') || ''; } catch (e) {}
@@ -38,6 +50,7 @@
     opt = opt || {};
     var url = new URL('api/' + file, ROOT);
     var init = { headers: { 'X-AL-Device': dev }, cache: 'no-store', credentials: 'same-origin' };
+    if (prev.length && file === 'pseudo.php') init.headers['X-AL-Prev'] = prev.join(',');
     if (opt.query) Object.keys(opt.query).forEach(function (k) { url.searchParams.set(k, opt.query[k]); });
     if (params) {
       init.method = 'POST';
@@ -67,19 +80,14 @@
     state = { name: d.name || '', protected: d.protected === undefined ? state.protected : !!d.protected, banned: +d.banned || 0, muted: +d.muted || 0, reason: d.reason || '' };
     listeners.forEach(function (f) { try { f(state); } catch (e) {} });
   }
-  var lan = ONLINE_SITE ? Promise.resolve(false) : api('pseudo.php', null).then(function (d) { setState(d); nudge(); return d.api === 'annoeulan-pseudo'; }, function () { return false; });
-  /* pseudo créé avant les codes secrets : on propose (une fois par visite) de le protéger */
+  var lan = ONLINE_SITE ? Promise.resolve(false) : api('pseudo.php', null).then(function (d) { if (d.api === 'annoeulan-pseudo') forgetPrev(); setState(d); nudge(); return d.api === 'annoeulan-pseudo'; }, function () { return false; });
+  /* pseudo créé avant les codes secrets : la fenêtre s'ouvre (une fois par visite) pour ajouter le code, obligatoire pour écrire */
   function nudge() {
-    if (!state.name || state.protected || sessionStorage.getItem('al-nudge') || window.top !== window) return;
-    try { sessionStorage.setItem('al-nudge', '1'); } catch (e) {}
-    css();
-    var t = document.createElement('button');
-    t.type = 'button'; t.className = 'al-toast';
-    t.innerHTML = '<b>Protège ton pseudo « ' + esc(state.name) + ' »</b><span>Ajoute un code secret : personne ne pourra le prendre, et tu le retrouveras sur un autre appareil.</span>';
-    t.onclick = function () { t.remove(); askName(); };
-    document.body.appendChild(t);
-    setTimeout(function () { if (t.parentNode) t.remove(); }, 15000);
+    if (!state.name || state.protected || window.top !== window) return;
+    try { if (sessionStorage.getItem('al-nudge')) return; sessionStorage.setItem('al-nudge', '1'); } catch (e) {}
+    askName('Chaque pseudo est maintenant protégé par un code secret : ajoute le tien pour garder « ' + state.name + ' » d’une LAN à l’autre.');
   }
+
 
   /* ---------- fenêtre « Choisis ton pseudo » ---------- */
   var modal = null, pending = null;
@@ -133,7 +141,7 @@
       f.querySelector('#al-pseudo-t').textContent = m === 'code' ? 'Code secret de « ' + state.name + ' »' : m === 'recover' ? 'Récupérer mon pseudo' : has ? 'Ton pseudo' : 'Choisis ton pseudo';
       f.querySelector('.al-why').textContent = m === 'code' ? 'Le code protège ton pseudo : personne ne peut le prendre ni l’utiliser sans lui.'
         : m === 'recover' ? 'Tu as déjà un pseudo protégé (autre appareil, autre navigateur, historique effacé) ? Entre-le avec son code secret pour le retrouver ici.'
-        : (why ? why + ' ' : '') + 'Il sert partout sur ce site (chat, vote, tournois, commentaires).';
+        : (why ? why + ' ' : '') + 'Il est unique sur le serveur de la LAN, gardé d’une LAN à l’autre, et sert partout (chat, vote, tournois, commentaires).';
       f.querySelector('.al-hint').textContent = m === 'code' ? '4 à 32 caractères. Note-le bien : l’organisation peut le réinitialiser si tu l’oublies.'
         : m === 'recover' ? 'Après 5 codes faux, il faut attendre 15 minutes.'
         : has && prot ? 'Ton pseudo est protégé par ton code secret. Pour changer de pseudo, le code n’est pas nécessaire.'
@@ -174,8 +182,8 @@
     });
     return pending;
   }
-  /** Garantit un pseudo : le renvoie tout de suite s'il existe, sinon ouvre la fenêtre ('' si annulé). */
-  function ensureName(why) { return state.name ? Promise.resolve(state.name) : askName(why); }
+  /** Garantit un pseudo protégé : le renvoie tout de suite, sinon ouvre la fenêtre (choix du pseudo ou ajout du code ; '' si annulé). */
+  function ensureName(why) { return state.name && state.protected ? Promise.resolve(state.name) : askName(why); }
 
   window.AL = {
     root: ROOT.href, store: store, dev: dev, api: api, lan: lan, online: ONLINE_SITE,

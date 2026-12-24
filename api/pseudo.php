@@ -1,6 +1,7 @@
 <?php
 /*
- * Annoeu'LAN — pseudo de l'appareil (un par site, partagé par le chat, le vote, les tournois et les commentaires).
+ * Annoeu'LAN — pseudo de l'appareil, unique sur tout le serveur (registre commun aux sites, conservé d'une LAN à l'autre),
+ * partagé par le chat, le vote, les tournois et les commentaires.
  *   GET                              pseudo actuel, protégé ou non, sanctions éventuelles
  *   POST action=claim name, code     choisir ou changer de pseudo (code secret obligatoire pour un premier pseudo)
  *        + recover=1                  récupérer sur cet appareil un pseudo protégé, avec son code secret
@@ -17,7 +18,7 @@ function pseudo_out($extra = []) {
     return array_merge(['ok' => true, 'api' => 'annoeulan-pseudo', 'name' => $me['name'], 'protected' => $me['protected'],
         'banned' => $me['banned'], 'muted' => $me['muted'], 'reason' => $me['reason']], $extra);
 }
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') { al_touch_me(); al_json(pseudo_out()); }
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') { try { al_adopt_previous(); } catch (Throwable $e) {} al_touch_me(); al_json(pseudo_out()); }
 
 $action = (string)($_POST['action'] ?? '');
 try {

@@ -1,9 +1,11 @@
 <?php
 /*
- * Annoeu'LAN — communauté : pseudos (un par appareil et par site), chat, commentaires, fichiers, modération.
- * Chargé par lib/annoeulan.php. Les données restent dans data/ (fichiers .json.php illisibles depuis le navigateur).
+ * Annoeu'LAN — communauté : pseudos, chat, commentaires, fichiers, modération.
+ * Chargé par lib/annoeulan.php. Les données du site restent dans data/ (fichiers .json.php illisibles depuis le navigateur).
  *
- * Identité : chaque appareil a un jeton secret aléatoire (localStorage, propre à CE site) envoyé dans l'en-tête
+ * Pseudos : UN registre pour tout le serveur (al_shared_dir(), hors du dossier web), donc un pseudo est unique sur tous
+ * les sites et conservé d'une LAN à l'autre. Chaque pseudo est protégé par un code secret (haché).
+ * Identité : chaque appareil a un jeton secret aléatoire (localStorage, commun aux sites du serveur) envoyé dans l'en-tête
  * X-AL-Device. Le serveur n'en garde qu'une empreinte (« dev ») : personne ne peut écrire sous le pseudo d'un autre.
  */
 
@@ -60,6 +62,77 @@ function al_pseudo_check($name) {
     foreach (AL_RESERVED as $r) { $rs = al_pseudo_skeleton($r); if ($sk === $rs || ($r !== 'bot' && strlen($rs) >= 5 && strpos($sk, $rs) === 0)) return [$n, 'Ce pseudo est réservé à l’organisation.']; }
     return [$n, ''];
 }
+/** Fichier du registre des pseudos (commun aux sites). Créé au premier besoin en réunissant les anciens registres des sites. */
+function al_pseudos_path() {
+    static $f = null;
+    if ($f !== null) return $f;
+    $f = al_shared_dir() . '/pseudos.json.php';
+    if (!is_file($f) && $f !== AL_DATA . '/pseudos.json.php') {
+        $old = array_merge([AL_DATA . '/pseudos.json.php'], glob(dirname(AL_ROOT) . '/*/data/pseudos.json.php') ?: []);
+        $merged = al_pseudos_merge(array_values(array_unique(array_filter($old, 'is_file'))));
+        $fp = @fopen($f, 'x');                                     // création exclusive : une seule requête fait la migration
+        if ($fp) { fwrite($fp, al_encode($merged, false)); fclose($fp); }
+    }
+    return $f;
+}
+/** Réunit plusieurs registres : en cas de pseudos semblables, garde le protégé par un code, sinon le plus récent. */
+function al_pseudos_merge(array $files) {
+    $out = ['users' => [], 'keys' => [], 'sanctions' => [], 'ips' => [], 'fails' => [], 'merged' => time()];
+    $owner = [];                                                   // squelette du pseudo => appareil
+    $drop = function (&$u) { $u['name'] = ''; $u['key'] = ''; unset($u['pin']); };
+    foreach ($files as $file) {
+        $p = al_decode((string)@file_get_contents($file));
+        foreach ((array)($p['users'] ?? []) as $dev => $u) {
+            if (!is_array($u)) continue;
+            $dev = (string)$dev;
+            if (isset($out['users'][$dev])) {                      // même appareil sur deux sites
+                $o = $out['users'][$dev];
+                if (($o['name'] ?? '') !== '' && (!empty($o['pin']) || ($o['seen'] ?? 0) >= ($u['seen'] ?? 0) || ($u['name'] ?? '') === '')) continue;
+                if (($o['name'] ?? '') !== '') unset($owner[al_pseudo_skeleton($o['name'])]);
+            }
+            $n = (string)($u['name'] ?? '');
+            if ($n !== '') {
+                $sk = al_pseudo_skeleton($n);
+                if (isset($owner[$sk]) && $owner[$sk] !== $dev) {
+                    $o = $out['users'][$owner[$sk]];
+                    $better = !empty($u['pin']) !== !empty($o['pin']) ? !empty($u['pin']) : ($u['seen'] ?? 0) > ($o['seen'] ?? 0);
+                    if ($better) $drop($out['users'][$owner[$sk]]); else { $drop($u); $n = ''; }
+                }
+                if ($n !== '') $owner[$sk] = $dev;
+            }
+            $out['users'][$dev] = $u;
+        }
+        foreach ((array)($p['sanctions'] ?? []) as $dev => $x) if (is_array($x) && (int)max($x['ban_until'] ?? 0, $x['mute_until'] ?? 0) > (int)max($out['sanctions'][$dev]['ban_until'] ?? 0, $out['sanctions'][$dev]['mute_until'] ?? 0)) $out['sanctions'][$dev] = $x;
+        foreach ((array)($p['ips'] ?? []) as $ip => $x) if (is_array($x) && (int)($x['ban_until'] ?? 0) > (int)($out['ips'][$ip]['ban_until'] ?? 0)) $out['ips'][$ip] = $x;
+    }
+    foreach ($out['users'] as $dev => $u) if (($u['name'] ?? '') !== '') { $out['users'][$dev]['key'] = al_pseudo_key($u['name']); $out['keys'][al_pseudo_key($u['name'])] = $dev; }
+    return $out;
+}
+/**
+ * Ancien jeton de l'appareil (avant le jeton commun aux sites) : son pseudo passe sur le jeton actuel.
+ * Le navigateur envoie ses anciens jetons dans l'en-tête X-AL-Prev : les posséder prouve que le pseudo est à lui.
+ */
+function al_adopt_previous() {
+    $dev = al_dev_id();
+    $raw = (string)($_SERVER['HTTP_X_AL_PREV'] ?? '');
+    if ($dev === '' || $raw === '') return;
+    $prev = [];
+    foreach (array_slice(explode(',', $raw), 0, 6) as $t) { $t = strtolower(trim($t)); if (preg_match('/^[a-f0-9]{32}$/', $t) && ($d = al_dev_id($t)) !== $dev) $prev[] = $d; }
+    if (!$prev) return;
+    $p = al_pseudos();
+    if (($p['users'][$dev]['name'] ?? '') !== '') return;
+    $from = '';
+    foreach ($prev as $d) if (($p['users'][$d]['name'] ?? '') !== '' && (!$from || ($p['users'][$d]['seen'] ?? 0) > ($p['users'][$from]['seen'] ?? 0))) $from = $d;
+    if ($from === '') return;
+    al_update('pseudos', function (&$p) use ($dev, $from) {
+        if (($p['users'][$dev]['name'] ?? '') !== '' || ($p['users'][$from]['name'] ?? '') === '') return false;
+        $p['users'][$dev] = $p['users'][$from] + ['changes' => []];
+        unset($p['users'][$from]);
+        $p['keys'][$p['users'][$dev]['key'] ?? al_pseudo_key($p['users'][$dev]['name'])] = $dev;
+        if (!empty($p['sanctions'][$from])) { $p['sanctions'][$dev] = $p['sanctions'][$from]; unset($p['sanctions'][$from]); }
+    });
+    al_me(true);
+}
 function al_pseudos() { return al_read('pseudos') + ['users' => [], 'keys' => [], 'sanctions' => [], 'ips' => [], 'fails' => []]; }
 
 /** Appareil courant : dev, pseudo, sanctions. */
@@ -93,6 +166,7 @@ function al_write_block($needName = true) {
     if ($me['banned']) return 'Tu as été exclu par l’organisation jusqu’à ' . date('H:i', $me['banned']) . ($me['reason'] !== '' ? ' (' . $me['reason'] . ')' : '') . '.';
     if ($me['muted']) return 'Tu es en sourdine jusqu’à ' . date('H:i', $me['muted']) . '.';
     if ($needName && $me['name'] === '') return 'Choisis d’abord ton pseudo.';
+    if ($needName && !$me['protected']) return 'Protège d’abord ton pseudo avec un code secret (bouton « Protéger » ou fenêtre « Ton pseudo »).';
     return '';
 }
 /** Code secret d'un pseudo : 4 à 32 caractères. */

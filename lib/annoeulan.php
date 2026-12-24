@@ -24,7 +24,27 @@ function al_data_dir() {
 // Les fichiers sont des .json.php qui commencent par une ligne PHP « exit » (voir AL_GUARD) :
 // même si le serveur web ne protège pas data/, les ouvrir dans un navigateur n'affiche rien.
 define('AL_GUARD', "<?php exit; ?>\n");
-function al_file($name) { return al_data_dir() . '/' . $name . '.json.php'; }
+function al_file($name) {
+    if ($name === 'pseudos' && function_exists('al_pseudos_path')) return al_pseudos_path();
+    return al_data_dir() . '/' . $name . '.json.php';
+}
+/**
+ * Dossier des données communes à tous les sites du serveur (registre des pseudos).
+ * Il est HORS du dossier web (C:\wamp64\annoeulan-donnees) : jamais servi par Apache, et conservé d'une LAN à l'autre,
+ * lors des mises à jour et même si un site est supprimé puis réinstallé. Repli : lan-admin/data/commun, puis data/ du site.
+ */
+function al_shared_dir() {
+    static $dir = null;
+    if ($dir !== null) return $dir;
+    foreach (array_merge([dirname(dirname(AL_ROOT)) . '/annoeulan-donnees'], is_dir(dirname(AL_ROOT) . '/lan-admin') ? [dirname(AL_ROOT) . '/lan-admin/data/commun'] : []) as $d) {
+        if ((is_dir($d) || @mkdir($d, 0775, true)) && is_writable($d)) {
+            if (!file_exists("$d/.htaccess")) @file_put_contents("$d/.htaccess", "Require all denied\nDeny from all\n");
+            if (!file_exists("$d/LISEZ-MOI.txt")) @file_put_contents("$d/LISEZ-MOI.txt", "Annoeu'LAN : registre des pseudos (et de leurs codes secrets chiffrés), commun à tous les sites du serveur.\r\nNe pas supprimer : les joueurs retrouvent leur pseudo d'une LAN à l'autre grâce à ce dossier.\r\nÀ sauvegarder avec le reste (panneau du serveur > Sites > Sauvegarder les données).\r\n");
+            return $dir = $d;
+        }
+    }
+    return $dir = al_data_dir();
+}
 function al_decode($raw) {
     if (strpos((string)$raw, AL_GUARD) === 0) $raw = substr($raw, strlen(AL_GUARD));
     $d = json_decode($raw ?: '', true);

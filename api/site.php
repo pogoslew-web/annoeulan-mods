@@ -55,7 +55,9 @@ if (!al_is_lan_ip(al_client_ip())) al_json(['ok' => false, 'error' => 'Disponibl
 // Pseudo du site (api/pseudo.php) : le nom vient du serveur ; exclu par la modération = lecture seule
 $ME = al_me();
 if ($ME['banned']) al_json(['ok' => false, 'error' => al_write_block(false)] + public_site(), 403);
-$PSEUDO = $ME['name'] !== '' ? $ME['name'] : al_name($_POST['name'] ?? '');
+// pseudo réservé et protégé obligatoire : plus de nom tapé à la main (personne ne peut s'inscrire au nom d'un autre)
+$PSEUDO = $ME['name'];
+if (in_array($action, ['suggest', 'register', 'unregister'], true) && ($blk = al_write_block()) !== '') al_json(['ok' => false, 'error' => $blk, 'need_pseudo' => true] + public_site(), 403);
 
 /* ---------- suggestions de jeux ---------- */
 if ($action === 'suggest' || $action === 'sugg_vote') {

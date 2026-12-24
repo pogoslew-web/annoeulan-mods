@@ -94,7 +94,9 @@ switch ($action) {
         break;
 
     case 'join':
-        $name = ($me && $me['name'] !== '') ? $me['name'] : clean_name($_POST['name'] ?? '');
+        // en LAN : uniquement le pseudo réservé et protégé de l'appareil (jamais un nom envoyé par le navigateur)
+        if ($me) { $blk = al_write_block(); if ($blk !== '') out(['ok' => false, 'error' => $blk, 'need_pseudo' => true], 403); $name = $me['name']; }
+        else $name = clean_name($_POST['name'] ?? '');
         if ($name === '') out(['ok' => false, 'error' => 'Choisis un pseudo'], 400);
         $old = $state['players'][$cid] ?? null;
         if ($old && $old['name'] === $name && $now - (int)$old['seen'] < 15) break;          // déjà à jour : aucune écriture

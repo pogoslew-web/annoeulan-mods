@@ -1,0 +1,13 @@
+#!/bin/sh
+# Vérifie, teste et fabrique « Serveurs AnnoeuLan.exe » (dans le dossier au-dessus).
+set -e
+cd "$(dirname "$0")"
+python3 games/make.py
+if command -v php > /dev/null; then php -l ../../lan-admin/index.php; fi
+v=$(sed -n 's/^const version = "\(.*\)"$/\1/p' main.go)
+grep -qx "version=$v" ../VERSION || { echo "serveurs/VERSION n'indique pas $v"; exit 1; }
+go vet ./...
+GOOS=windows go vet .
+go test ./...
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-H windowsgui -s -w" -o "../Serveurs AnnoeuLan.exe" .
+ls -l ../*.exe

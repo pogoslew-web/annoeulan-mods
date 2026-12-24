@@ -1,0 +1,68 @@
+SERVEURS ANNOEULAN
+==================
+
+AUCUNE CONNEXION INTERNET
+Ce programme n'en utilise jamais. C'est toi qui fournis les jeux.
+
+INSTALLER
+1. Lance installer-wamp.bat, dans le dossier du site. Il met le programme dans
+   C:\wamp64\serveurs-annoeulan et un raccourci « Serveurs de jeux » sur le Bureau.
+   Sans WAMP : copie ce dossier où tu veux (pas dans « Program Files »).
+2. Double-clique sur le raccourci.
+   Windows peut dire « éditeur inconnu » : Informations complémentaires > Exécuter quand même.
+3. La page s'ouvre. Choisis le code organisateur.
+4. Réglages > Autoriser dans le pare-feu. À refaire quand tu ajoutes un jeu.
+
+FOURNIR LES JEUX
+1. Copie tes zips ou tes dossiers de jeux sur un disque du PC serveur.
+2. Fichiers > Chercher sur les disques. Le jeu est reconnu à son contenu, pas à son nom.
+3. Fichiers > Préparer. Le zip est décompressé et le serveur est prêt.
+Fichiers > Jeux à fournir : ce qui manque, avec le fichier attendu.
+Fichiers > Changer de dossier : pour décompresser sur ton deuxième disque.
+Formats rar, 7z, iso ou programme d'installation : décompresse ou installe toi-même,
+puis Jeux > le jeu > Choisir le dossier.
+
+CRÉER UN SERVEUR
+Jeux > clique sur le jeu > règle > Créer le serveur > Démarrer.
+
+LES JOUEURS
+Ils ouvrent l'adresse indiquée dans Réglages, par exemple http://169.254.1.10:8090
+Ils voient les parties ouvertes, leur adresse et les fichiers à télécharger.
+
+FICHIERS POUR LES JOUEURS
+Tout fichier posé dans le dossier « telechargements » est proposé aux joueurs.
+Les zips qui restent ailleurs ne le sont pas.
+Jeux payants : chaque joueur doit avoir le sien.
+
+PANNEAU LAN DU SITE
+Il s'ouvre sur le PC serveur : http://localhost/lan-admin/
+Les deux panneaux se relient tout seuls.
+
+AVANT LA LAN
+- Jeux Steam : chez soi, chaque joueur ouvre Steam et le jeu une fois, puis passe Steam en
+  mode hors connexion. C'est Steam qui l'exige, le panneau n'y peut rien.
+- Serveurs « outil Steam numéro … » : chez toi, SteamCMD les récupère gratuitement
+  (commande app_update suivie du numéro). Copie ensuite le dossier sur le PC serveur.
+- La fiche de chaque jeu dit s'il marche sans internet. Essaie avec le câble internet
+  débranché et deux PC.
+- Lance une fois chaque jeu prévu. « À essayer » et « À confirmer » : pas encore vérifié
+  avec le vrai jeu.
+- Les jeux « Hébergé par un joueur » n'ont pas de serveur dédié : utilise
+  « Annoncer une partie ».
+
+FERMER
+Icône près de l'horloge, clic droit > Tout arrêter et quitter.
+
+CODE OUBLIÉ
+Ferme le panneau. Dans son dossier, ouvre une invite de commandes et tape :
+"Serveurs AnnoeuLan.exe" -oublier-code
+
+SAUVEGARDER
+Tout est dans le dossier « donnees ». L'installateur le garde.
+Tu avais déjà une ancienne version ailleurs : ferme-la, puis copie son dossier « donnees »
+à côté du nouveau programme avant de le lancer.
+Les fichiers d'un jeu que le panneau modifie sont copiés à côté avec la fin
+« .avant-annoeulan ».
+
+AJOUTER UN JEU
+Voir AJOUTER-UN-JEU.txt.

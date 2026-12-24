@@ -7,6 +7,7 @@
  * - site par défaut : http://<IP du serveur>/ ouvre directement le site choisi sur les autres PC ;
  * - appareils connectés (journal d'Apache), message de la page « site désactivé » ;
  * - sauvegarde des données d'un site (zip), réinitialisation du code administrateur d'un site ;
+ * - parties ouvertes du programme « Serveurs AnnoeuLan » (dossier serveurs/ du dépôt) ;
  * - informations du serveur (adresses à donner aux joueurs, PHP, Apache, disque).
  *
  * Tout passe par un bloc « lan-admin » en tête des fichiers .htaccess : Apache le relit à chaque requête,
@@ -56,18 +57,30 @@ if (!is_local_ip($_SERVER['REMOTE_ADDR'] ?? '', $ips)) {
     exit;
 }
 
+// une page d'internet ne doit pas pouvoir se faire passer pour ce panneau (nom de domaine pointé sur ce PC)
+$host = strtolower((string)preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? 'localhost')));
+if (strpos($host, '.') !== false && !is_local_ip($host, $ips) && !preg_match('/\.(local|lan|home|test|localhost)$/', $host)) {
+    http_response_code(421);
+    exit('Adresse non reconnue : ouvre http://localhost/lan-admin/');
+}
+
 /* ---------- 2. fichiers et état ---------- */
 $WWW = dirname(__DIR__);
 $DATA = __DIR__ . '/data';
 $LOG = $DATA . '/journal.json.php';
 $CONF = $DATA . '/config.json.php';
 $GAMES = $DATA . '/jeux.json.php';      // lu aussi par les sites (lib/annoeulan.php) pour proposer les téléchargements
+$SERV = $DATA . '/serveurs.json.php'; // écrit par le programme « Serveurs AnnoeuLan » : son port et son dossier de téléchargements
 $SCAN = $DATA . '/analyse.json.php';    // analyse des disques en cours (reprise à chaque étape)
 function scan_json(array $d): void { header('Content-Type: application/json; charset=utf-8'); echo json_encode($d, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE); exit; }
 
 function read_json(string $file): array {
     if (!is_file($file)) return [];
-    $raw = preg_replace('/^<\?php exit; \?>\n/', '', (string)@file_get_contents($file));
+    $fp = @fopen($file, 'rb');
+    if (!$fp) return [];
+    flock($fp, LOCK_SH);                                     // jamais un fichier à moitié écrit
+    $raw = preg_replace('/^<\?php exit; \?>\n/', '', (string)stream_get_contents($fp));
+    fclose($fp);
     $d = json_decode((string)$raw, true);
     return is_array($d) ? $d : [];
 }
@@ -220,13 +233,32 @@ function disabled_page(string $msg, array $perSite): string {
         . "})();\n</script>\n";
     return player_page('Site désactivé', '~/lan/site-desactive', '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="8" y1="12" x2="16" y2="12"/></svg>', $body, $js);
 }
-function notfound_page(array $links): string {
+/** Panneau des serveurs de jeux : parties ouvertes, demandées au programme sur ce PC. */
+function game_panel(string $file): array {
+    $port = (int)(read_json($file)['port'] ?? 0);
+    if ($port < 1024 || $port > 65535) return ['port' => 0, 'on' => false, 'servers' => []];
+    $ctx = stream_context_create(['http' => ['timeout' => 1.5, 'header' => "Host: localhost:$port\r\n"]]);
+    $d = json_decode((string)@file_get_contents("http://127.0.0.1:$port/api/public", false, $ctx, 0, 1048576), true);
+    return ['port' => $port, 'on' => is_array($d), 'servers' => is_array($d['servers'] ?? null) ? $d['servers'] : []];
+}
+function game_panel_html(array $p): string {
+    if (!$p['port']) return '<p class="muted">Le programme « Serveurs AnnoeuLan » n’est pas relié : lance le raccourci « Serveurs de jeux » du Bureau (créé par installer-wamp.bat).</p>';
+    if (!$p['on']) return '<p class="muted">Le programme « Serveurs AnnoeuLan » n’est pas lancé : utilise le raccourci « Serveurs de jeux » du Bureau.</p>';
+    if (!$p['servers']) return '<p class="muted">Aucune partie ouverte.</p>';
+    $o = '<div class="devs">';
+    foreach ($p['servers'] as $s) {
+        $o .= '<div class="dev"><span class="dot"></span><div class="devwho"><b>' . h($s['name'] ?? '') . '</b><code>' . h(($s['ip'] ?? '') . (!empty($s['port']) ? ':' . $s['port'] : '')) . '</code></div>'
+            . '<span class="tag">' . h($s['gameName'] ?? '') . '</span>' . (!empty($s['known']) ? '<span class="muted">' . (int)($s['players'] ?? 0) . (!empty($s['max']) ? ' / ' . (int)$s['max'] : '') . ' joueurs</span>' : '') . '</div>';
+    }
+    return $o . '</div>';
+}
+function notfound_page(array $links, int $port = 0): string {
     $l = '';
     foreach ($links as $site => $title) $l .= '<a href="/' . h(rawurlencode((string)$site)) . '/">' . h($title !== '' ? $title : $site) . '<small>/' . h($site) . '/</small></a>';
     $body = '  <h1>Page introuvable</h1>' . "\n"
         . '  <p>Cette adresse n’existe pas sur le serveur de la LAN. Vérifie l’orthographe, ou choisis un site :</p>' . "\n"
-        . '  <div class="links">' . ($l !== '' ? $l : '<p>Aucun site n’est ouvert pour le moment.</p>') . '</div>';
-    return player_page('Page introuvable', '~/lan/404', '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M8.5 11h5"/></svg>', $body);
+        . '  <div class="links">' . ($l !== '' ? $l : '<p>Aucun site n’est ouvert pour le moment.</p>') . ($port ? '<a id="jeux" href="/">Serveurs de jeux<small>parties ouvertes</small></a>' : '') . '</div>';
+    return player_page('Page introuvable', '~/lan/404', '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M8.5 11h5"/></svg>', $body, $port ? "<script>document.getElementById('jeux').href='http://'+location.hostname+':$port/'</script>\n" : '');
 }
 function sync_file(string $f, string $content): bool {
     if ((string)@file_get_contents($f) === $content) return true;
@@ -356,7 +388,7 @@ function health_checks($WWW, $sites, $ips, $free, $gFound) {
         $ok = (is_dir($d) || @mkdir($d, 0775, true)) && is_writable($d);
         $c[] = [$ok, 'Dossier des données de « ' . $s . ' » modifiable', 'Le site ne peut pas enregistrer (chat, votes, pseudos) : vérifie les droits du dossier ' . $d . '.'];
     }
-    $n = is_array($cat) ? count($cat) : 0;
+    $n = count($gFound);
     $c[] = [$n > 0, 'Jeux trouvés sur les disques' . ($n ? ' : ' . $n : ''), 'Lance « Analyser les disques » dans l’onglet Jeux.'];
     return $c;
 }
@@ -430,6 +462,8 @@ function scan_roots(array $conf): array {
     $drives = list_drives();
     $sel = is_array($conf['scan_drives'] ?? null) ? $conf['scan_drives'] : $drives;
     foreach ($drives as $l) if (in_array($l, $sel, true)) $roots[] = "$l:\\";
+    $f = (string)(read_json(__DIR__ . '/data/serveurs.json.php')['partage'] ?? '');       // dossier de téléchargements du panneau des serveurs
+    if ($f !== '' && @is_dir($f)) $roots[] = $f;
     foreach ((array)($conf['scan_folders'] ?? []) as $f) if ($f !== '' && @is_dir($f)) $roots[] = $f;
     return array_values(array_unique($roots));
 }
@@ -558,13 +592,18 @@ $links = [];
 foreach ($sites as $s) if (!site_state("$WWW/$s")['disabled']) $links[$s] = site_title("$WWW/$s");
 if ($conf['default_site'] !== '' && isset($links[$conf['default_site']])) $links = [$conf['default_site'] => $links[$conf['default_site']]] + $links;
 if (!sync_file(__DIR__ . '/desactive.html', disabled_page($conf['message'], array_intersect_key($conf['messages'], array_flip($sites))))) $errors[] = 'Impossible d’écrire lan-admin/desactive.html.';
-sync_file(__DIR__ . '/introuvable.html', notfound_page($links));
+sync_file(__DIR__ . '/introuvable.html', notfound_page($links, (int)(read_json($SERV)['port'] ?? 0)));
 // clé du panneau : autorise la modération des sites (api/moderation.php) depuis cette page uniquement
 $KEYF = $DATA . '/cle.json.php';
 $KEY = (string)(read_json($KEYF)['key'] ?? '');
 if (!preg_match('/^[a-f0-9]{64}$/', $KEY)) { $KEY = bin2hex(random_bytes(32)); write_json($KEYF, ['key' => $KEY]); }
 $logFile = access_log_file($WWW);
 
+if (($_GET['part'] ?? '') === 'serveurs') {
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['html' => game_panel_html(game_panel($SERV))], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    exit;
+}
 /* liste des appareils rafraîchie en direct */
 if (($_GET['part'] ?? '') === 'devices') {
     $dev = connected_devices($logFile, $ips);
@@ -622,6 +661,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         journal($LOG, 'Sauvegarde des données : ' . $target);
         session_write_close();
         if (zip_dir_stream("$WWW/$target/data", $name, pseudos_file($WWW))) exit;
+        session_start();
         $say('err', 'Sauvegarde impossible (extension PHP zip absente ou dossier data vide).');
     } elseif ($act === 'scan' || $act === 'scan-start') {
         $drives = list_drives();
@@ -845,7 +885,7 @@ dl.info{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0;font-s
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
   </button>
 </div>
-<nav class="tabs" aria-label="Parties du panneau"><a href="#accueil" data-p="accueil">Vue d’ensemble</a><a href="#sites" data-p="sites">Sites</a><a href="#jeux" data-p="jeux">Jeux</a><a href="#joueurs" data-p="joueurs">Joueurs et modération</a><a href="#serveur" data-p="serveur">Serveur</a></nav>
+<nav class="tabs" aria-label="Parties du panneau"><a href="#accueil" data-p="accueil">Vue d’ensemble</a><a href="#sites" data-p="sites">Sites</a><a href="#jeux" data-p="jeux">Jeux</a><a href="#serveurs" data-p="serveurs">Serveurs de jeux</a><a href="#joueurs" data-p="joueurs">Joueurs et modération</a><a href="#serveur" data-p="serveur">Serveur</a></nav>
 <div class="wrap">
   <div class="path">~/wamp64/www</div>
   <h1>Panneau du serveur LAN</h1>
@@ -931,7 +971,7 @@ dl.info{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0;font-s
               <button name="act" value="backup" <?= class_exists('ZipArchive') ? '' : 'disabled' ?>>Sauvegarder les données (.zip)<small>chat, votes, tournois, réglages<?= class_exists('ZipArchive') ? '' : ' — extension zip absente' ?></small></button></form>
             <?php endif; ?>
             <?php if ($hasCode): ?>
-            <form method="post" onsubmit="return confirm('Réinitialiser le code administrateur de <?= h($s) ?> ? Un nouveau code sera demandé à la prochaine ouverture de son admin.php.')"><?= $hidden ?><input type="hidden" name="site" value="<?= h($s) ?>">
+            <form method="post" onsubmit="return confirm('Réinitialiser le code administrateur de ce site ? Un nouveau code sera demandé à la prochaine ouverture de son admin.php.')"><?= $hidden ?><input type="hidden" name="site" value="<?= h($s) ?>">
               <button class="danger" name="act" value="reset-code">Réinitialiser le code admin<small>en cas d’oubli (l’ancien est gardé en copie)</small></button></form>
             <?php endif; ?>
           </div>
@@ -1000,6 +1040,13 @@ dl.info{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0;font-s
   </details>
   <?php endif; ?>
 
+  </section>
+  <section class="pane" id="p-serveurs" data-title="Serveurs de jeux">
+  <?php $sp = (int)(read_json($SERV)['port'] ?? 0); ?>
+  <h2 id="serveurs">Serveurs de jeux</h2>
+  <p class="lead">Les parties lancées avec le programme « Serveurs AnnoeuLan » : création, démarrage, réglages et mesures se font dans son propre panneau.</p>
+  <div id="gsrv"><p class="muted">Chargement…</p></div>
+  <?php if ($sp): ?><div class="row"><a class="btn" href="http://localhost:<?= $sp ?>/">Gérer les serveurs de jeux</a></div><?php endif; ?>
   </section>
   <section class="pane" id="p-joueurs" data-title="Joueurs et modération">
   <h2 id="appareils">Appareils connectés</h2>
@@ -1101,6 +1148,11 @@ document.addEventListener('click', function (e) { [].forEach.call(document.query
   });
   $('scan-stop').addEventListener('click', function () { stop = true; $('scan-title').textContent = 'Arrêt…'; });
   if (box.dataset.resume) start();                     // analyse commencée avant un rechargement : on reprend
+})();
+(function gsrv() {
+  var next = function () { setTimeout(gsrv, 10000); };
+  if (document.hidden) return next();
+  fetch('?part=serveurs', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) { document.getElementById('gsrv').innerHTML = d.html; }).catch(function () {}).then(next);
 })();
 setInterval(function () {
   if (document.hidden) return;

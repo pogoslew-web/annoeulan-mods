@@ -1,12 +1,13 @@
 ﻿<#
   Annoeu'LAN — installation dans WampServer (lancé par installer-wamp.bat, en administrateur).
-  Un seul lancement installe ou met à jour TOUT ce qui est à côté : ce site, l'autre site s'il a été
-  téléchargé dans le même dossier (annoeulan-site-main / annoeulan-mods-main) et le panneau du serveur.
-  1. copie chaque site dans www\<dossier> (les données de data\ déjà présentes sont conservées)
+  Un seul lancement installe ou met à jour TOUT : ce site, le panneau du serveur et le programme des serveurs de jeux.
+  Aucun autre site de www n'est touché. Aucun accès internet n'est utilisé.
+  1. copie le site dans www\<dossier> (les données de data\ déjà présentes sont conservées)
   2. ouvre Apache aux autres appareils du réseau (Require local -> Require all granted, avec sauvegarde)
   3. autorise le port 80 dans le pare-feu Windows (réseaux privés)
   4. vérifie la configuration, redémarre Apache et teste le site
   5. installe le panneau du serveur dans www\lan-admin (activer / désactiver les sites, admin réservée au PC serveur)
+  6. installe « Serveurs AnnoeuLan » à côté de www (jamais dans www), avec un raccourci sur le Bureau
 #>
 param(
   [string]$Wamp = '',
@@ -42,14 +43,14 @@ try {
   }
   if (-not $Wamp -or -not (Test-Path (Join-Path $Wamp 'www'))) {
     Alerte 'WampServer est introuvable (C:\wamp64 ou C:\wamp).'
-    Info "Installe-le depuis https://wampserver.aviatechno.net/ (ou sourceforge.net/projects/wampserver),"
+    Info "Installe WampServer sur ce PC (son programme d'installation peut venir d'une cle USB),"
     Info "lance-le une fois (icone verte), puis relance installer-wamp.bat."
     Fin 1
   }
   Ok "WampServer trouve : $Wamp"
   $www = Join-Path $Wamp 'www'
 
-  # ---------- 2. sites a installer : celui-ci + l'autre s'il est a cote ----------
+  # ---------- 2. site a installer ----------
   function Lire-Version($dir) {
     $v = @{ dossier = ''; version = '?'; date = '' }
     $f = Join-Path $dir 'VERSION'
@@ -58,18 +59,8 @@ try {
     }
     return $v
   }
-  $sources = @()
   $vSite = Lire-Version $Site
-  $sources += [pscustomobject]@{ Src = $Site; Dossier = $(if ($Dossier) { $Dossier } elseif ($vSite.dossier) { $vSite.dossier } else { Split-Path -Leaf $Site }); V = $vSite }
-  $parent = Split-Path -Parent $Site
-  if ($parent) {
-    Get-ChildItem -LiteralPath $parent -Directory -ErrorAction SilentlyContinue | Where-Object { $_.FullName -ne $Site } | ForEach-Object {
-      $v = Lire-Version $_.FullName
-      if ($v.dossier -and (Test-Path (Join-Path $_.FullName 'installer-wamp.ps1')) -and ($sources.Dossier -notcontains $v.dossier)) {
-        $sources += [pscustomobject]@{ Src = $_.FullName; Dossier = $v.dossier; V = $v }
-      }
-    }
-  }
+  $sources = @([pscustomobject]@{ Src = $Site; Dossier = $(if ($Dossier) { $Dossier } elseif ($vSite.dossier) { $vSite.dossier } else { Split-Path -Leaf $Site }); V = $vSite })
   # anciens fichiers deplaces (css/, js/, api/) ou retires : supprimes de l'installation, les donnees restent
   $obsoletes = @('admin.js', 'chat.php', 'site.php', 'vote.php', 'telecharger.php', 'content.js', 'chat.js', 'dl.js', 'vote.js', 'mobile-nav.js', 'theme-dev.js',
     'content.css', 'chat.css', 'vote.css', 'mobile-nav.css', 'admin.css', 'theme-dev.css', 'admin-dev.css')
@@ -78,7 +69,7 @@ try {
     $dest = Join-Path $www $s.Dossier
     $avant = Lire-Version $dest
     Etape "Copie de $($s.Dossier) $($s.V.version) dans $dest"
-    $exclusDossiers = @('.git', 'data', 'php', 'lan-admin')
+    $exclusDossiers = @('.git', 'data', 'php', 'lan-admin', 'serveurs')
     # etat gere par le panneau lan-admin (site desactive, admin protegee) : conserve pendant la mise a jour
     $htDest = Join-Path $dest '.htaccess'
     $blocLanAdmin = ''
@@ -114,17 +105,9 @@ try {
   }
 
   # ---------- 2b. panneau du serveur ----------
-  # panneau : la version la plus recente parmi les sites trouves
-  $srcPanel = ''; $vPanel = [version]'0.0.0'
-  foreach ($s in $sources) {
-    $p = Join-Path $s.Src 'lan-admin'
-    if (-not (Test-Path $p)) { continue }
-    $pv = Lire-Version $p; $num = [version]'0.0.1'
-    try { $num = [version]$pv.version } catch {}
-    if (-not $srcPanel -or $num -gt $vPanel) { $srcPanel = $p; $vPanel = $num }
-  }
+  $srcPanel = Join-Path $Site 'lan-admin'
   $avantPanel = (Lire-Version (Join-Path $www 'lan-admin')).version
-  if ($srcPanel) {
+  if (Test-Path -LiteralPath $srcPanel) {
     Etape 'Panneau du serveur (www\lan-admin)'
     $destPanel = Join-Path $www 'lan-admin'
     if ($Simulation) {
@@ -149,6 +132,41 @@ try {
         }
       } catch { Info 'Raccourci du Bureau non cree.' }
     }
+  }
+
+  # ---------- 2c. serveurs de jeux : a cote de www, pour que ses reglages ne soient jamais servis par Apache ----------
+  $exeNom = 'Serveurs AnnoeuLan.exe'
+  $srcServ = Join-Path $Site 'serveurs'
+  $destServ = Join-Path $Wamp 'serveurs-annoeulan'
+  $exeServ = Join-Path $destServ $exeNom
+  if (Test-Path -LiteralPath (Join-Path $srcServ $exeNom)) {
+    Etape "Serveurs de jeux ($destServ)"
+    New-Item -ItemType Directory -Force -Path $destServ | Out-Null
+    $avantServ = Lire-Version $destServ; $neufServ = Lire-Version $srcServ
+    $ancien = "$exeServ.ancien"
+    if (Test-Path -LiteralPath $ancien) { Remove-Item -LiteralPath $ancien -Force -ErrorAction SilentlyContinue }
+    $change = -not (Test-Path -LiteralPath $exeServ) -or ((Get-FileHash -LiteralPath $exeServ).Hash -ne (Get-FileHash -LiteralPath (Join-Path $srcServ $exeNom)).Hash)
+    $relancer = $false
+    if ($change) {
+      # programme ouvert : Windows accepte de le renommer, pas de l'ecraser
+      if (Test-Path -LiteralPath $exeServ) { Move-Item -LiteralPath $exeServ -Destination $ancien -Force }
+      try { Copy-Item -LiteralPath (Join-Path $srcServ $exeNom) -Destination $exeServ }
+      catch { if (Test-Path -LiteralPath $ancien) { Move-Item -LiteralPath $ancien -Destination $exeServ -Force }; throw }
+      Remove-Item -LiteralPath $ancien -Force -ErrorAction SilentlyContinue
+      $relancer = Test-Path -LiteralPath $ancien
+    }
+    foreach ($f in 'LISEZ-MOI.txt', 'AJOUTER-UN-JEU.txt', 'LICENCES.txt', 'VERSION') { Copy-Item -LiteralPath (Join-Path $srcServ $f) -Destination $destServ -Force }
+    Ok 'Programme installe. Ses reglages (donnees) et les jeux (telechargements) sont conserves.'
+    if ($relancer) { Alerte 'Le programme est ouvert : quitte-le (icone pres de l''horloge) puis relance-le pour utiliser la nouvelle version.' }
+    if (-not $Simulation) {
+      try {
+        $bureau = [Environment]::GetFolderPath('Desktop')
+        $l = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $bureau 'Serveurs de jeux.lnk'))
+        $l.TargetPath = $exeServ; $l.WorkingDirectory = $destServ; $l.Save()
+        Ok 'Raccourci « Serveurs de jeux » ajoute sur le Bureau.'
+      } catch { Info "Raccourci du Bureau non cree : ouvre $exeServ" }
+    }
+    $installes += [pscustomobject]@{ Nom = 'serveurs de jeux'; Avant = $avantServ.version; Apres = $neufServ.version; Date = $neufServ.date }
   }
 
   # ---------- 3. acces depuis le reseau ----------
@@ -251,13 +269,13 @@ try {
     $de = if ($i.Avant -and $i.Avant -ne '?' -and $i.Avant -ne $i.Apres) { " (avant : $($i.Avant))" } elseif ($i.Avant -eq $i.Apres) { ' (deja a jour)' } else { ' (nouvelle installation)' }
     Write-Host ("      {0,-22} {1}{2}" -f $i.Nom, $i.Apres, $de) -ForegroundColor White
   }
-  if ($sources.Count -lt 2) { Write-Host '    (pour installer aussi l''autre site, decompresse-le dans le meme dossier que celui-ci et relance)' -ForegroundColor DarkGray }
   Write-Host '  ------------------------------------------------------' -ForegroundColor Green
   Write-Host '    C''est pret ! Adresses a donner aux joueurs :' -ForegroundColor Green
   foreach ($ip in $ips) { foreach ($s in $sources) { Write-Host "      http://$ip/$($s.Dossier)/" -ForegroundColor White } }
   if ($ips.Count -gt 1) { Write-Host "    (la premiere est celle du reseau de la box, en general la bonne)" -ForegroundColor DarkGray }
   foreach ($s in $sources) { Write-Host "    Administration de $($s.Dossier) (sur CE PC uniquement) : http://localhost/$($s.Dossier)/admin.php" -ForegroundColor Green }
   Write-Host "    Panneau du serveur (sur CE PC uniquement) : http://localhost/lan-admin/" -ForegroundColor Green
+  if (Test-Path -LiteralPath $exeServ) { Write-Host "    Serveurs de jeux : raccourci du Bureau, ou $exeServ" -ForegroundColor Green }
   if ($ips) { Write-Host "    A saisir dans Administration > Reglages > Adresse du serveur : $($ips[0])/$Dossier" -ForegroundColor Green }
   Write-Host '  ======================================================' -ForegroundColor Green
   if (-not $Simulation) { Start-Process $local }

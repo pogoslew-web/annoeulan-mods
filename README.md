@@ -1,5 +1,13 @@
 # Annoeulan
 
+Tout le nécessaire pour une LAN **sans aucune connexion internet** : le site des joueurs, le panneau du serveur et les serveurs de jeux. Un seul dépôt, un seul installateur (`installer-wamp.bat`).
+
+| Dossier | Rôle | Installé dans |
+|---|---|---|
+| racine, `api/`, `lib/`, `js/`, `css/`, `fiches/`, `assets/`, `content/` | le site des joueurs | `C:\wamp64\www\annoeulan-mods` |
+| `lan-admin/` | panneau du serveur : sites, téléchargements, modération | `C:\wamp64\www\lan-admin` |
+| `serveurs/` | programme « Serveurs AnnoeuLan » : lancer et surveiller les serveurs de jeux (sources dans `serveurs/source/`) | `C:\wamp64\serveurs-annoeulan` |
+
 Le même dossier sert deux fois :
 - **en ligne** sur GitHub Pages (https://pogoslew-web.github.io/annoeulan-mods/) : catalogue, fiches, actualités ; le chat y est en mode démo et le vote en mode « un seul appareil » ;
 - **pendant la LAN** sur un PC serveur avec PHP : tout est en direct pour tous les joueurs (chat, vote et tirage, suggestions, inscriptions aux tournois, administration).
@@ -26,7 +34,9 @@ Apache sert tous les joueurs en même temps : c'est la meilleure option pour une
    Le script copie le site dans `C:\wamp64\www\annoeulan-mods` (en gardant les données déjà présentes), ouvre Apache au réseau local (avec sauvegarde `httpd-vhosts.conf.avant-annoeulan`), autorise le port 80 dans le pare-feu, propose de passer le réseau en « Privé » s'il est « Public », vérifie la configuration, redémarre Apache, teste le site et affiche l'adresse à donner aux joueurs.
 4. Pour mettre le site à jour plus tard : télécharger la nouvelle version et relancer `installer-wamp.bat`.
 
-**Un seul installateur pour tout** : décompresser les deux sites dans le même dossier (par exemple `Téléchargements\annoeulan-site-main` et `Téléchargements\annoeulan-mods-main`) et lancer `installer-wamp.bat` de l'un ou de l'autre : il installe ou met à jour **les deux sites et le panneau** en une fois, retire les fichiers de l'ancienne organisation (rangés maintenant dans `css/`, `js/` et `api/`), garde toutes les données, puis affiche les versions installées (fichiers `VERSION`). Le panneau montre aussi ces versions (section *Serveur*).
+**Un seul installateur pour tout** : il installe ou met à jour ce site, le panneau `lan-admin` et les serveurs de jeux, garde toutes les données, puis affiche les versions installées (fichiers `VERSION`). Les autres sites du dossier `www` ne sont jamais modifiés.
+
+**À préparer avant la LAN** (la seule étape qui demande internet, sur n'importe quel PC, puis clé USB) : le programme d'installation de WampServer, ce dépôt, et les zips ou dossiers des jeux. Ensuite, plus rien n'utilise internet.
 
 **Installation à la main**
 
@@ -44,14 +54,14 @@ Linux / macOS : `sh lancer-serveur-lan.sh` (port 8080 par défaut). Un serveur A
 Astuce : donner une adresse IP fixe au PC serveur dans la box (bail DHCP réservé) et l'indiquer dans l'administration (Réglages → Adresse du serveur affichée) : c'est elle que le site affiche et vers laquelle pointe le bouton « Tu es à la LAN ? » du chat en ligne.
 
 
-### Les deux sites sur le même serveur
+### Serveurs de jeux (programme « Serveurs AnnoeuLan »)
 
-Ce site de développement (annoeulan-mods) s'installe dans `www\annoeulan-mods`, le site de la LAN (annoeulan-site) dans `www\annoeulan` : les deux cohabitent dans le même WAMP.
-- site de la LAN : `http://169.254.1.10/annoeulan/`
-- ce site : `http://169.254.1.10/annoeulan-mods/`
-
-Chacun garde ses propres données (chat, votes, inscriptions, code administrateur).
-
+L'installateur le copie dans `C:\wamp64\serveurs-annoeulan` (à côté de `www`, jamais servi par Apache) avec le raccourci « Serveurs de jeux » sur le Bureau.
+- **Fournir un jeu** : poser son zip sur un disque, puis page *Fichiers* > **Chercher sur les disques** > **Préparer**. Le jeu est reconnu à son contenu et décompressé sur place. Un dossier de jeu déjà décompressé est reconnu aussi.
+- La liste **Jeux à fournir** dit ce qui manque, et quel fichier il faut.
+- **Relié tout seul à `lan-admin`** : l'onglet *Serveurs de jeux* de http://localhost/lan-admin/ montre les parties ouvertes ; les zips trouvés par l'un servent à l'autre.
+- Les joueurs voient les parties sur `http://169.254.1.10:8090/`.
+- Mode d'emploi : [serveurs/LISEZ-MOI.txt](serveurs/LISEZ-MOI.txt). Code et fabrication : [serveurs/source/README.md](serveurs/source/README.md).
 
 ### Panneau du serveur (lan-admin)
 
@@ -67,7 +77,7 @@ Tout passe par un bloc `# >>> lan-admin` en tête des `.htaccess` : Apache le re
 ### Téléchargement des jeux (détection sur les disques)
 
 Le bouton « Télécharger » n'est actif que si le jeu a été **trouvé sur le PC serveur** ; sinon il affiche « Absent du serveur ».
-- Dans le panneau **http://localhost/lan-admin/** > *Jeux sur les disques* : coche les disques à parcourir (C:, D:…), ajoute éventuellement des dossiers, puis **Analyser les disques**.
+- Dans le panneau **http://localhost/lan-admin/** > onglet *Jeux* : coche les disques à parcourir (C:, D:…), ajoute éventuellement des dossiers, puis **Analyser les disques**.
 - Chaque jeu est reconnu par le nom d'archive attendu (fiche), sa taille exacte ou son nom (ex. `Halo 2.rar`, `Age.of.Empires.II.HD.v5.8.zip`). Les dossiers Windows, Program Files et WAMP sont ignorés.
 - Un jeu mal reconnu : **Retirer** ; un jeu non trouvé : indiquer son fichier à la main (**Associer**). Ces choix sont gardés aux analyses suivantes.
 - Les joueurs téléchargent via `api/telecharger.php` (réseau de la LAN uniquement, reprise possible si le téléchargement est coupé). Le site affiche la **taille réelle** du fichier ; pendant la vérification le bouton indique « Vérification… » ; un jeu absent affiche une note « pas encore sur le serveur, demande à l'orga » ; sur le site en ligne le bouton indique « Disponible pendant la LAN ».
@@ -91,7 +101,7 @@ Organisation des fichiers (tout est copié par `installer-wamp.bat`) :
 - `index.html`, `fiches/`, `chat.html` (chat seul, à superposer au jeu), `admin.php` (administration, PC serveur uniquement) ;
 - `css/` (styles), `js/` (scripts : `core.js` identité et appels au serveur, `content.js`, `chat.js`, `comments.js`, `vote.js`, `dl.js`, `mobile-nav.js`) ;
 - `api/` (PHP appelé par les pages : `site.php`, `pseudo.php`, `chat.php`, `comments.php`, `fichier.php`, `vote.php`, `telecharger.php`, `superposer.php`, `moderation.php`) ;
-- `lib/` (fonctions communes, protégé), `data/` (données, protégé, créé tout seul), `assets/` (images), `content/` (contenu du site en ligne), `lan-admin/` (panneau du serveur).
+- `lib/` (fonctions communes, protégé), `data/` (données, protégé, créé tout seul), `assets/` (images), `content/` (contenu du site en ligne), `lan-admin/` (panneau du serveur), `serveurs/` (serveurs de jeux, jamais copié dans `www`).
 
 - PHP 7.4 ou plus récent, sans base de données. Le dossier `data/` est créé tout seul et doit être accessible en écriture par le serveur web.
 - Ouvrir `http://localhost/annoeulan-mods/admin.php` **sur le PC serveur** (l'administration n'est pas accessible depuis les autres PC). **Au premier passage, on choisit le code administrateur** (6 caractères minimum).

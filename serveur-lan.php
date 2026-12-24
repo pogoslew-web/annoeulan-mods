@@ -1,10 +1,10 @@
 <?php
 /*
  * Annoeu'LAN — routeur pour le serveur intégré de PHP (lancer-serveur-lan.bat / .sh).
- * Sert le site tel quel, mais refuse l'accès direct à data/ et lib/ (le serveur intégré ignore les .htaccess).
+ * Sert le site tel quel, mais refuse l'accès direct à data/, lib/ et serveurs/ (le serveur intégré ignore les .htaccess).
  */
 $path = rawurldecode(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/');
-if (preg_match('#(^|/)(data|lib)(/|$)#i', $path) || preg_match('#/\.#', $path) || preg_match('#^/serveur-lan\.php#i', $path)) {
+if (preg_match('#(^|/)(data|lib|serveurs)(/|$)#i', $path) || preg_match('#/\.#', $path) || preg_match('#^/serveur-lan\.php#i', $path)) {
     http_response_code(403);
     header('Content-Type: text/plain; charset=utf-8');
     echo 'Accès refusé.';

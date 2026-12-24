@@ -1,0 +1,32 @@
+AJOUTER UN JEU
+==============
+Crée un dossier « jeux » à côté du programme, mets-y un fichier par jeu, par exemple
+monjeu.json, puis relance le panneau. Une erreur dans la fiche est expliquée dans le Journal.
+Une fiche avec le même « id » qu'un jeu du catalogue le remplace.
+
+{
+ "id": "monjeu",
+ "name": "Mon jeu",
+ "kind": "dedicated",
+ "exe": ["serveur.exe"],
+ "marker": ["data"],
+ "ports": [{"key": "port", "label": "Port du jeu", "default": 4000, "proto": "udp"}],
+ "query": {"proto": "a2s", "port": "port"},
+ "settings": [
+  {"key": "name", "label": "Nom de la partie", "type": "text", "default": "AnnoeuLan"},
+  {"key": "max", "label": "Joueurs maximum", "type": "int", "default": 16, "min": 2, "max": 32}
+ ],
+ "args": ["-port", "{{.port}}", "-config", "annoeulan_{{.id}}.cfg"],
+ "files": [{"path": "annoeulan_{{.id}}.cfg", "text": "nom={{.name}}\njoueurs={{.max}}\n"}],
+ "joinText": "Dans le jeu : rejoindre {addr}"
+}
+
+exe      programme du serveur, à partir du dossier du jeu
+marker   fichier ou dossier qui prouve que c'est le bon jeu (facultatif)
+query    pour voir les joueurs : a2s, quake3, gamespy1, gamespy2, gamespy3, unreal2, ase,
+         minecraft, teeworlds, trackmania, stk (facultatif)
+control  pour la console : {"type": "rcon", "port": "port"} ; rcon (Source), quake, econ,
+         gbx ou stdin (facultatif). {{.secret}} est le mot de passe à mettre dans la configuration
+type     text, password, int, bool, select, map, maps, area
+console  true si le serveur a besoin d'une vraie fenêtre de console
+single   true si une seule partie est possible à la fois

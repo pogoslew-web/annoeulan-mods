@@ -1,0 +1,567 @@
+'use strict';
+// ---- petits outils
+const $ = (s, r = document) => r.querySelector(s);
+function el(tag, props, ...kids) {
+  const [t, ...cls] = tag.split('.');
+  const e = document.createElement(t || 'div');
+  if (cls.length) e.className = cls.join(' ');
+  for (const k in props || {}) {
+    const v = props[k];
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'class') e.className += ' ' + v;
+    else if (['value', 'checked', 'disabled', 'selected', 'hidden', 'open'].includes(k)) e[k] = v;
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids.flat(3)) if (k != null && k !== false) e.append(k);
+  return e;
+}
+const svg = (t, a, ...kids) => { const e = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in a) e.setAttribute(k, a[k]); e.append(...kids); return e; };
+const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
+const nf = (x, d = 0) => x.toLocaleString('fr-FR', { maximumFractionDigits: d });
+function bytes(n) { const u = ['o', 'Ko', 'Mo', 'Go', 'To']; let i = 0; while (n >= 1000 && i < 4) { n /= 1000; i++; } return nf(n, n < 10 && i > 2 ? 1 : 0) + ' ' + u[i]; }
+function ago(s) { s = Math.max(0, Math.round(s)); if (s < 60) return s + ' s'; if (s < 3600) return Math.floor(s / 60) + ' min'; if (s < 86400) return Math.floor(s / 3600) + ' h ' + String(Math.floor(s % 3600 / 60)).padStart(2, '0'); return Math.floor(s / 86400) + ' j ' + Math.floor(s % 86400 / 3600) + ' h'; }
+const STATES = { stopped: 'Arrêté', starting: 'Démarrage…', running: 'En ligne', silent: 'Ne répond pas', stopping: 'Arrêt…', crashed: 'En panne' };
+const LEVELS = { tested: ['Testé', 'Un vrai serveur de ce jeu a été lancé et vérifié pendant la fabrication du panneau.'], documented: ['À essayer', 'Réglages repris de serveurs connus. Fais un essai avant la LAN.'], check: ['À confirmer', 'Peu documenté : il faudra peut-être ajuster la fiche. Fais un essai avant la LAN.'] };
+const NETS = { yes: ['Sans internet', 'Fonctionne sur le réseau local, avec la même version pour tout le monde.'], steam: ['Steam à préparer', 'Avant la LAN, chaque joueur ouvre Steam et le jeu une fois avec internet, puis passe Steam en mode hors connexion.'], maybe: ['À essayer sans internet', 'Cela dépend de l\'édition du jeu : fais un essai avec deux PC, internet coupé.'], no: ['Impossible sans internet', 'Le multijoueur de ce jeu a besoin d\'internet.'] };
+function toast(t, kind) { const e = el('div.toast', { class: kind || '' }, t); const box = $('#toasts'); box.append(e); if (box.showPopover) { if (box.matches(':popover-open')) box.hidePopover(); box.showPopover(); } // toujours devant les fenêtres
+  setTimeout(() => e.remove(), kind === 'bad' ? 9000 : 4500); }
+async function api(path, data, method) {
+  const o = { method: method || (data === undefined ? 'GET' : 'POST'), headers: { 'X-AnnoeuLan': '1' } };
+  if (data !== undefined) { o.body = JSON.stringify(data); o.headers['Content-Type'] = 'application/json'; }
+  let r;
+  try { r = await fetch('/api/' + path, o); } catch { const e = new Error('Le panneau ne répond plus'); e.offline = true; throw e; }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.error || 'Erreur ' + r.status); e.code = r.status; throw e; }
+  return j;
+}
+// Lance une action de bouton : bloqué pendant l'attente, erreur affichée
+const act = (f) => async (ev) => {
+  if (ev && ev.type === 'submit') ev.preventDefault();
+  const t = ev && ev.currentTarget; const b = t && (t.tagName === 'FORM' ? t.querySelector('[type=submit]') : t);
+  if (b) b.disabled = true;
+  try { await f(ev); } catch (e) { if (e.code === 401) { boot(); } toast(e.message, 'bad'); } finally { if (b) b.disabled = false; }
+};
+async function copy(t) {
+  try { await navigator.clipboard.writeText(t); } catch { // page sans https : ancienne méthode
+    const a = el('textarea', { value: t, style: 'position:fixed;opacity:0' }); (document.querySelector('dialog[open]') || document.body).append(a); a.select(); document.execCommand('copy'); a.remove();
+  }
+  toast('Copié : ' + t);
+}
+function dialog(title, content, big) {
+  const d = el('dialog', { class: big ? 'big' : '' }, el('h2', {}, title), content);
+  d.addEventListener('close', () => { d.remove(); d.onend && d.onend(); });
+  document.body.append(d); d.showModal(); return d;
+}
+function confirmBox(title, text, yes, danger) {
+  return new Promise(res => {
+    let ok = false;
+    const d = dialog(title, el('div', {}, el('p', {}, text), el('div.foot', {}, el('button.btn', { onclick: () => d.close() }, 'Annuler'), el('button.btn', { class: danger ? 'danger' : 'main', onclick: () => { ok = true; d.close(); } }, yes))));
+    d.onend = () => res(ok);
+  });
+}
+const ICON = { site: 'M3 4h18v13h-7l-5 4v-4H3zM7 8h10v2H7zM7 12h6v2H7z', down: 'M10 3h4v8h4l-6 6-6-6h4zM4 18h16v3H4z', home: 'M3 11 12 3l9 8v10h-6v-6H9v6H3z', games: 'M7 7h10a5 5 0 0 1 5 6l-1 5a2 2 0 0 1-4 1l-2-3H9l-2 3a2 2 0 0 1-4-1l-1-5a5 5 0 0 1 5-6zm0 3v2H5v2h2v2h2v-2h2v-2H9v-2zm9 0v2h2v-2zm-2 3v2h2v-2z', chart: 'M3 3h2v16h16v2H3zm4 14v-5h3v5zm5 0V7h3v10zm5 0v-8h3v8z', log: 'M5 2h14v20H5zm3 4v2h8V6zm0 5v2h8v-2zm0 5v2h5v-2z', gear: 'M10 2h4l1 3 3 1 3-1 2 4-3 2v2l3 2-2 4-3-1-3 1-1 3h-4l-1-3-3-1-3 1-2-4 3-2v-2L1 9l2-4 3 1 3-1zm2 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z' };
+const icon = n => svg('svg', { viewBox: '0 0 24 24', fill: 'currentColor', 'fill-rule': 'evenodd', 'aria-hidden': 'true' }, svg('path', { d: ICON[n] }));
+const brand = title => { const w = (title || 'Serveurs AnnoeuLan').split(' '); const last = w.length > 1 ? w.pop() : ''; return el('a.brand', { href: '#/' }, el('img', { src: '/icone.png', alt: '' }), el('span', {}, w.join(' ') + ' ', last && el('span', {}, last))); };
+
+// ---- état
+let S = null, G = null, SES = null, view = null, timer = 0, gen = 0;
+const byId = id => S && S.servers.find(s => s.id === id);
+const game = id => G && G.games.find(g => g.id === id);
+async function loadGames() { G = await api('games'); }
+
+async function boot() {
+  clearTimeout(timer); gen++;
+  document.querySelectorAll('dialog').forEach(d => d.close());
+  try { SES = await api('session'); } catch { offline(true); timer = setTimeout(boot, 3000); return; }
+  offline(false);
+  S = null; view = null;
+  if (SES.admin) { await loadGames(); shell(); } else publicPage();
+  tick(gen);
+}
+function offline(on) { let o = $('.off'); if (on && !o) document.body.append(el('div.off', { role: 'alert' }, 'Le panneau ne répond plus, nouvel essai…')); if (!on && o) o.remove(); }
+async function tick(g) {
+  if (g !== gen) return;
+  try {
+    S = await api(SES.admin ? 'state' : 'public'); offline(false);
+    if (g !== gen) return;
+    if (!SES.admin && S.admin) return boot();
+    document.title = S.title; update();
+  } catch (e) {
+    if (e.code === 401) return boot();
+    if (e.offline) offline(true); else console.error(e);
+  }
+  if (g === gen) timer = setTimeout(() => tick(g), document.hidden ? 8000 : 2000);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { clearTimeout(timer); tick(gen); } });
+
+// ---- page des joueurs
+function publicPage() {
+  const app = $('#app'); app.textContent = '';
+  const site = el('a.btn', { href: `http://${location.hostname}/`, hidden: true }, 'Site de la LAN'), cards = el('div.cards'), files = el('div'), msg = el('div.msg', { hidden: true }), head = el('div'), empty = el('div.panel.empty', { hidden: true }, el('h2', {}, 'Aucune partie ouverte pour l\'instant'), el('p', {}, 'Les parties apparaissent ici toutes seules.'));
+  app.append(el('div.pub', {}, el('header', {}, head, el('div.row', {}, site, el('button.btn', { onclick: login }, 'Organisateur'))), msg, cards, empty, files)); let shown = '';
+  const seen = new Map();
+  view = { update() {
+    if (!head.firstChild) head.append(brand(S.title));
+    site.hidden = !S.site; msg.hidden = !S.message; msg.textContent = S.message;
+    syncCards(cards, S.servers, seen, publicCard); empty.hidden = S.servers.length > 0;
+    const k = JSON.stringify(S.files); if (k !== shown) { shown = k; files.textContent = ''; if (S.files.length) files.append(el('section.panel', { style: 'margin-top:22px' }, el('h2', {}, 'Télécharger les jeux'), el('p.small.muted', {}, 'Depuis le PC serveur, sans internet.'), fileList(S.files))); }
+  } };
+  if (!SES.ready) SES.local ? setup() : app.firstChild.prepend(el('div.warnbox', {}, 'Le panneau n\'est pas encore réglé : ouvre cette page sur le PC serveur.'));
+}
+function syncCards(box, list, seen, make) {
+  const ids = new Set(list.map(s => s.id));
+  for (const [id, c] of seen) if (!ids.has(id)) { c.node.remove(); seen.delete(id); }
+  list.forEach((s, i) => {
+    const { since, ...rest } = s; const key = JSON.stringify(rest);
+    let c = seen.get(s.id);
+    if (!c || c.key !== key) {
+      const node = make(s); const had = c && c.node.contains(document.activeElement) && document.activeElement.dataset.k;
+      if (c) c.node.replaceWith(node); c = { key, node }; seen.set(s.id, c);
+      if (had) { const f = node.querySelector(`[data-k="${had}"]`); f && f.focus(); }
+    }
+    if (box.children[i] !== c.node) box.insertBefore(c.node, box.children[i] || null);
+  });
+}
+const hasImg = id => !G || (game(id) || {}).img;
+function art(s, href) {
+  const a = el(href ? 'a.art' : 'div.art', href ? { href, tabindex: '-1', 'aria-hidden': 'true' } : {});
+  if (hasImg(s.game)) a.style.backgroundImage = `url(/img/${s.game}.jpg)`; else a.append(el('span.noimg', {}, s.gameName));
+  a.append(el('span.state', {}, el('span.pill', { class: s.state }, s.host ? 'Hébergée par ' + s.host : STATES[s.state])));
+  return a;
+}
+function facts(s) {
+  const f = el('dl.facts'); const add = (k, v) => v && f.append(el('dt', {}, k), el('dd', {}, v));
+  add('Jeu', s.gameName); add('Carte', s.map); add('Mode', s.mode); add('Mot de passe', s.password && (SES.admin ? 'Oui' : 'Oui, demande à l\'organisateur')); add('Note', s.note);
+  return f;
+}
+function playersLine(s) {
+  if (!s.max && !s.players) return null;
+  const t = s.max ? `${s.players} / ${s.max} joueurs` : plural(s.players, 'joueur');
+  return el('div', {}, el('div.small.num', { style: 'margin-bottom:4px;font-weight:800' }, t + (s.bots ? ` + ${plural(s.bots, 'bot')}` : '')), el('div.fill', {}, el('i', { style: `width:${Math.min(100, 100 * s.players / (s.max || 1))}%` })));
+}
+const addrOf = s => s.ip ? s.ip + (s.port ? ':' + s.port : '') : '';
+function address(s) { const a = addrOf(s); return a && el('div.addr.num', {}, el('span', {}, a), el('button.btn.mini', { 'data-k': 'copy', onclick: () => copy(a) }, 'Copier')); }
+const fileUrl = n => '/telecharger/' + encodeURIComponent(n);
+const fileList = l => el('ul.list', {}, l.map(f => el('li', {}, el('div.grow', { style: 'overflow-wrap:anywhere' }, el('b', {}, f.name), el('div.small.muted', {}, bytes(f.size) + (f.how ? '. ' + f.how : ''))), el('a.btn.mini', { href: fileUrl(f.name), download: f.name }, 'Télécharger'))));
+function publicCard(s) {
+  const f = S.files.find(x => x.game === s.game);
+  return el('article.card', {}, art(s), el('div.in', {}, el('h3', {}, s.name), facts(s), s.known ? playersLine(s) : null, s.list && el('div.small.muted', {}, s.list.join(', ')), address(s),
+    s.joinText && el('div.small.muted', {}, s.joinText), (s.join || f) && el('div.acts', {}, s.join && el('a.btn.main', { href: s.join }, 'Rejoindre avec Steam'), f && el('a.btn', { href: fileUrl(f.name), download: f.name, title: f.how }, 'Télécharger le jeu'))));
+}
+function login() {
+  const i = el('input', { type: 'password', autocomplete: 'current-password', required: true, 'aria-label': 'Code organisateur' });
+  const d = dialog('Espace organisateur', el('form', { onsubmit: act(async () => { await api('login', { code: i.value }); d.close(); location.hash = '#/'; boot(); }) }, el('label.field', {}, el('span', {}, 'Code organisateur'), i), el('div.foot', {}, el('button.btn', { type: 'button', onclick: () => d.close() }, 'Annuler'), el('button.btn.main', { type: 'submit' }, 'Entrer'))));
+  i.focus();
+}
+function codeForm(url, done, label) {
+  const a = el('input', { type: 'password', autocomplete: 'new-password', minlength: 6, maxlength: 64, required: true }), b = el('input', { type: 'password', autocomplete: 'new-password', required: true });
+  return el('form', { onsubmit: act(async () => { if (a.value !== b.value) throw new Error('Les deux codes sont différents'); await api(url, { code: a.value }); done(); }) },
+    el('div.form', {}, el('label.field', {}, el('span', {}, 'Code organisateur'), a, el('small', {}, '6 caractères ou plus')), el('label.field', {}, el('span', {}, 'Encore une fois'), b)), el('div.foot', {}, el('button.btn.main', { type: 'submit' }, label)));
+}
+function setup() {
+  const d = dialog('Bienvenue !', el('div', {}, el('p', {}, 'Choisis le code organisateur. Il permet de gérer les serveurs depuis n\'importe quel PC ou téléphone de la LAN. Les joueurs n\'en ont pas besoin.'), codeForm('setup', () => { d.close(); boot(); }, 'Commencer')));
+}
+
+// ---- cadre organisateur
+const NAV = [['', 'Serveurs', 'home'], ['jeux', 'Jeux', 'games'], ['fichiers', 'Fichiers', 'down'], ['mesures', 'Mesures', 'chart'], ['journal', 'Journal', 'log'], ['reglages', 'Réglages', 'gear']];
+let seenSeq = +(localStorage.getItem('vu') || 0);
+function shell() {
+  const app = $('#app'); app.textContent = '';
+  const side = el('nav.side', { 'aria-label': 'Menu' }, el('div.top'), NAV.map(([h, t, i]) => el('a.nav', { href: '#/' + h, 'data-h': h }, icon(i), t)), SES.site && el('a.nav.site', { href: 'http://localhost/lan-admin/' }, icon('site'), 'Sites et chat'), el('div.end', {}, el('button.btn.ghost', { onclick: act(async () => { await api('logout', {}); boot(); }) }, 'Se déconnecter')));
+  app.append(el('div.shell', {}, side, el('main', { id: 'main', tabindex: '-1' })));
+  route();
+}
+function route() {
+  if (!SES || !SES.admin) return;
+  const p = location.hash.replace(/^#\/?/, '').split('/');
+  const m = $('#main'); if (!m) return;
+  if (view && view.end) view.end();
+  m.textContent = '';
+  const top = p[0] === 'serveur' ? '' : p[0];
+  document.querySelectorAll('.nav').forEach(a => { const on = a.dataset.h === top; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  const pages = { '': homeView, serveur: serverView, jeux: gamesView, fichiers: filesView, mesures: metricsView, journal: eventsView, reglages: settingsView };
+  view = (pages[p[0]] || homeView)(m, p[1], p[2]) || {};
+  scrollTo(0, 0); update();
+}
+addEventListener('hashchange', route);
+function update() {
+  if (!S || !view) return;
+  const t = $('.side .top'); if (t && t.dataset.t !== S.title) { t.textContent = ''; t.append(brand(S.title)); t.dataset.t = S.title; }
+  if (SES.admin && S.alerts) {
+    const a = $('.nav[data-h=journal]'); let b = $('.badge', a);
+    const n = S.alerts.length + S.servers.filter(s => s.state === 'crashed' || s.state === 'silent').length;
+    if (n && !b) a.append(b = el('span.badge')); if (!n && b) b.remove(); else if (b) b.textContent = n;
+  }
+  if (view.update) view.update();
+}
+
+// ---- accueil
+function homeView(m) {
+  const cards = el('div.cards'), seen = new Map(), ports = el('div.ports'), alerts = el('div'), plate = el('small');
+  const sw = el('div.switch', { role: 'group', 'aria-label': 'Vue rapide des serveurs' }, el('div.plate', {}, 'ANNOEULAN', plate), ports);
+  const empty = el('div.panel.empty', { hidden: true }, el('h2', {}, 'Aucun serveur pour l\'instant'), el('p', {}, 'Cherche les jeux installés sur ce PC, puis crée ton premier serveur.'), el('a.btn.main', { href: '#/jeux' }, 'Choisir un jeu'));
+  m.append(el('div.head', {}, el('h1', {}, 'Serveurs'), el('button.btn', { onclick: messageDialog }, 'Message aux joueurs'), el('button.btn', { onclick: () => hostedDialog() }, 'Annoncer une partie'), el('a.btn.main', { href: '#/jeux' }, 'Nouveau serveur')), alerts, sw, cards, empty);
+  let pk = '';
+  return { update() {
+    const l = S.servers;
+    syncCards(cards, l, seen, adminCard); empty.hidden = l.length > 0; sw.hidden = !l.length;
+    const on = l.filter(s => s.state === 'running').length;
+    plate.textContent = `${on} en ligne · ${plural(l.reduce((n, s) => n + s.players, 0), 'joueur')}`;
+    const k = JSON.stringify([l.map(s => [s.id, s.state, s.name, s.players > 0]), S.alerts, S.firewall]);
+    if (k !== pk) {
+      pk = k; ports.textContent = '';
+      for (const s of l) ports.append(el('a.port', { class: `${s.state} ${s.state !== 'stopped' && s.state !== 'crashed' ? 'plug' : ''} ${s.players ? 'active' : ''}`, href: s.host ? null : '#/serveur/' + s.id, title: `${s.name} : ${STATES[s.state]}`, 'aria-label': `${s.name} : ${STATES[s.state]}` }, el('i'), el('span', {}, s.name.replace(/^AnnoeuLan /i, ''))));
+      alerts.textContent = ''; if (S.firewall) alerts.append(el('div.warnbox', {}, 'Le pare-feu de Windows peut cacher des serveurs aux autres PC. ', el('a', { href: '#/reglages' }, 'Régler le pare-feu'))); for (const a of S.alerts) alerts.append(el('div.warnbox', { role: 'alert' }, '⚠ ' + a));
+    }
+  } };
+}
+const isOn = s => ['running', 'starting', 'silent'].includes(s.state);
+async function doAct(s, a, value) { const r = await api(`servers/${s.id}/${a}`, { value }); clearTimeout(timer); tick(gen); return r; }
+function actions(s) {
+  const n = s.players; const sure = async (t, y) => !n || await confirmBox(t, `${plural(n, 'joueur')} en train de jouer sur « ${s.name} ».`, y, true);
+  if (s.state === 'stopping') return [el('button.btn', { disabled: true }, 'Arrêt…'), el('button.btn.danger', { 'data-k': 'kill', onclick: act(() => doAct(s, 'kill')) }, 'Forcer')];
+  if (isOn(s)) return [el('button.btn', { 'data-k': 'restart', onclick: act(async () => { if (await sure('Redémarrer ?', 'Redémarrer')) await doAct(s, 'restart'); }) }, 'Redémarrer'), el('button.btn.danger', { 'data-k': 'stop', onclick: act(async () => { if (await sure('Arrêter ?', 'Arrêter')) await doAct(s, 'stop'); }) }, 'Arrêter')];
+  return [el('button.btn.main', { 'data-k': 'start', onclick: act(() => doAct(s, 'start')) }, 'Démarrer')];
+}
+function adminCard(s) {
+  if (s.host) return el('article.card', {}, art(s), el('div.in', {}, el('h3', {}, s.name), facts(s), s.known ? playersLine(s) : null, address(s), el('div.acts', {}, el('button.btn', { onclick: () => hostedDialog(s) }, 'Modifier'), el('button.btn.danger', { onclick: act(async () => { await api('hosted/' + s.id, undefined, 'DELETE'); clearTimeout(timer); tick(gen); }) }, 'Retirer'))));
+  const href = '#/serveur/' + s.id;
+  return el('article.card', {}, art(s, href), el('div.in', {}, el('h3', {}, el('a', { href, 'data-k': 'name' }, s.name)), s.error && el('div.err', {}, s.error), facts(s), isOn(s) && s.known ? playersLine(s) : null,
+    isOn(s) && el('div.use.num', {}, el('span', {}, 'Processeur ', el('b', {}, nf(s.admin.cpu, 1) + ' %')), el('span', {}, 'Mémoire ', el('b', {}, bytes(s.admin.mem)))), address(s), el('div.acts', {}, actions(s))));
+}
+function messageDialog() {
+  const i = el('input', { value: S.message || '', maxlength: 200, placeholder: 'Tournoi à 21 h sur Teeworlds !' });
+  const d = dialog('Message aux joueurs', el('form', { onsubmit: act(async () => { await api('message', { message: i.value }); d.close(); toast(i.value ? 'Message affiché' : 'Message retiré'); }) }, el('label.field', {}, el('span', {}, 'Message'), i, el('small', {}, 'Affiché en haut de la page des joueurs. Vide : rien.')), el('div.foot', {}, el('button.btn', { type: 'button', onclick: () => d.close() }, 'Annuler'), el('button.btn.main', { type: 'submit' }, 'Afficher'))));
+}
+function hostedDialog(s, gid) {
+  const sel = el('select', {}, G.games.map(g => el('option', { value: g.id, selected: g.id === (s ? s.game : gid) }, g.name)));
+  const f = { host: el('input', { value: s ? s.host : '', required: true, maxlength: 40 }), name: el('input', { value: s ? s.name : '', maxlength: 60 }), addr: el('input', { value: s ? s.ip : '', placeholder: '169.254.1.20' }), port: el('input', { type: 'number', value: s && s.port || '', min: 1, max: 65535 }), note: el('input', { value: s && s.note || '', maxlength: 150 }) }, pw = el('input', { type: 'checkbox', checked: !!(s && s.password) });
+  const fd = (l, i, h) => el('label.field', {}, el('span', {}, l), i, h && el('small', {}, h));
+  const d = dialog(s ? 'Modifier l\'annonce' : 'Annoncer une partie', el('form', { onsubmit: act(async () => { await api('hosted', { id: s ? s.id : '', game: sel.value, host: f.host.value, name: f.name.value, addr: f.addr.value, port: +f.port.value || 0, note: f.note.value, password: pw.checked }); d.close(); location.hash = '#/'; clearTimeout(timer); tick(gen); }) },
+    el('p.muted', {}, 'Pour une partie qu\'un joueur héberge depuis son jeu.'), el('div.form', {}, fd('Jeu', sel), fd('Hébergée par', f.host), fd('Nom de la partie', f.name, 'Vide : le nom du jeu'), fd('Adresse du PC', f.addr, 'Facultatif'), fd('Port', f.port, 'Facultatif'), fd('Note', f.note, 'Exemple : version 1.0, équipes de 4'), el('label.check', {}, pw, 'Mot de passe')),
+    el('div.foot', {}, el('button.btn', { type: 'button', onclick: () => d.close() }, 'Annuler'), el('button.btn.main', { type: 'submit' }, s ? 'Enregistrer' : 'Annoncer'))), true);
+}
+
+// ---- page d'un serveur
+function serverView(m, id, tab) {
+  tab = tab || 'partie';
+  const tabs = [['partie', 'Partie'], ['reglages', 'Réglages'], ['mesures', 'Mesures']];
+  const title = el('h1'), pill = el('span.pill'), acts = el('div.row'), err = el('div'), box = el('div');
+  m.append(el('div.head', {}, el('div', {}, el('a.small', { href: '#/' }, '← Serveurs'), el('div.row', {}, title, pill)), acts), err, el('div.tabs', {}, tabs.map(([k, t]) => el('a', { href: `#/serveur/${id}/${k}`, class: k === tab ? 'on' : '', 'aria-current': k === tab ? 'page' : null }, t))), box);
+  let inner = null, key = '';
+  return {
+    end() { inner && inner.end && inner.end(); },
+    update() {
+      const s = byId(id);
+      if (!s) { m.textContent = ''; m.append(el('div.panel.empty', {}, el('h2', {}, 'Ce serveur n\'existe plus'), el('a.btn', { href: '#/' }, 'Retour'))); if (inner && inner.end) inner.end(); view = { update() { if (byId(id)) route(); } }; return; }
+      title.textContent = s.name; pill.className = 'pill ' + s.state; pill.textContent = STATES[s.state];
+      const k = JSON.stringify([s.state, s.error, s.name, s.players]);
+      if (k !== key) { key = k; acts.textContent = ''; acts.append(...actions(s)); err.textContent = ''; if (s.error) err.append(el('div.warnbox', { role: 'alert' }, s.error)); }
+      if (!inner) inner = { partie: playTab, reglages: settingsTab, mesures: metricsTab }[tab](box, s, id) || {};
+      if (inner.update) inner.update(s);
+    }
+  };
+}
+function playTab(box, s0, id) {
+  const g = game(s0.game) || { cmd: {} };
+  const info = el('div'), plist = el('div'), con = el('pre.console', { tabindex: '0', role: 'log', 'aria-label': 'Console' }), dead = { v: false };
+  const inp = el('input', { placeholder: g.control ? 'Commande du serveur' : '', 'aria-label': 'Commande', autocomplete: 'off', spellcheck: 'false' }), hist = []; let hi = 0;
+  const say = el('input', { placeholder: 'Message aux joueurs dans le jeu', maxlength: 150, 'aria-label': 'Message' });
+  const put = (t, c) => { const bottom = con.scrollHeight - con.scrollTop - con.clientHeight < 40; con.append(c ? el('span', { class: c }, t) : t); while (con.childNodes.length > 600) con.firstChild.remove(); if (bottom) con.scrollTop = con.scrollHeight; };
+  const form = g.control && el('form.row', { onsubmit: act(async () => { const v = inp.value.trim(); if (!v) return; hist.push(v); hi = hist.length; inp.value = ''; put('> ' + v + '\n', 'you'); const r = await api(`servers/${id}/command`, { value: v }); if (r.output) put(r.output.replace(/\n*$/, '\n')); con.scrollTop = con.scrollHeight; inp.focus(); }) }, el('div.grow', {}, inp), el('button.btn', { type: 'submit' }, 'Envoyer'));
+  inp.addEventListener('keydown', e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); hi = Math.max(0, Math.min(hist.length, hi + (e.key === 'ArrowUp' ? -1 : 1))); inp.value = hist[hi] || ''; } });
+  const mapSet = (g.settings || []).find(x => x.key === 'map'), mapSel = el('select', { 'aria-label': 'Carte' });
+  const right = el('div', {}, el('section.panel', {}, el('h2', {}, 'En ce moment'), info), el('section.panel', {}, el('h2', {}, 'Joueurs'), plist));
+  const quick = el('div', {}, mapSet && el('div.row', { style: 'margin-bottom:10px' }, el('div.grow', {}, mapSel), el('button.btn', { onclick: act(async () => { const s = byId(id); if (!g.cmd.map && isOn(s) && !await confirmBox('Changer de carte ?', 'Ce jeu doit redémarrer pour changer de carte.', 'Redémarrer')) return; if (isOn(s)) { const r = await doAct(s, 'map', mapSel.value); toast(r.output && !g.cmd.map ? r.output : 'Carte : ' + mapSel.value); } else toast('Démarre d\'abord le serveur', 'warn'); }) }, 'Changer de carte')),
+    g.cmd.say && el('form.row', { onsubmit: act(async () => { if (!say.value.trim()) return; await api(`servers/${id}/say`, { value: say.value }); say.value = ''; toast('Message envoyé'); }) }, el('div.grow', {}, say), el('button.btn', { type: 'submit' }, 'Envoyer')),
+    g.actions && el('div.row', { style: 'margin-top:10px' }, g.actions.map(a => el('button.btn', { onclick: act(async () => { await api(`servers/${id}/command`, { value: a.cmd }); toast(a.label); }) }, a.label))),
+    g.links && el('div.row', { style: 'margin-top:10px' }, g.links.map(l => el('button.btn', { onclick: act(async () => { const c = await api('servers/' + id); window.open(`http://${S.ip}:${c.ports[l.port]}/`, '_blank', 'noopener'); }) }, l.label))));
+  box.append(el('div.two', {}, el('div', {}, quick.childNodes.length ? el('section.panel', {}, el('h2', {}, 'Actions'), quick) : null, el('section.panel', {}, el('h2', {}, 'Console'), con, form, !g.control && el('p.small.muted', {}, 'Ce jeu n\'accepte pas de commandes depuis le panneau.'))), right));
+  if (mapSet) api(`options?game=${g.id}&install=${encodeURIComponent(s0.admin.install)}`).then(o => { for (const x of o.maps) mapSel.append(el('option', { value: x, selected: x === byId(id).map }, x)); }).catch(() => {});
+  let pos = '', key = '', t;
+  (async function loop() {
+    if (dead.v) return;
+    try {
+      const r = await api(`servers/${id}/log?pos=${pos}&key=${encodeURIComponent(key)}`);
+      if (dead.v) return;
+      if (r.reset) con.textContent = ''; if (r.text) put(r.text); pos = r.pos; key = r.key;
+      if (!con.textContent && !con.dataset.e) { con.dataset.e = 1; }
+      con.classList.toggle('muted', !con.textContent);
+    } catch { }
+    t = setTimeout(loop, document.hidden ? 5000 : 1000);
+  })();
+  let pt; const kickable = !!g.cmd.kick;
+  (async function loop() {
+    if (dead.v) return;
+    const s = byId(id);
+    if (s && s.state === 'running' && s.known) {
+      try {
+        const l = await api(`servers/${id}/players`); if (dead.v) return;
+        const k = JSON.stringify(l); if (k !== plist.dataset.k) {
+          plist.dataset.k = k; plist.textContent = '';
+          if (!l.length) plist.append(el('p.muted', {}, 'Personne pour l\'instant.'));
+          else plist.append(el('div.scroll', {}, el('table', {}, el('tr', {}, el('th', {}, 'Nom'), el('th.num', {}, 'Score'), kickable && el('th')), l.map(p => el('tr', {}, el('td', {}, p.name || '(sans nom)', p.bot && el('span.muted', {}, ' (bot)')), el('td.num', {}, p.score ?? ''), kickable && el('td.num', {}, p.kick && el('button.btn.mini.danger', { onclick: act(async () => { if (await confirmBox('Exclure ?', `${p.name} va être sorti de la partie.`, 'Exclure', true)) { await api(`servers/${id}/kick`, { value: p.id }); toast(p.name + ' exclu'); } }) }, 'Exclure')))))));
+        }
+      } catch { }
+    } else { plist.dataset.k = ''; plist.textContent = ''; plist.append(el('p.muted', {}, s && !s.known && isOn(s) ? 'Ce jeu ne donne pas la liste des joueurs.' : 'Le serveur est arrêté.')); }
+    pt = setTimeout(loop, 4000);
+  })();
+  let ik = '';
+  return { end() { dead.v = true; clearTimeout(t); clearTimeout(pt); }, update(s) {
+    const k = JSON.stringify(s); if (k === ik) return; ik = k; info.textContent = '';
+    const f = facts(s); const add = (a, b) => f.append(el('dt', {}, a), el('dd', {}, b));
+    if (isOn(s)) { add('Lancé depuis', ago(S.now - s.since)); add('Processeur', nf(s.admin.cpu, 1) + ' %'); add('Mémoire', bytes(s.admin.mem)); }
+    if (s.admin.restarts) add('Relances', String(s.admin.restarts));
+    info.append(el('div', { style: 'display:grid;gap:12px' }, f, isOn(s) && s.known ? playersLine(s) : null, address(s), s.joinText && el('div.small.muted', {}, s.joinText)));
+  } };
+}
+
+// Formulaire commun : création et réglages
+function mapsField(st, all, val) {
+  let chosen = [...val]; const left = el('ul'), right = el('ul'), q = el('input', { placeholder: 'Chercher une carte', 'aria-label': 'Chercher une carte' });
+  const draw = () => {
+    left.textContent = right.textContent = ''; const f = q.value.toLowerCase();
+    for (const x of all.filter(x => !chosen.includes(x) && x.toLowerCase().includes(f)).slice(0, 400)) left.append(el('li', {}, el('button.grow', { type: 'button', title: 'Ajouter', onclick: () => { chosen.push(x); draw(); } }, '+ ' + x)));
+    chosen.forEach((x, i) => right.append(el('li', {}, el('span.grow', {}, `${i + 1}. ${x}`), el('button', { type: 'button', 'aria-label': 'Monter ' + x, disabled: !i, onclick: () => { chosen.splice(i - 1, 0, chosen.splice(i, 1)[0]); draw(); } }, '↑'), el('button', { type: 'button', 'aria-label': 'Retirer ' + x, onclick: () => { chosen.splice(i, 1); draw(); } }, '✕'))));
+  };
+  q.addEventListener('input', draw); draw();
+  return { node: el('div.field.wide', {}, el('div.lab', {}, st.label), el('div.maps', {}, el('div', {}, q, el('div', { style: 'height:6px' }), left), el('div', {}, el('div.cap', {}, 'Ordre de passage'), right)), st.help && el('small', {}, st.help)), get: () => chosen };
+}
+async function serverForm(g, cur, install, onsave, label) {
+  const o = await api(`options?game=${g.id}&install=${encodeURIComponent(install.value)}`), get = {}, simple = el('div.form'), adv = el('div.form'), loc = SES.local;
+  const lab = (st, i) => el('label.field', {}, el('span', {}, st.label), i, st.help && el('small', {}, st.help));
+  for (const st of g.settings || []) {
+    const v = cur.settings && st.key in cur.settings ? cur.settings[st.key] : st.default, off = st.local && !loc; let n, i;
+    if (st.type === 'bool') { i = el('input', { type: 'checkbox', checked: !!v, disabled: off }); n = el('label.field.check', {}, i, el('span', { style: 'margin:0' }, st.label, st.help && el('small', {}, st.help))); get[st.key] = () => i.checked; }
+    else if (st.type === 'maps') { const f = mapsField(st, o.maps, v || []); n = f.node; get[st.key] = f.get; }
+    else if (st.type === 'select' || st.type === 'map') {
+      const l = st.type === 'map' ? o.maps.map(x => ({ v: x, label: x })) : [...st.options, ...(o.scan[st.key] || [])];
+      let val = String(v); if (!l.some(x => x.v === val)) { const same = l.find(x => x.v.toLowerCase() === val.toLowerCase()); if (same) val = same.v; else if (cur.id && st.type === 'map') l.unshift({ v: val, label: val }); }
+      i = el('select', { disabled: off }, l.map(x => el('option', { value: x.v, selected: x.v === val }, x.label))); n = lab(st, i); get[st.key] = () => i.value;
+    }
+    else if (st.type === 'int') { i = el('input', { type: 'number', value: v, min: st.min, max: st.max || null, required: true, disabled: off }); n = lab(st, i); get[st.key] = () => +i.value; }
+    else if (st.type === 'area') { i = el('textarea', { value: v || '', disabled: off, spellcheck: 'false' }); n = lab(st, i); n.classList.add('wide'); get[st.key] = () => i.value; }
+    else { i = el('input', { type: 'text', value: v || '', maxlength: st.type === 'password' ? 30 : st.max || 300, disabled: off, autocomplete: 'off' }); n = lab(st, i); get[st.key] = () => i.value; }
+    if (off) n.append(el('small', {}, 'Modifiable sur le PC serveur seulement.'));
+    (st.advanced ? adv : simple).append(n);
+  }
+  const ports = {}; const pv = cur.id ? cur.ports : o.ports;
+  for (const p of g.ports) { if (p.offset || p.fixed) continue; const i = el('input', { type: 'number', value: pv[p.key], min: 1024, max: 65500, required: true }); ports[p.key] = i; (p.advanced ? adv : simple).append(lab({ label: p.label, help: p.default === pv[p.key] ? '' : `Habituel : ${p.default}` }, i)); }
+  const chk = (t, h, v) => { const i = el('input', { type: 'checkbox', checked: v }); return [i, el('label.field.check', {}, i, el('span', { style: 'margin:0' }, t, el('small', {}, h)))]; };
+  const [pub, n1] = chk('Visible par les joueurs', 'Sur la page d\'accueil, quand il est lancé.', cur.public ?? true), [ar, n2] = chk('Relancer après une panne', 'Il s\'arrête d\'insister après 5 pannes en 10 minutes.', cur.autoRestart ?? true), [as, n3] = chk('Démarrer avec le panneau', 'Se lance tout seul à l\'ouverture.', cur.autoStart ?? false), [win, n4] = chk('Montrer la fenêtre du serveur', 'Sur le PC serveur. Utile pour comprendre une panne.', cur.window ?? false);
+  const args = el('input', { value: cur.args || '', disabled: !loc, autocomplete: 'off', spellcheck: 'false' });
+  if (g.console && !g.visible) adv.append(n4); const an = lab({ label: 'Options de lancement en plus', help: loc ? 'Ajoutées à la fin de la ligne de commande.' : 'Modifiable sur le PC serveur seulement.' }, args); an.classList.add('wide'); adv.append(an);
+  const form = el('form', { onsubmit: act(async () => {
+    const st = {}; for (const k in get) st[k] = get[k](); const pp = {}; for (const k in ports) pp[k] = +ports[k].value;
+    await onsave({ game: g.id, install: install.value, settings: st, ports: pp, public: pub.checked, autoRestart: ar.checked, autoStart: as.checked, window: win.checked, args: args.value });
+  }) }, simple, el('div.form', { style: 'margin-top:20px' }, n1, n2, n3), el('details', {}, el('summary', {}, 'Réglages avancés'), adv), el('div.foot', {}, el('button.btn.main', { type: 'submit' }, label)));
+  form.addEventListener('invalid', e => { const d = e.target.closest('details'); if (d) d.open = true; }, true);
+  return form;
+}
+function settingsTab(box, s, id) {
+  const g = game(s.game);
+  if (!g) { box.append(el('div.warnbox', {}, 'La fiche de ce jeu n\'existe plus.')); return; }
+  (async () => {
+    const cur = await api('servers/' + id);
+    const install = el('select', { 'aria-label': 'Dossier du jeu' }, [...new Set([cur.install, ...g.installs])].map(d => el('option', { value: d, selected: d === cur.install }, d)));
+    const form = await serverForm(g, cur, install, async v => {
+      const r = await api('servers/' + id, v); clearTimeout(timer); tick(gen);
+      if (r.restart) { if (await confirmBox('Enregistré', 'Certains réglages demandent un redémarrage du serveur. Redémarrer maintenant ?', 'Redémarrer')) await doAct({ id }, 'restart'); } else toast('Enregistré');
+    }, 'Enregistrer');
+    box.append(notes(g), el('section.panel', {}, form), el('section.panel', {}, el('h2', {}, 'Dossier du jeu'), el('div.row', {}, el('div.grow', {}, install), SES.local && el('button.btn', { onclick: act(() => api('local/open', { id })) }, 'Ouvrir')), el('div.foot', {}, el('button.btn.danger', { onclick: act(async () => { if (await confirmBox('Supprimer ce serveur ?', 'Il disparaît du panneau. Le jeu et ses fichiers restent sur le disque.', 'Supprimer', true)) { await api('servers/' + id, undefined, 'DELETE'); location.hash = '#/'; clearTimeout(timer); tick(gen); toast('Serveur supprimé'); } }) }, 'Supprimer ce serveur'))));
+  })().catch(e => toast(e.message, 'bad'));
+}
+function notes(g) {
+  const l = [...(g.notes || [])]; if (g.level && g.level !== 'tested') l.unshift(LEVELS[g.level][1]);
+  return l.length ? el('div.warnbox', {}, l.map(x => el('div', {}, x))) : '';
+}
+
+// ---- catalogue
+function gamesView(m, gid) {
+  let filter = 'dedicated'; const q = el('input.search', { type: 'search', placeholder: 'Chercher un jeu', 'aria-label': 'Chercher un jeu' }), grid = el('div.games'), chips = el('div.chips'), scan = el('div');
+  const F = [['dedicated', 'Serveur dédié'], ['ready', 'Installés'], ['host', 'Hébergés par un joueur'], ['all', 'Tous']];
+  const pass = g => filter === 'all' || (filter === 'ready' ? g.installs.length > 0 : g.kind === filter);
+  const draw = () => {
+    chips.textContent = ''; for (const [k, t] of F) { const f = filter; filter = k; const n = G.games.filter(pass).length; filter = f; chips.append(el('button.btn', { 'aria-pressed': String(k === filter), onclick: () => { filter = k; draw(); } }, `${t} (${n})`)); }
+    grid.textContent = ''; const s = q.value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const l = G.games.filter(g => pass(g) && g.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(s));
+    for (const g of l) grid.append(el('button.game', { onclick: () => gameDialog(g) }, el('div.pic', { style: g.img ? `background-image:url(/img/${g.id}.jpg)` : '' }, g.img ? null : g.name), el('div.t', {}, el('b', {}, g.name), g.kind === 'host' ? el('span.tag', {}, 'Hébergé par un joueur') : g.installs.length ? el('span.tag.ok', {}, 'Installé') : el('span.tag.y', {}, 'À fournir'), ' ', g.kind === 'dedicated' && el('span.tag', { title: LEVELS[g.level || 'check'][1] }, LEVELS[g.level || 'check'][0]), g.net && g.net !== 'yes' && el('span.tag', { title: g.netNote || NETS[g.net][1] }, NETS[g.net][0]))));
+    if (!l.length) grid.append(el('p.muted', {}, filter === 'ready' ? 'Aucun jeu trouvé pour l\'instant : lance la recherche sur le PC serveur.' : 'Aucun jeu.'));
+  };
+  q.addEventListener('input', draw);
+  m.append(el('div.head', {}, el('h1', {}, 'Jeux'), SES.local && el('button.btn.main', { onclick: scanDialog }, 'Chercher les jeux sur ce PC')), SES.local ? '' : el('div.warnbox', {}, 'Pour ajouter un dossier de jeu, ouvre le panneau sur le PC serveur.'), G.errors.length ? el('div.warnbox', {}, G.errors.map(x => el('div', {}, x))) : '', el('div.row', { style: 'margin-bottom:16px' }, el('div.grow', {}, chips), q), grid, scan);
+  draw(); refreshGames = async () => { await loadGames(); draw(); };
+  if (gid && game(gid)) gameDialog(game(gid));
+  return { end() { refreshGames = loadGames; } };
+}
+let refreshGames = loadGames;
+async function gameDialog(g) {
+  const box = el('div'); const d = dialog(g.name, box, true);
+  const draw = async () => {
+    g = game(g.id); let zips = [];
+    if (SES.local && g.kind === 'dedicated' && !g.installs.length) try { zips = (await api('share')).games.find(x => x.id === g.id).zips || []; } catch (e) { toast(e.message, 'bad'); }
+    box.textContent = '';
+    if (g.about) box.append(el('p', {}, g.about));
+    if (g.net) box.append(el('p', {}, el('b', {}, NETS[g.net][0] + '. '), g.netNote || NETS[g.net][1]));
+    if (g.kind === 'host') { box.append(el('p', {}, 'Ce jeu n\'a pas de serveur dédié utilisable : un joueur crée la partie depuis son jeu. Tu peux l\'annoncer pour que tout le monde voie qui héberge et à quelle adresse.'), el('div.foot', {}, el('button.btn', { onclick: () => d.close() }, 'Fermer'), el('button.btn.main', { onclick: () => { d.close(); hostedDialog(null, g.id); } }, 'Annoncer une partie'))); return; }
+    box.append(notes(g));
+    const add = async dir => { await api('local/install', { game: g.id, dir }); await refreshGames(); toast('Dossier ajouté'); draw(); };
+    const tools = SES.local && el('div.row', {}, el('button.btn', { class: g.installs.length ? '' : 'main', onclick: () => folderDialog('Dossier de ' + g.name, add) }, 'Choisir le dossier'), el('button.btn', { onclick: () => folderDialog('Zip de ' + g.name, async zip => { await api('local/prepare', { game: g.id, zip }); prepDialog(g, draw); }, true) }, 'Choisir un zip'));
+    if (!g.installs.length) { box.append(el('h3', {}, 'Où est le jeu ?'), el('p', {}, g.install), el('p.small.muted', {}, 'Fichier recherché : ' + g.exe.slice(0, 3).join(' ou ')), zips.map(z => el('div.row', { style: 'margin:12px 0' }, el('div.grow', { style: 'overflow-wrap:anywhere' }, el('b', {}, 'Trouvé : ' + z.name), el('div.small.muted', {}, z.path)), el('button.btn.main', { onclick: act(async () => { await api('local/prepare', { game: g.id, zip: z.path }); prepDialog(g, draw); }) }, 'Préparer le serveur'))), tools || el('p', {}, 'Ajoute son dossier ou son zip depuis le PC serveur.')); return; }
+    const install = el('select', { onchange: () => load() }, g.installs.map(x => el('option', { value: x }, x))), fb = el('div');
+    const load = async () => { fb.textContent = ''; try { fb.append(await serverForm(g, {}, install, async v => { const r = await api('servers', v); d.close(); clearTimeout(timer); await tick(gen); location.hash = '#/serveur/' + r.id; toast('Serveur créé'); }, 'Créer le serveur')); } catch (e) { toast(e.message, 'bad'); } };
+    box.append(el('label.field', { style: 'margin-bottom:18px' }, el('span', {}, 'Dossier du jeu'), install), fb);
+    if (tools) { tools.append(el('button.btn.ghost', { onclick: act(async () => { await api('local/install', { game: g.id, dir: install.value }, 'DELETE'); await refreshGames(); draw(); }) }, 'Oublier ce dossier')); box.append(el('details', {}, el('summary', {}, 'Autres dossiers'), tools)); }
+    await load();
+  };
+  draw();
+}
+function folderDialog(title, done, zip) { // zip : on choisit un fichier .zip au lieu d'un dossier
+  const list = el('ul.list'), cur = el('input', { 'aria-label': 'Dossier', spellcheck: 'false' }), box = el('div', {}, el('form.row', { onsubmit: act(() => go(cur.value)) }, el('div.grow', {}, cur), el('button.btn', { type: 'submit' }, 'Aller')), el('div.scroll', { style: 'margin-top:10px;height:320px' }, list));
+  let nb = 0;
+  const go = async p => { const n = ++nb, was = cur.value, r = await api('local/folders?path=' + encodeURIComponent(p)); if (n !== nb || cur.value !== was) return; cur.value = r.path; list.textContent = ''; if (r.path) list.append(el('li', {}, el('button.btn.ghost.mini', { onclick: act(() => go(r.up)) }, '↑ Dossier au-dessus'))); for (const x of r.dirs) list.append(el('li', {}, el('button.btn.ghost.mini', { onclick: act(() => go(x)) }, r.path ? x.split(/[\\/]/).filter(Boolean).pop() : x))); if (zip) for (const x of r.zips) list.append(el('li', {}, el('div.grow', { style: 'overflow-wrap:anywhere' }, x.split(/[\\/]/).pop()), el('button.btn.mini.main', { onclick: act(async () => { await done(x); d.close(); }) }, 'Choisir'))); if (zip && r.path && !r.dirs.length && !r.zips.length) list.append(el('li.muted', {}, 'Aucun zip ici.')); };
+  const d = dialog(title, box); box.append(el('div.foot', {}, el('button.btn', { onclick: () => d.close() }, 'Annuler'), !zip && el('button.btn.main', { onclick: act(async () => { if (!cur.value) throw new Error('Ouvre d\'abord un dossier'); await done(cur.value); d.close(); }) }, 'Choisir ce dossier')));
+  go('').catch(e => toast(e.message, 'bad'));
+}
+function scanDialog() {
+  const txt = el('p'), list = el('ul.list'), foot = el('div.foot'); let dead = false;
+  const d = dialog('Recherche des jeux', el('div', {}, txt, el('div.scroll', {}, list), foot)); d.onend = () => { dead = true; refreshGames(); };
+  const run = async (start) => {
+    try {
+      if (start) { const r = await api('local/scan'); if (!r.running) await api('local/scan', {}); }
+      const r = await api('local/scan'); if (dead) return;
+      txt.textContent = r.running ? `${nf(r.seen)} dossiers vus. ${r.dir}` : `Terminé : ${plural(r.found.filter(f => !f.zip).length, 'dossier')} et ${plural(r.found.filter(f => f.zip).length, 'zip')} de jeu. Les zips se préparent dans la page Fichiers.`; txt.style.overflowWrap = 'anywhere';
+      list.textContent = ''; for (const f of r.found) list.append(el('li', {}, el('div.grow', {}, el('b', {}, (game(f.game) || {}).name), el('div.small.muted', {}, f.dir)), f.zip && el('span.tag', {}, 'zip')));
+      foot.textContent = ''; foot.append(r.running ? el('button.btn', { onclick: act(() => api('local/scan', { stop: true })) }, 'Arrêter') : el('button.btn.main', { onclick: () => d.close() }, 'Fermer'));
+      if (r.running) setTimeout(run, 500);
+    } catch (e) { toast(e.message, 'bad'); }
+  }; run(true);
+}
+const prepLine = r => el('div', { role: 'status', style: 'margin:12px 0' }, `${(game(r.game) || {}).name || ''} : ${r.step.toLowerCase()}${r.total ? `, ${bytes(r.got)} sur ${bytes(r.total)}` : ''}`, el('div.fill', { style: 'margin-top:8px' }, el('i', { style: `width:${r.total ? Math.min(100, r.got / r.total * 100) : 0}%` })));
+function prepDialog(g, done) {
+  const t = el('div'), foot = el('div.foot'); let dead = false;
+  const d = dialog('Préparation de ' + g.name, el('div', {}, t, foot)); d.onend = () => { dead = true; };
+  (async function run() {
+    try {
+      const r = await api('share'); if (dead) return; const x = r.games.find(y => y.id === g.id); t.textContent = ''; foot.textContent = '';
+      if (r.running) { t.append(prepLine(r)); foot.append(el('button.btn.danger', { onclick: act(() => api('local/prepare', { stop: true })) }, 'Arrêter')); setTimeout(run, 700); return; }
+      await refreshGames(); if (x.state === 'ready') { d.close(); toast('Serveur prêt'); } else { t.append(el('p', {}, x.error || 'Préparation arrêtée.')); foot.append(el('button.btn.main', { onclick: () => d.close() }, 'Fermer')); } done();
+    } catch (e) { toast(e.message, 'bad'); if (!dead) setTimeout(run, 3000); }
+  })();
+}
+
+// ---- téléchargements
+function filesView(m) {
+  const box = el('div'); let dead = false, t = 0, key = '';
+  m.append(el('div.head', {}, el('h1', {}, 'Fichiers')), box);
+  const FS = { missing: ['À fournir', 'y'], zip: ['Zip trouvé', 'y'], ready: ['Serveur prêt', 'ok'] };
+  const load = async () => {
+    clearTimeout(t); const r = await api('share'); if (dead) return;
+    t = setTimeout(() => load().catch(() => { t = setTimeout(() => load().catch(() => {}), 5000); }), r.running ? 1000 : 6000);
+    const k = JSON.stringify(r); if (k === key) return; const was = document.activeElement && document.activeElement.dataset.k; key = k; const open = !!box.querySelector('details[open]'); box.textContent = '';
+    const got = r.games.filter(g => g.state !== 'missing'), lack = r.games.filter(g => g.state === 'missing'), todo = got.filter(g => g.state === 'zip').length;
+    box.append(el('section.panel', {}, el('h2', {}, 'Serveurs prêts à jouer'), el('p', {}, 'Mets tes zips de jeux dans le dossier ci-dessous, ou n\'importe où sur un disque puis lance la recherche. Le panneau reconnaît le jeu et prépare son serveur. Tout reste sur ce PC, sans internet.'),
+      r.running && prepLine(r),
+      got.length ? el('ul.list', {}, got.map(g => el('li', {}, el('div.grow', { style: 'overflow-wrap:anywhere' }, el('b', {}, g.name), g.zips && el('div.small.muted', {}, g.zips.map(z => z.name).join(', ')), g.error && el('div.small', { style: 'color:#ffb3b3' }, g.error)), el('span.tag', { class: FS[g.state][1] }, FS[g.state][0])))) : el('p.muted', {}, 'Aucun jeu trouvé pour l\'instant.'),
+      SES.local ? el('div.row', { style: 'margin-top:14px' }, r.running ? el('button.btn.danger', { 'data-k': 'stop', onclick: act(async () => { await api('local/prepare', { stop: true }); await load(); }) }, 'Arrêter') : [todo ? el('button.btn.main', { 'data-k': 'get', onclick: act(async () => { await api('local/prepare', {}); await load(); }) }, `Préparer ${plural(todo, 'serveur')}`) : null, el('button.btn', { 'data-k': 'scan', class: got.length ? '' : 'main', onclick: scanDialog }, 'Chercher sur les disques')]) : el('p.small.muted', {}, 'La préparation se lance sur le PC serveur.'),
+      lack.length > 0 && el('details', { open, style: 'margin-top:14px' }, el('summary', {}, `Jeux à fournir (${lack.length})`), el('ul.list', {}, lack.map(g => el('li', {}, el('div.grow', {}, el('b', {}, g.name), el('div.small.muted', {}, g.need)), el('span.tag', { class: FS.missing[1] }, FS.missing[0])))))),
+      el('section.panel', {}, el('h2', {}, 'Fichiers proposés aux joueurs'), el('p', {}, 'Tout fichier posé dans ce dossier peut être téléchargé par les joueurs : cartes, mods, correctifs, jeux libres. Pour un jeu payant, chaque joueur doit avoir le sien.'), el('div.addr', {}, el('span', { style: 'overflow-wrap:anywhere' }, r.dir)),
+        SES.local && el('div.row', { style: 'margin:12px 0' }, el('button.btn', { 'data-k': 'open', onclick: act(() => api('local/share', { open: true })) }, 'Ouvrir le dossier'), el('button.btn', { 'data-k': 'dir', onclick: () => folderDialog('Dossier des téléchargements', async dir => { await api('local/share', { dir }); toast('Dossier changé'); await load(); }) }, 'Changer de dossier')),
+        r.files.length ? fileList(r.files) : el('p.muted', {}, 'Le dossier est vide.')));
+    if (was) { const f = box.querySelector(`[data-k="${was}"]`); if (f) f.focus(); }
+    if (!r.running && G && r.games.some(g => g.state === 'ready' && !(game(g.id) || { installs: [1] }).installs.length)) loadGames();
+  };
+  load().catch(e => toast(e.message, 'bad'));
+  return { end() { dead = true; clearTimeout(t); } };
+}
+
+// ---- mesures
+// Une courbe par graphique (deux pour le réseau), repère au survol et au clavier, tableau disponible.
+function chart(title, series, opt = {}) {
+  const box = el('div.chart'), tb = el('div.scroll', { hidden: true }), btn = el('button.btn.mini.ghost', { 'aria-pressed': 'false', onclick: () => { tb.hidden = !tb.hidden; box.hidden = !tb.hidden; btn.textContent = tb.hidden ? 'Tableau' : 'Courbe'; draw(); } }, 'Tableau');
+  const node = el('section.panel', {}, el('div.row', { style: 'margin-bottom:8px' }, el('h3.grow', {}, title), btn), series.length > 1 && el('div.legend', {}, series.map(s => el('span', {}, el('i', { style: 'background:' + s.color }), s.label))), box, tb);
+  let pts = [], step = 2, at = -1; const fmt = opt.fmt || (x => nf(x)); const time = (t, s) => new Date(t * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: s ? '2-digit' : undefined });
+  const nice = m => { const p = Math.pow(10, Math.floor(Math.log10(m))); return [1, 2, 4, 5, 10].map(x => x * p).find(x => x >= m); };
+  function draw() {
+    if (!tb.hidden) { const every = Math.max(1, Math.ceil(pts.length / 120)); tb.textContent = ''; tb.append(el('table', {}, el('tr', {}, el('th', {}, 'Heure'), series.map(s => el('th.num', {}, s.label))), pts.filter((_, i) => (pts.length - 1 - i) % every === 0).reverse().map(p => el('tr', {}, el('td', {}, time(p.t, step < 10)), series.map(s => el('td.num', {}, fmt(p.v[s.key] || 0))))))); return; }
+    const W = Math.max(260, box.clientWidth || 460), H = 190, L = 58, R = 10, T = 12, B = 24; box.textContent = '';
+    if (pts.length < 2) { box.append(el('p.muted', { style: 'height:190px;display:grid;place-items:center;margin:0' }, 'Les mesures arrivent…')); return; }
+    const max = opt.max || nice(Math.max(opt.min || 1, ...pts.flatMap(p => series.map(s => p.v[s.key] || 0)))), t0 = pts[0].t, t1 = pts[pts.length - 1].t, x = t => L + (W - L - R) * (t - t0) / Math.max(1, t1 - t0), y = v => H - B - (H - B - T) * Math.min(v, max) / max;
+    const g = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', tabindex: '0', 'aria-label': `${title}. Dernière valeur : ${series.map(s => fmt(pts[pts.length - 1].v[s.key] || 0)).join(', ')}` });
+    for (const f of [0, .5, 1]) { const Y = y(max * f); g.append(svg('line', { x1: L, x2: W - R, y1: Y, y2: Y, stroke: '#2a4a73', 'stroke-width': 1 }), svg('text', { x: L - 8, y: Y + 4, 'text-anchor': 'end' }, fmt(max * f))); }
+    const secs = t1 - t0 < 240;
+    for (const f of [0, .5, 1]) g.append(svg('text', { x: L + (W - L - R) * f, y: H - 5, 'text-anchor': ['start', 'middle', 'end'][f * 2] }, time(t0 + (t1 - t0) * f, secs)));
+    for (const s of series) { let d = '', prev = null; for (const p of pts) { d += (prev === null || p.t - prev > step * 4 ? 'M' : 'L') + x(p.t).toFixed(1) + ' ' + y(p.v[s.key] || 0).toFixed(1); prev = p.t; } g.append(svg('path', { d, fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' })); }
+    const cross = svg('g', { visibility: 'hidden' }), tip = el('div.tip', { hidden: true }); g.append(cross);
+    const show = i => {
+      at = i; const p = pts[i]; cross.textContent = ''; tip.textContent = '';
+      if (!p) { cross.setAttribute('visibility', 'hidden'); tip.hidden = true; return; }
+      const X = x(p.t); cross.setAttribute('visibility', 'visible'); cross.append(svg('line', { x1: X, x2: X, y1: T, y2: H - B, stroke: '#8ea6c6', 'stroke-width': 1 }));
+      for (const s of series) cross.append(svg('circle', { cx: X, cy: y(p.v[s.key] || 0), r: 4, fill: s.color, stroke: '#122a4a', 'stroke-width': 2 }));
+      tip.hidden = false; tip.append(el('div.muted', {}, time(p.t, step < 10)), ...series.map(s => el('div', {}, el('i', { style: 'background:' + s.color }), el('b', {}, fmt(p.v[s.key] || 0)), ' ' + s.label)));
+      const w = tip.offsetWidth, px = X * box.clientWidth / W; tip.style.left = (px + 12 + w > box.clientWidth ? Math.max(0, px - w - 12) : px + 12) + 'px';
+    };
+    const near = e => { const b = g.getBoundingClientRect(), t = t0 + (t1 - t0) * ((e.clientX - b.left) * W / b.width - L) / (W - L - R); let k = 0; pts.forEach((p, i) => { if (Math.abs(p.t - t) < Math.abs(pts[k].t - t)) k = i; }); show(k); };
+    g.addEventListener('pointermove', near); g.addEventListener('pointerdown', near); g.addEventListener('pointerleave', () => show(-1)); g.addEventListener('blur', () => show(-1));
+    g.addEventListener('keydown', e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); show(Math.max(0, Math.min(pts.length - 1, (at < 0 ? pts.length : at) + (e.key === 'ArrowLeft' ? -1 : 1)))); } });
+    box.append(g, tip);
+  }
+  return { node, set(p, st) { pts = p; step = st; if (at < 0 && !box.contains(document.activeElement)) draw(); }, draw };
+}
+function rangeRow(on) { let r = '10m'; const b = [['10m', '10 dernières minutes'], ['24h', '24 dernières heures']].map(([k, t]) => el('button.btn.mini', { 'aria-pressed': String(k === r), onclick: e => { r = k; b.forEach(x => x.setAttribute('aria-pressed', String(x === e.currentTarget))); on(r); } }, t)); return el('div.chips', { style: 'margin-bottom:16px' }, b); }
+function chartSet(box, id, list) {
+  let range = '10m', dead = false, t; const wrap = el('div.charts', {}, list.map(c => c.node)); box.append(rangeRow(r => { range = r; clearTimeout(t); load(); }), wrap);
+  async function load() { if (dead) return; const r = range; try { const p = await api(`history?range=${r}&id=${id}`); if (dead || r !== range) return; list.forEach(c => c.set(p, r === '24h' ? 60 : 2)); } catch { } t = setTimeout(load, r === '24h' ? 30000 : 4000); }
+  const rs = () => list.forEach(c => c.draw()); addEventListener('resize', rs); load();
+  return () => { dead = true; clearTimeout(t); removeEventListener('resize', rs); };
+}
+const BLUE = '#3987e5', ORANGE = '#c98500', pct = x => nf(x) + ' %', kb = x => bytes(x * 1000);
+function metricsTab(box, s) {
+  const end = chartSet(box, s.id, [chart('Processeur', [{ key: 'cpu', label: 'Processeur', color: BLUE }], { fmt: x => nf(x, 1) + ' %', min: 5 }), chart('Mémoire', [{ key: 'ram', label: 'Mémoire', color: BLUE }], { fmt: x => bytes(x * 1e6), min: 50 }), chart('Joueurs', [{ key: 'players', label: 'Joueurs', color: BLUE }], { min: 4 })]);
+  return { end };
+}
+function metricsView(m) {
+  const stats = el('div.stats'), tab = el('div'); m.append(el('div.head', {}, el('h1', {}, 'Mesures du PC serveur')), stats);
+  const end = chartSet(m, '', [chart('Processeur', [{ key: 'cpu', label: 'Processeur', color: BLUE }], { fmt: pct, max: 100 }), chart('Mémoire', [{ key: 'ram', label: 'Mémoire', color: BLUE }], { fmt: pct, max: 100 }), chart('Réseau', [{ key: 'down', label: 'Reçu par seconde', color: BLUE }, { key: 'up', label: 'Envoyé par seconde', color: ORANGE }], { fmt: kb, min: 100 }), chart('Joueurs', [{ key: 'players', label: 'Joueurs', color: BLUE }], { min: 4 })]);
+  m.append(el('section.panel', { style: 'margin-top:18px' }, el('h2', {}, 'Par serveur'), tab));
+  const stat = (l, v, s, p) => el('div.stat', {}, el('div.l', {}, l), el('div.v', {}, v), p != null && el('div.meter', { class: p >= 90 ? 'hot' : '' }, el('i', { style: `width:${p}%` })), el('div.s', {}, s));
+  return { end, update() {
+    const h = S.host; stats.textContent = ''; const mp = 100 * h.memUsed / (h.memTotal || 1);
+    stats.append(stat('Processeur', pct(h.cpu), `${h.cores} cœurs${h.cpuName ? ', ' + h.cpuName : ''}`, h.cpu), stat('Mémoire', pct(mp), `${bytes(h.memUsed)} sur ${bytes(h.memTotal)}`, mp), ...(h.disks || []).map(d => stat('Disque ' + d.path, bytes(d.free), 'libres sur ' + bytes(d.total), 100 * (1 - d.free / d.total))), stat('Réseau', bytes(h.down + h.up) + '/s', `Reçu ${bytes(h.down)}/s, envoyé ${bytes(h.up)}/s`), stat('PC allumé depuis', ago(h.uptime), h.name));
+    const l = S.servers.filter(s => s.admin && isOn(s)); tab.textContent = '';
+    if (!l.length) return tab.append(el('p.muted', {}, 'Aucun serveur lancé.'));
+    tab.append(el('div.scroll', {}, el('table', {}, el('tr', {}, el('th', {}, 'Serveur'), el('th.num', {}, 'Processeur'), el('th.num', {}, 'Mémoire'), el('th.num', {}, 'Joueurs'), el('th.num', {}, 'Lancé depuis')), l.sort((a, b) => b.admin.cpu - a.admin.cpu).map(s => el('tr', {}, el('td', {}, el('a', { href: `#/serveur/${s.id}/mesures` }, s.name)), el('td.num', {}, nf(s.admin.cpu, 1) + ' %'), el('td.num', {}, bytes(s.admin.mem)), el('td.num', {}, s.known ? String(s.players) : '–'), el('td.num', {}, ago(S.now - s.since)))))));
+  } };
+}
+
+// ---- journal
+function eventsView(m) {
+  const list = el('div'); let seq = -1; const IC = { ok: ['✓', 'Bien'], info: ['•', 'Information'], warn: ['!', 'Attention'], error: ['✕', 'Erreur'] };
+  m.append(el('div.head', {}, el('h1', {}, 'Journal')), el('section.panel', {}, list));
+  return { async update() {
+    if (S.seq === seq) return; seq = S.seq;
+    try { const l = await api('events'); list.textContent = ''; if (!l.length) list.append(el('p.muted', {}, 'Rien pour l\'instant.')); for (const e of l) { const d = new Date(e.t * 1000), today = d.toDateString() === new Date().toDateString(); list.append(el('div.ev', { class: e.level }, el('time.num', {}, (today ? '' : d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) + ' ') + d.toLocaleTimeString('fr-FR')), el('span.ic', { title: IC[e.level][1], 'aria-label': IC[e.level][1] }, IC[e.level][0]), el('div', {}, e.name && el('b', {}, e.name + ' : '), e.text))); } } catch (e) { seq = -1; }
+  } };
+}
+
+// ---- réglages du panneau
+function settingsView(m) {
+  m.append(el('div.head', {}, el('h1', {}, 'Réglages')));
+  if (!SES.local) { m.append(el('div.panel.empty', {}, el('h2', {}, 'Sur le PC serveur seulement'), el('p', {}, 'Pour ta sécurité, ces réglages se changent sur le PC serveur lui-même.'), el('button.btn', { onclick: act(async () => { await api('logout', {}); boot(); }) }, 'Se déconnecter'))); return; }
+  const box = el('div'); m.append(box);
+  const load = async () => {
+    const [c, w] = await Promise.all([api('local/settings'), api('local/site')]); box.textContent = '';
+    const f = { title: el('input', { value: c.title, maxlength: 50, required: true }), ip: el('select', {}, el('option', { value: '' }, 'Choix automatique (' + S.ip + ')'), c.ips.map(i => el('option', { value: i, selected: i === c.ip }, i))), port: el('input', { type: 'number', value: c.port, min: 1024, max: 65500, required: true }), java: el('input', { value: c.java, placeholder: c.javaFound || 'Java introuvable' }), auto: el('input', { type: 'checkbox', checked: c.autostart, disabled: !c.windows }), cpu: el('input', { type: 'number', value: c.alerts.cpu, min: 0, max: 100 }), ram: el('input', { type: 'number', value: c.alerts.ram, min: 0, max: 100 }), disk: el('input', { type: 'number', value: c.alerts.disk, min: 0, max: 10000 }) };
+    const fd = (l, i, h) => el('label.field', {}, el('span', {}, l), i, h && el('small', {}, h)); const url = `http://${S.ip}:${S.port}`;
+    box.append(el('section.panel', {}, el('h2', {}, 'Adresse pour les joueurs'), el('p', {}, 'À ouvrir dans le navigateur de chaque PC ou téléphone de la LAN :'), el('div.addr', { style: 'max-width:420px' }, el('span', {}, url), el('button.btn.mini', { onclick: () => copy(url) }, 'Copier'))),
+      el('section.panel', {}, el('h2', {}, 'Pare-feu Windows'), c.firewall.length ? el('div', {}, el('p', {}, `${plural(c.firewall.length, 'programme')} sans autorisation : les autres PC risquent de ne pas voir ces serveurs.`), el('ul.small.muted', {}, c.firewall.map(x => el('li', { style: 'overflow-wrap:anywhere' }, x)))) : el('p', {}, '✓ Tout est autorisé sur le réseau local.'), el('p.small.muted', {}, 'Windows demande une confirmation. Seul le réseau local est autorisé, pas internet.'), el('button.btn', { class: c.firewall.length ? 'main' : '', onclick: act(async () => { await api('local/firewall', {}); toast('Demande envoyée à Windows'); setTimeout(() => load().catch(() => {}), 6000); }) }, 'Autoriser dans le pare-feu')),
+      el('section.panel', {}, el('h2', {}, 'Panneau LAN du site'), el('p', {}, 'Gère les sites de la LAN dans WAMP : activer, désactiver, modération du chat, jeux à télécharger. Les deux panneaux se relient tout seuls.'),
+        el('p', {}, w.linked ? `✓ Relié${w.version ? ', version ' + w.version : ''}.` : w.version ? 'Trouvé, pas encore relié.' : 'Pas encore installé : lance installer-wamp.bat, dans le dossier du site.'), w.www && el('p.small.muted', { style: 'overflow-wrap:anywhere' }, w.www),
+        el('div.row', {}, w.version && !w.linked && el('button.btn.main', { onclick: act(async () => { await api('local/site', { dir: w.www }); toast('Panneaux reliés'); SES.site = true; shell(); }) }, 'Relier'), w.linked && el('a.btn', { href: 'http://localhost/lan-admin/' }, 'Ouvrir'), el('button.btn', { onclick: () => folderDialog('Dossier www de WAMP', async dir => { await api('local/site', { dir }); toast('Panneaux reliés'); SES.site = true; shell(); }) }, 'Choisir le dossier www'))),
+      el('section.panel', {}, el('h2', {}, 'Panneau'), el('form', { onsubmit: act(async () => { const r = await api('local/settings', { title: f.title.value, ip: f.ip.value, port: +f.port.value, java: f.java.value, autostart: f.auto.checked, alerts: { cpu: +f.cpu.value, ram: +f.ram.value, disk: +f.disk.value } }); toast(r.restart ? 'Enregistré. Le nouveau port servira au prochain lancement du panneau.' : 'Enregistré'); clearTimeout(timer); tick(gen); }) }, el('div.form', {}, fd('Titre', f.title), fd('Adresse de la LAN', f.ip, 'Celle du câble relié au switch.'), fd('Port de la page', f.port), fd('Java (Minecraft)', f.java, 'Vide : trouvé tout seul.'), fd('Alerte processeur (%)', f.cpu, '0 : jamais'), fd('Alerte mémoire (%)', f.ram, '0 : jamais'), fd('Alerte disque (Go libres)', f.disk), el('label.field.check', {}, f.auto, el('span', { style: 'margin:0' }, 'Lancer le panneau avec Windows'))), el('div.foot', {}, el('button.btn.main', { type: 'submit' }, 'Enregistrer')))),
+      el('section.panel', {}, el('h2', {}, 'Changer le code organisateur'), el('p.small.muted', {}, 'Tous les autres appareils seront déconnectés.'), codeForm('local/code', () => { toast('Code changé'); load(); }, 'Changer le code')),
+      el('section.panel', {}, el('h2', {}, 'Quitter'), el('p', {}, 'Arrête proprement tous les serveurs, puis le panneau.'), el('button.btn.danger', { onclick: act(async () => { if (await confirmBox('Tout arrêter ?', 'Tous les serveurs de jeu et le panneau vont se fermer.', 'Tout arrêter', true)) { await api('local/quit', {}); gen++; clearTimeout(timer); $('#app').textContent = ''; $('#app').append(el('p.loading', {}, 'Le panneau s\'arrête. Tu peux fermer cette page.')); } }) }, 'Tout arrêter et quitter')), el('p.small.muted', {}, `Version ${c.version}. Réglages dans ${c.data}`));
+  }; load().catch(e => toast(e.message, 'bad'));
+}
+boot();

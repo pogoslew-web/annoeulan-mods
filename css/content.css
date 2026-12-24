@@ -91,3 +91,12 @@ a.sg-badge:hover{background:rgba(74,222,128,.2)}
   .sg-rank{width:26px;height:26px}
 }
 @media (prefers-reduced-motion:reduce){.sg-new,.sg-flash{animation:none}.sg-meter i{transition:none}}
+
+/* ---------- Pleine largeur : chaque onglet occupe toute la page (plus d’espace vide à droite) ---------- */
+.home-wrap,.tourn-page,.lans-wrap,.rules-wrap,.vt-root{max-width:none!important;width:100%;box-sizing:border-box}
+.home-grid{grid-template-columns:minmax(0,2fr) minmax(320px,1fr)}
+@media(min-width:1700px){.home-grid{grid-template-columns:minmax(0,2.4fr) minmax(380px,1fr)}.home-hero{padding:40px 48px}}
+.rules-wrap{grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr))}
+.rules-wrap>p.intro{max-width:none}
+.news-body{min-width:0}.news-body p{overflow-wrap:anywhere}
+@media(max-width:1100px){.home-grid{grid-template-columns:1fr}.home-aside{position:static}}

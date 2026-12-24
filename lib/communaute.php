@@ -41,17 +41,26 @@ function al_pseudo_key($name) {
         'ô' => 'o', 'ö' => 'o', 'ó' => 'o', 'ù' => 'u', 'û' => 'u', 'ü' => 'u', 'ú' => 'u', 'ç' => 'c', 'ñ' => 'n', 'ÿ' => 'y']);
     return (string)preg_replace('/[^a-z0-9]+/', '', $s);
 }
+/** « Squelette » d'un pseudo : les sosies visuels comptent pour le même pseudo (B0b = Bob = BOB = Bøb, rn = m, l = 1 = i…). */
+function al_pseudo_skeleton($name) {
+    $s = al_pseudo_key(strtr((string)$name, ['0' => 'o', '1' => 'l', '|' => 'l', '!' => 'l', '3' => 'e', '4' => 'a', '@' => 'a', '5' => 's', '$' => 's',
+        '7' => 't', '8' => 'b', '9' => 'g', '€' => 'e', 'ø' => 'o', 'Ø' => 'o', 'ß' => 'ss', 'æ' => 'ae', 'œ' => 'oe']));
+    $s = strtr($s, ['i' => 'l', 'rn' => 'm', 'vv' => 'w', 'cl' => 'd']);
+    return (string)preg_replace('/(.)\1+/', '$1', $s);              // lettres répétées : « Booob » = « Bob »
+}
 /** Vérifie un pseudo : renvoie [pseudo propre, message d'erreur ou '']. */
 function al_pseudo_check($name) {
     $n = trim((string)preg_replace('/\s+/u', ' ', strip_tags((string)$name)));
     if (al_len($n) < 2 || al_len($n) > 20) return [$n, 'Le pseudo doit faire entre 2 et 20 caractères.'];
     if (!preg_match('/^[\p{L}\p{N} _.\'-]+$/u', $n)) return [$n, 'Pseudo : lettres, chiffres, espaces et - _ . \' uniquement.'];
+    if (preg_match('/[\p{Cyrillic}\p{Greek}]/u', $n) && preg_match('/[A-Za-z]/', $n)) return [$n, 'Pseudo : ne mélange pas les alphabets (lettres qui imitent d’autres lettres).'];
     $k = al_pseudo_key($n);
     if (strlen($k) < 2) return [$n, 'Le pseudo doit contenir au moins 2 lettres ou chiffres.'];
-    foreach (AL_RESERVED as $r) if ($k === $r || ($r !== 'bot' && strpos($k, $r) === 0 && strlen($r) >= 5)) return [$n, 'Ce pseudo est réservé à l’organisation.'];
+    $sk = al_pseudo_skeleton($n);
+    foreach (AL_RESERVED as $r) { $rs = al_pseudo_skeleton($r); if ($sk === $rs || ($r !== 'bot' && strlen($rs) >= 5 && strpos($sk, $rs) === 0)) return [$n, 'Ce pseudo est réservé à l’organisation.']; }
     return [$n, ''];
 }
-function al_pseudos() { return al_read('pseudos') + ['users' => [], 'keys' => [], 'sanctions' => [], 'ips' => []]; }
+function al_pseudos() { return al_read('pseudos') + ['users' => [], 'keys' => [], 'sanctions' => [], 'ips' => [], 'fails' => []]; }
 
 /** Appareil courant : dev, pseudo, sanctions. */
 function al_me($fresh = false) {
@@ -64,7 +73,7 @@ function al_me($fresh = false) {
     $ip = al_client_ip();
     $ipBan = (int)($p['ips'][$ip]['ban_until'] ?? 0);
     $now = time();
-    $me = ['dev' => $dev, 'name' => $u['name'] ?? '', 'key' => $u['key'] ?? '',
+    $me = ['dev' => $dev, 'name' => $u['name'] ?? '', 'key' => $u['key'] ?? '', 'protected' => !empty($u['pin']),
         'muted' => max(0, (int)($s['mute_until'] ?? 0) - $now) > 0 ? (int)$s['mute_until'] : 0,
         'banned' => max((int)($s['ban_until'] ?? 0), $ipBan) > $now ? max((int)($s['ban_until'] ?? 0), $ipBan) : 0,
         'reason' => (string)($s['reason'] ?? ''), 'seen' => (int)($u['seen'] ?? 0)];
@@ -86,34 +95,99 @@ function al_write_block($needName = true) {
     if ($needName && $me['name'] === '') return 'Choisis d’abord ton pseudo.';
     return '';
 }
-/** Réserve (ou change) le pseudo de l'appareil courant. Renvoie [pseudo, erreur]. */
-function al_claim($name) {
+/** Code secret d'un pseudo : 4 à 32 caractères. */
+function al_code_check($code) {
+    $c = (string)$code;
+    if (strlen($c) < 4 || strlen($c) > 64 || al_len($c) > 32) return 'Le code secret doit faire entre 4 et 32 caractères.';
+    return '';
+}
+/** Trop d'essais de code (par pseudo et par adresse) : bloque 15 minutes après 5 échecs. */
+function al_code_locked(&$p, $sk, $ip) {
+    $now = time(); $n = 0;
+    foreach (['k:' . $sk, 'ip:' . $ip] as $f) {
+        $p['fails'][$f] = array_values(array_filter((array)($p['fails'][$f] ?? []), function ($t) use ($now) { return $t > $now - 900; }));
+        if (!$p['fails'][$f]) unset($p['fails'][$f]); else $n = max($n, count($p['fails'][$f]));
+    }
+    return $n >= 5;
+}
+/**
+ * Réserve, change ou récupère le pseudo de l'appareil courant. Renvoie [pseudo, erreur, info].
+ * - pseudo libre : il est réservé et protégé par le code secret choisi (obligatoire) ;
+ * - pseudo pris par un autre appareil : il n'est rendu qu'avec son code secret (et ses sanctions le suivent) ;
+ * - les pseudos qui se ressemblent (B0b / Bob) comptent pour le même pseudo.
+ */
+function al_claim($name, $code = '', $recover = false) {
     [$n, $err] = al_pseudo_check($name);
-    if ($err !== '') return [$n, $err];
+    if ($err !== '') return [$n, $err, ''];
     $dev = al_dev_id();
-    if ($dev === '') return [$n, 'Appareil non reconnu : recharge la page.'];
-    if (al_me()['banned']) return [$n, al_write_block(false)];
-    $k = al_pseudo_key($n); $ip = al_client_ip();
-    $r = al_update('pseudos', function (&$p) use ($dev, $n, $k, $ip) {
-        $p += ['users' => [], 'keys' => [], 'sanctions' => [], 'ips' => []];
-        $owner = $p['keys'][$k] ?? '';
-        if ($owner !== '' && $owner !== $dev) {
-            $o = $p['users'][$owner] ?? null;
-            if ($o && ($o['seen'] ?? 0) > time() - 30 * 86400) return 'Ce pseudo est déjà pris par un autre appareil.';
-            unset($p['users'][$owner]);                       // pseudo abandonné depuis 30 jours : libéré
+    if ($dev === '') return [$n, 'Appareil non reconnu : recharge la page.', ''];
+    if (al_me()['banned']) return [$n, al_write_block(false), ''];
+    $k = al_pseudo_key($n); $sk = al_pseudo_skeleton($n); $ip = al_client_ip(); $code = (string)$code;
+    $info = '';
+    $r = al_update('pseudos', function (&$p) use ($dev, $n, $k, $sk, $ip, $code, $recover, &$info) {
+        $p += ['users' => [], 'keys' => [], 'sanctions' => [], 'ips' => [], 'fails' => []];
+        $now = time();
+        $owner = '';
+        foreach ($p['users'] as $d => $u) if ($d !== $dev && ($u['name'] ?? '') !== '' && al_pseudo_skeleton($u['name']) === $sk) { $owner = $d; break; }
+        $mine = $p['users'][$dev] ?? ['at' => $now, 'changes' => []];
+        if ($owner !== '') {
+            $o = $p['users'][$owner];
+            $abandoned = ($o['seen'] ?? 0) < $now - 30 * 86400 && empty($o['pin']);
+            if (!$abandoned) {
+                if (empty($o['pin'])) return 'Ce pseudo (ou un pseudo qui lui ressemble : « ' . $o['name'] . ' ») est déjà pris.';
+                if ($code === '' || !$recover) return 'Ce pseudo' . (al_pseudo_key($o['name']) !== $k ? ' (il ressemble trop à « ' . $o['name'] . ' »)' : '') . ' est déjà pris et protégé. Si c’est le tien, utilise « Récupérer mon pseudo » avec son code secret.';
+                if (al_code_locked($p, $sk, $ip)) return 'Trop d’essais : réessaie dans 15 minutes.';
+                if (!password_verify($code, $o['pin'])) { $p['fails']['k:' . $sk][] = $now; $p['fails']['ip:' . $ip][] = $now; return 'Code secret incorrect pour « ' . $o['name'] . ' ».'; }
+                // récupération : le pseudo, son code et ses sanctions passent sur cet appareil ; l'ancien appareil le perd
+                unset($p['fails']['k:' . $sk]);
+                if (!empty($p['sanctions'][$owner])) { $p['sanctions'][$dev] = $p['sanctions'][$owner]; unset($p['sanctions'][$owner]); }
+                $mine = ['at' => $o['at'] ?? $now, 'changes' => $mine['changes'] ?? [], 'name' => $o['name'], 'key' => $o['key'] ?? al_pseudo_key($o['name']), 'pin' => $o['pin'], 'seen' => $now, 'ip' => $ip];
+                if (($p['users'][$dev]['name'] ?? '') !== '' && isset($p['keys'][$p['users'][$dev]['key'] ?? ''])) unset($p['keys'][$p['users'][$dev]['key']]);
+                unset($p['users'][$owner]);
+                $p['users'][$dev] = $mine; $p['keys'][$mine['key']] = $dev;
+                $info = 'Pseudo récupéré sur cet appareil.';
+                return '';
+            }
+            unset($p['users'][$owner]);                             // abandonné depuis 30 jours et sans code : libéré
         }
-        $u = $p['users'][$dev] ?? ['at' => time(), 'changes' => []];
-        if (($u['name'] ?? '') === $n) return '';
-        $u['changes'] = array_values(array_filter((array)($u['changes'] ?? []), function ($t) { return $t > time() - 3600; }));
-        if (count($u['changes']) >= 5) return 'Tu as changé de pseudo trop souvent : réessaie dans une heure.';
-        if (!empty($u['key']) && ($p['keys'][$u['key']] ?? '') === $dev) unset($p['keys'][$u['key']]);
-        $u['changes'][] = time();
-        $u['name'] = $n; $u['key'] = $k; $u['seen'] = time(); $u['ip'] = $ip;
-        $p['users'][$dev] = $u; $p['keys'][$k] = $dev;
+        if (($mine['name'] ?? '') === $n) {                          // même pseudo : on peut juste ajouter un code
+            if (empty($mine['pin']) && $code !== '') { if (($e = al_code_check($code)) !== '') return $e; $mine['pin'] = password_hash($code, PASSWORD_DEFAULT); $p['users'][$dev] = $mine; $info = 'Pseudo protégé par ton code secret.'; }
+            return '';
+        }
+        if (empty($mine['pin'])) {                                   // nouveau pseudo : code secret obligatoire
+            if ($code === '') return 'Choisis un code secret : il protège ton pseudo et permet de le récupérer sur un autre appareil.';
+            if (($e = al_code_check($code)) !== '') return $e;
+        } elseif ($code !== '' && !password_verify($code, $mine['pin'])) {
+            return 'Pour changer de pseudo, entre ton code secret actuel (ou laisse le champ vide).';
+        }
+        $mine['changes'] = array_values(array_filter((array)($mine['changes'] ?? []), function ($t) use ($now) { return $t > $now - 3600; }));
+        if (count($mine['changes']) >= 5) return 'Tu as changé de pseudo trop souvent : réessaie dans une heure.';
+        if (!empty($mine['key']) && ($p['keys'][$mine['key']] ?? '') === $dev) unset($p['keys'][$mine['key']]);
+        $mine['changes'][] = $now;
+        if (empty($mine['pin'])) $mine['pin'] = password_hash($code, PASSWORD_DEFAULT);
+        $mine['name'] = $n; $mine['key'] = $k; $mine['seen'] = $now; $mine['ip'] = $ip;
+        $p['users'][$dev] = $mine; $p['keys'][$k] = $dev;
         return '';
     });
     al_me(true);
-    return [$n, $r];
+    return [$n, $r, $r === '' ? $info : ''];
+}
+/** Change le code secret du pseudo de l'appareil (ancien code exigé s'il y en a un). */
+function al_set_code($old, $new) {
+    if (($e = al_code_check($new)) !== '') return $e;
+    $dev = al_dev_id(); $ip = al_client_ip();
+    return al_update('pseudos', function (&$p) use ($dev, $ip, $old, $new) {
+        $p += ['users' => [], 'fails' => []];
+        $u = $p['users'][$dev] ?? null;
+        if (!$u || ($u['name'] ?? '') === '') return 'Choisis d’abord ton pseudo.';
+        $sk = al_pseudo_skeleton($u['name']);
+        if (!empty($u['pin'])) {
+            if (al_code_locked($p, $sk, $ip)) return 'Trop d’essais : réessaie dans 15 minutes.';
+            if (!password_verify((string)$old, $u['pin'])) { $p['fails']['k:' . $sk][] = time(); $p['fails']['ip:' . $ip][] = time(); return 'Code secret actuel incorrect.'; }
+        }
+        $p['users'][$dev]['pin'] = password_hash((string)$new, PASSWORD_DEFAULT);
+        return '';
+    });
 }
 /** Pseudo (à jour) d'un appareil, pour afficher le nom actuel partout. */
 function al_name_of($dev) { return (string)(al_pseudos()['users'][$dev]['name'] ?? ''); }

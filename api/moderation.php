@@ -36,7 +36,7 @@ function mod_state() {
         $users[] = ['dev' => $dev, 'name' => $u['name'], 'ip' => $u['ip'] ?? '', 'seen' => (int)($u['seen'] ?? 0), 'since' => (int)($u['at'] ?? 0),
             'mute' => max(0, (int)($s['mute_until'] ?? 0)) > $now ? (int)$s['mute_until'] : 0,
             'ban' => max((int)($s['ban_until'] ?? 0), $ipban) > $now ? max((int)($s['ban_until'] ?? 0), $ipban) : 0,
-            'reason' => $s['reason'] ?? '', 'msgs' => $count[$dev] ?? 0, 'comments' => $ccount[$dev] ?? 0];
+            'reason' => $s['reason'] ?? '', 'msgs' => $count[$dev] ?? 0, 'comments' => $ccount[$dev] ?? 0, 'protected' => !empty($u['pin'])];
     }
     usort($users, function ($a, $b) { return $b['seen'] <=> $a['seen']; });
     $msgs = array_slice($chat['messages'], -250);
@@ -152,14 +152,18 @@ try {
             if ($err) throw new InvalidArgumentException($err);
             $err = al_update('pseudos', function (&$p) use ($dev, $n) {
                 if (!isset($p['users'][$dev])) return 'Joueur introuvable.';
-                $k = al_pseudo_key($n);
-                if (($p['keys'][$k] ?? $dev) !== $dev) return 'Ce pseudo est déjà pris.';
+                $k = al_pseudo_key($n); $sk = al_pseudo_skeleton($n);
+                foreach ($p['users'] as $d => $u) if ($d !== $dev && ($u['name'] ?? '') !== '' && al_pseudo_skeleton($u['name']) === $sk) return 'Ce pseudo (ou un pseudo qui lui ressemble : « ' . $u['name'] . ' ») est déjà pris.';
                 unset($p['keys'][$p['users'][$dev]['key']]);
                 $p['users'][$dev]['name'] = $n; $p['users'][$dev]['key'] = $k; $p['keys'][$k] = $dev;
                 return '';
             });
             if ($err) throw new InvalidArgumentException($err);
             $log('Pseudo « ' . $old . ' » renommé en « ' . $n . ' »');
+            break;
+        case 'user_code_reset':                                       // code oublié : le joueur en choisira un nouveau
+            al_update('pseudos', function (&$p) use ($dev) { if (isset($p['users'][$dev])) unset($p['users'][$dev]['pin']); foreach (array_keys((array)($p['fails'] ?? [])) as $f) if (strpos($f, 'k:') === 0) unset($p['fails'][$f]); });
+            $log('Code secret de ' . $userName($dev) . ' réinitialisé');
             break;
         case 'user_purge':
             $purgeChat($dev);

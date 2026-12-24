@@ -80,3 +80,25 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--cyan);bo
 .help summary{cursor:pointer;font-weight:650;color:var(--cyan)}.help ol{margin:10px 0 0;padding-left:20px;display:grid;gap:6px}
 .top-r .btn{white-space:nowrap}
 .ok-text{color:#3fb950;font-weight:600}
+
+/* ---------- Organisation du panneau : menu groupé (à gauche sur grand écran), description de chaque page, pleine largeur ---------- */
+.tabs-g{flex:none;align-self:center;padding:0 4px 0 10px;color:var(--muted);font:700 10.5px Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;opacity:.75;white-space:nowrap}
+.tabs-g:first-child{padding-left:2px}
+.lead{margin:-6px 0 18px;color:var(--muted);max-width:80ch}
+.wrap{max-width:none;padding-left:max(16px,2vw);padding-right:max(16px,2vw)}
+.table{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+.table table{width:100%;border-collapse:collapse;font-size:14px}
+.table th,.table td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+.table th{color:var(--muted);font-weight:650;font-size:12.5px;white-space:nowrap}
+.table tr:last-child td{border-bottom:0}
+.table td.actions{justify-content:flex-end;display:flex;gap:6px;flex-wrap:wrap}
+.btn.danger{color:#f87171}
+@media (min-width:1100px){
+  .tabs{position:fixed;top:57px;left:0;bottom:0;width:212px;flex-direction:column;align-items:stretch;gap:2px;padding:14px 10px;overflow-y:auto;border-bottom:0;border-right:1px solid var(--line)}
+  .tabs a{padding:9px 12px}
+  .tabs a.on{box-shadow:inset 3px 0 var(--cyan)!important}
+  .tabs-g{align-self:auto;padding:14px 12px 4px}.tabs-g:first-child{padding-top:2px}
+  .wrap{margin-left:212px}
+  .grid2{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+}
+@media (min-width:1700px){.wrap>.card,.wrap>section{max-width:none}}

@@ -328,6 +328,26 @@ function dir_size(string $dir): int {
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS)) as $f) if ($f->isFile()) $n += $f->getSize();
     return $n;
 }
+/** Vérifications de l'état du serveur : [ok, intitulé, conseil si problème]. */
+function health_checks($WWW, $sites, $ips, $free, $gFound) {
+    $c = [];
+    $lan = array_filter($ips, function ($ip) { return strpos($ip, '169.254.') === 0 || preg_match('/^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./', $ip); });
+    $c[] = [(bool)$lan, 'Carte réseau sur le switch' . ($lan ? ' : ' . implode(', ', $lan) : ''), 'Aucune adresse de LAN : vérifie le câble du switch et l’adresse 169.254.1.10 de la carte réseau.'];
+    $c[] = [$free === false || $free > 5e9, 'Espace libre sur le disque' . ($free !== false ? ' : ' . human((float)$free) : ''), 'Moins de 5 Go libres : les fichiers partagés dans les commentaires risquent de manquer de place.'];
+    $c[] = [class_exists('ZipArchive'), 'Extension PHP zip (sauvegardes)', 'Active « zip » dans WAMP : clic gauche sur l’icône > PHP > Extensions PHP > zip.'];
+    $c[] = [function_exists('password_hash'), 'Chiffrement des codes (pseudos, admin)', 'Version de PHP trop ancienne.'];
+    $ht = (string)@file_get_contents($WWW . '/.htaccess');
+    $c[] = [strpos($ht, '# >>> lan-admin') !== false, 'Règles d’accès Apache installées', 'Clique sur « Réactiver » d’un site (ou relance l’installateur) pour réécrire les règles.'];
+    foreach ($sites as $s) {
+        $d = "$WWW/$s/data";
+        if (!is_dir("$WWW/$s/api")) continue;
+        $ok = (is_dir($d) || @mkdir($d, 0775, true)) && is_writable($d);
+        $c[] = [$ok, 'Dossier des données de « ' . $s . ' » modifiable', 'Le site ne peut pas enregistrer (chat, votes, pseudos) : vérifie les droits du dossier ' . $d . '.'];
+    }
+    $n = is_array($cat) ? count($cat) : 0;
+    $c[] = [$n > 0, 'Jeux trouvés sur les disques' . ($n ? ' : ' . $n : ''), 'Lance « Analyser les disques » dans l’onglet Jeux.'];
+    return $c;
+}
 function human(float $b): string {
     foreach (['o', 'Ko', 'Mo', 'Go', 'To'] as $u) { if ($b < 1024 || $u === 'To') return ($u === 'o' ? (string)(int)$b : number_format($b, 1, ',', ' ')) . ' ' . $u; $b /= 1024; }
     return '';
@@ -702,14 +722,22 @@ html[data-theme=light]{--bg:#f6f7f9;--card:#fff;--card2:#f1f3f6;--line:#e2e6ec;-
 body{margin:0;min-height:100vh;color:var(--text);font:15px/1.55 var(--sans);-webkit-font-smoothing:antialiased;
 background:radial-gradient(ellipse 70% 40% at 50% -12%,color-mix(in srgb,var(--accent) 10%,transparent),transparent 70%),radial-gradient(color-mix(in srgb,var(--text) 6%,transparent) 1px,transparent 1px) 0 0/24px 24px,var(--bg);background-attachment:fixed}
 code{font:12.5px var(--mono)}
-.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:12px 24px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top{position:relative;z-index:5;display:flex;align-items:center;gap:12px;padding:12px 24px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 .logo{width:30px;height:30px;border-radius:8px;background:var(--accent);color:var(--ink);display:grid;place-items:center}
 .brand{font:700 15px var(--mono)}.brand span{color:var(--accent)}
 .pill{padding:2px 8px;border:1px solid var(--line2);border-radius:999px;font:600 11px var(--mono);color:var(--muted)}
 .sp{flex:1}
 .nav{display:flex;gap:4px}.nav a{padding:6px 10px;border-radius:7px;color:var(--muted);text-decoration:none;font-size:13.5px}.nav a:hover{background:var(--card2);color:var(--text)}
 .tbtn{width:34px;height:34px;border:1px solid var(--line2);border-radius:8px;background:var(--card);color:var(--muted);cursor:pointer;display:grid;place-items:center}
-.wrap{max-width:1040px;margin:0 auto;padding:34px 24px 70px}
+.wrap{max-width:1600px;margin:0 auto;padding:34px max(24px,2.5vw) 70px}
+.tabs{position:sticky;top:0;z-index:20;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:8px max(16px,calc((100% - 1600px) / 2 + max(24px,2.5vw) - 14px));background:var(--bg);border-bottom:1px solid var(--line)}
+.tabs::-webkit-scrollbar{display:none}
+.tabs a{flex:none;padding:8px 14px;border-radius:8px;color:var(--muted);text-decoration:none;font-size:14px;font-weight:600;white-space:nowrap}
+.tabs a:hover{background:var(--card2);color:var(--text)}.tabs a.on{color:var(--text);background:var(--card2);box-shadow:inset 0 -2px var(--accent,#7aa2ff)}
+.js .pane{display:none}.js .pane.on{display:block}.pane>h2:first-child{margin-top:8px}
+.checks{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px 18px}
+.checks li{display:flex;gap:10px;align-items:flex-start;font-size:14px}.checks b{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px}
+.checks li.ok b{background:rgba(74,222,128,.15);color:#4ade80}.checks li.ko b{background:rgba(248,113,113,.15);color:#f87171}.checks small{display:block;color:var(--muted);font-size:12.5px}
 .path{font:12px var(--mono);color:var(--faint);margin-bottom:8px}
 h1{margin:0;font-size:clamp(26px,3vw,32px);letter-spacing:-.025em}
 .sub{font:13px var(--mono);color:var(--muted);margin:8px 0 24px}.sub:before{content:"// ";color:var(--accent)}
@@ -791,7 +819,7 @@ dl.info{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0;font-s
 @media(max-width:640px){.mrow{flex-wrap:wrap}.macts{max-width:none;justify-content:flex-start}}
 .assoc{display:flex;gap:8px;flex:0 1 380px}.assoc input{flex:1;min-width:0;padding:7px 10px;border-radius:8px;border:1px solid var(--line2);background:var(--card2);color:var(--text);font:13px var(--mono)}
 @media(max-width:640px){.grow{flex-wrap:wrap}.assoc{flex:1 1 100%}}
-@media(max-width:760px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2{grid-template-columns:1fr}.nav{display:none}}
+@media(max-width:760px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2{grid-template-columns:1fr}}
 @media(max-width:640px){.site{grid-template-columns:auto 1fr}.site .acts{grid-column:1/-1}.site .acts form:first-child{flex:1}.site .acts .btn{width:100%;justify-content:center}.top{padding:10px 14px}.wrap{padding:26px 16px 60px}}
 </style>
 <script>try{if(localStorage.getItem('annoeulan-theme')==='light')document.documentElement.setAttribute('data-theme','light')}catch(e){}</script>
@@ -800,11 +828,12 @@ dl.info{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0;font-s
   <div class="logo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><line x1="7" y1="7" x2="7.01" y2="7"/><line x1="7" y1="17" x2="7.01" y2="17"/></svg></div>
   <div class="brand">lan<span>-admin</span></div><span class="pill">PC serveur</span>
   <div class="sp"></div>
-  <nav class="nav"><a href="#sites">Sites</a><a href="#jeux">Jeux</a><a href="#moderation">Modération</a><a href="#acces">Accès joueurs</a><a href="#appareils">Appareils</a><a href="#serveur">Serveur</a></nav>
+  
   <button class="tbtn" type="button" title="Mode clair / sombre" onclick="var d=document.documentElement,l=d.getAttribute('data-theme')!=='light';if(l)d.setAttribute('data-theme','light');else d.removeAttribute('data-theme');try{localStorage.setItem('annoeulan-theme',l?'light':'dark')}catch(e){}">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
   </button>
 </div>
+<nav class="tabs" aria-label="Parties du panneau"><a href="#accueil" data-p="accueil">Vue d’ensemble</a><a href="#sites" data-p="sites">Sites</a><a href="#jeux" data-p="jeux">Jeux</a><a href="#joueurs" data-p="joueurs">Joueurs et modération</a><a href="#serveur" data-p="serveur">Serveur</a></nav>
 <div class="wrap">
   <div class="path">~/wamp64/www</div>
   <h1>Panneau du serveur LAN</h1>
@@ -813,6 +842,7 @@ dl.info{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0;font-s
   <?php foreach ($errors as $e): ?><div class="flash err"><?= h($e) ?></div><?php endforeach; ?>
   <?php if ($flash): ?><div class="flash <?= h($flash[0]) ?>"><?= h($flash[1]) ?></div><?php endif; ?>
 
+  <section class="pane" id="p-accueil" data-title="Vue d’ensemble">
   <div class="stats">
     <div class="stat"><b><?= $active ?>/<?= count($sites) ?></b><span>sites accessibles aux joueurs</span></div>
     <div class="stat"><b id="dev-n"><?= count($devices) ?></b><span>appareils actifs (<?= ACTIVE_MINUTES ?> min)</span></div>
@@ -825,6 +855,29 @@ dl.info{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0;font-s
     Les <b>pages d’administration</b> de chaque site ne s’ouvrent que sur ce PC (<code>http://localhost/…</code>), tout comme ce panneau.
   </div>
 
+  <h2 id="acces">Accès des joueurs</h2>
+  <p class="lead">Adresses à donner aux joueurs (PC reliés au switch). Avec un site par défaut, l’adresse seule suffit.</p>
+  <div class="grid2">
+    <div class="card">
+      <?php if (!$ips): ?><p class="muted">Aucune adresse réseau détectée : vérifie le câble du switch.</p><?php endif; ?>
+      <?php foreach ($ips as $ip): ?>
+        <?php foreach ($conf['default_site'] !== '' ? [''] : array_slice($sites, 0, 3) as $s): $u = 'http://' . $ip . '/' . ($s !== '' ? $s . '/' : ''); ?>
+        <div class="addr"><code><?= h($u) ?></code><button class="btn ghost sm" type="button" data-copy="<?= h($u) ?>">Copier</button></div>
+        <?php endforeach; ?>
+      <?php endforeach; ?>
+    </div>
+    <div class="card">
+      <form method="post"><?= $hidden ?>
+        <label for="def"><b>Site par défaut</b></label>
+        <p class="muted small" style="margin:4px 0 8px">Sur les autres PC, <code>http://<?= h($lanIp ?: 'adresse') ?>/</code> ouvre directement ce site. Ce PC garde la page d’accueil de WAMP.</p>
+        <select id="def" name="site"><option value="">— aucun —</option><?php foreach ($sites as $s): ?><option value="<?= h($s) ?>"<?= $conf['default_site'] === $s ? ' selected' : '' ?>><?= h($s) ?></option><?php endforeach; ?></select>
+        <div class="row"><button class="btn" name="act" value="default">Enregistrer</button></div>
+      </form>
+    </div>
+  </div>
+
+  </section>
+  <section class="pane" id="p-sites" data-title="Sites">
   <h2 id="sites">Sites</h2>
   <?php if (!$sites): ?>
     <div class="empty">Aucun site trouvé dans <code><?= h($WWW) ?></code>.</div>
@@ -877,6 +930,20 @@ dl.info{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0;font-s
   </div>
   <?php endif; ?>
 
+  <h2>Page « site désactivé »</h2>
+  <p class="lead">Message affiché aux joueurs quand un site est désactivé (facultatif). La page se recharge toute seule dès que le site est réactivé. Un message propre à un site remplace le message général pour ce site.</p>
+  <form method="post" class="card"><?= $hidden ?>
+    <label for="msg-all"><b>Message général</b></label>
+    <textarea id="msg-all" name="message" maxlength="300" style="margin-top:6px" placeholder="Ex. : Pause repas jusqu’à 20 h, le site revient après !"><?= h($conf['message']) ?></textarea>
+    <?php foreach ($sites as $s): ?>
+      <label for="msg-<?= h(md5($s)) ?>" style="display:block;margin-top:12px"><b><?= h($s) ?></b> <span class="muted small">(facultatif)</span></label>
+      <textarea id="msg-<?= h(md5($s)) ?>" name="messages[<?= h($s) ?>]" maxlength="300" style="min-height:50px;margin-top:6px" placeholder="Message général"><?= h($conf['messages'][$s] ?? '') ?></textarea>
+    <?php endforeach; ?>
+    <div class="row"><button class="btn" name="act" value="message">Enregistrer les messages</button><a class="btn ghost" href="desactive.html" target="_blank">Voir la page ↗</a></div>
+  </form>
+
+  </section>
+  <section class="pane" id="p-jeux" data-title="Jeux">
   <h2 id="jeux">Jeux sur les disques</h2>
   <p class="lead">Le site ne propose « Télécharger » que pour les jeux trouvés ici. L’analyse parcourt les disques choisis et repère l’archive de chaque jeu (nom attendu, taille exacte ou nom du jeu).</p>
   <div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">
@@ -921,47 +988,24 @@ dl.info{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0;font-s
   </details>
   <?php endif; ?>
 
+  </section>
+  <section class="pane" id="p-joueurs" data-title="Joueurs et modération">
+  <h2 id="appareils">Appareils connectés</h2>
+  <p class="lead">Autres appareils qui ont utilisé un site du serveur depuis <?= ACTIVE_MINUTES ?> minutes, avec leur pseudo et leur dernier téléchargement (mis à jour toutes les 15 s). Une page restée ouverte compte comme active : le chat interroge le serveur en continu.</p>
+  <div id="devices"><?= devices_html($devices, $logFile, device_info($WWW, $sites, $cat)) ?></div>
+
   <h2 id="moderation">Modération</h2>
   <p class="lead">Chat, pseudos, commentaires et fichiers des joueurs, site par site : sourdine ou exclusion temporaire, renommage, suppression, salons, mode lent, mots filtrés, signalements. Mis à jour toutes les 5 s.</p>
   <?php $modSites = array_values(array_filter($sites, function ($s) use ($WWW) { return is_file("$WWW/$s/api/moderation.php"); })); ?>
   <div id="mod" data-key="<?= h($KEY) ?>" data-sites="<?= h(json_encode($modSites)) ?>"><p class="muted">Chargement…</p></div>
 
-  <h2 id="acces">Accès des joueurs</h2>
-  <p class="lead">Adresses à donner aux joueurs (PC reliés au switch). Avec un site par défaut, l’adresse seule suffit.</p>
-  <div class="grid2">
-    <div class="card">
-      <?php if (!$ips): ?><p class="muted">Aucune adresse réseau détectée : vérifie le câble du switch.</p><?php endif; ?>
-      <?php foreach ($ips as $ip): ?>
-        <?php foreach ($conf['default_site'] !== '' ? [''] : array_slice($sites, 0, 3) as $s): $u = 'http://' . $ip . '/' . ($s !== '' ? $s . '/' : ''); ?>
-        <div class="addr"><code><?= h($u) ?></code><button class="btn ghost sm" type="button" data-copy="<?= h($u) ?>">Copier</button></div>
-        <?php endforeach; ?>
-      <?php endforeach; ?>
-    </div>
-    <div class="card">
-      <form method="post"><?= $hidden ?>
-        <label for="def"><b>Site par défaut</b></label>
-        <p class="muted small" style="margin:4px 0 8px">Sur les autres PC, <code>http://<?= h($lanIp ?: 'adresse') ?>/</code> ouvre directement ce site. Ce PC garde la page d’accueil de WAMP.</p>
-        <select id="def" name="site"><option value="">— aucun —</option><?php foreach ($sites as $s): ?><option value="<?= h($s) ?>"<?= $conf['default_site'] === $s ? ' selected' : '' ?>><?= h($s) ?></option><?php endforeach; ?></select>
-        <div class="row"><button class="btn" name="act" value="default">Enregistrer</button></div>
-      </form>
-    </div>
-  </div>
-
-  <h2>Page « site désactivé »</h2>
-  <p class="lead">Message affiché aux joueurs quand un site est désactivé (facultatif). La page se recharge toute seule dès que le site est réactivé. Un message propre à un site remplace le message général pour ce site.</p>
-  <form method="post" class="card"><?= $hidden ?>
-    <label for="msg-all"><b>Message général</b></label>
-    <textarea id="msg-all" name="message" maxlength="300" style="margin-top:6px" placeholder="Ex. : Pause repas jusqu’à 20 h, le site revient après !"><?= h($conf['message']) ?></textarea>
-    <?php foreach ($sites as $s): ?>
-      <label for="msg-<?= h(md5($s)) ?>" style="display:block;margin-top:12px"><b><?= h($s) ?></b> <span class="muted small">(facultatif)</span></label>
-      <textarea id="msg-<?= h(md5($s)) ?>" name="messages[<?= h($s) ?>]" maxlength="300" style="min-height:50px;margin-top:6px" placeholder="Message général"><?= h($conf['messages'][$s] ?? '') ?></textarea>
-    <?php endforeach; ?>
-    <div class="row"><button class="btn" name="act" value="message">Enregistrer les messages</button><a class="btn ghost" href="desactive.html" target="_blank">Voir la page ↗</a></div>
-  </form>
-
-  <h2 id="appareils">Appareils connectés</h2>
-  <p class="lead">Autres appareils qui ont utilisé un site du serveur depuis <?= ACTIVE_MINUTES ?> minutes, avec leur pseudo et leur dernier téléchargement (mis à jour toutes les 15 s). Une page restée ouverte compte comme active : le chat interroge le serveur en continu.</p>
-  <div id="devices"><?= devices_html($devices, $logFile, device_info($WWW, $sites, $cat)) ?></div>
+  </section>
+  <section class="pane" id="p-serveur" data-title="Serveur">
+  <h2 id="sante">État du serveur</h2>
+  <p class="lead">Vérifications automatiques : tout doit être vert pour une LAN sans souci.</p>
+  <div class="card"><ul class="checks">
+    <?php foreach (health_checks($WWW, $sites, $ips, $free, $gFound) as $c): ?><li class="<?= $c[0] ? 'ok' : 'ko' ?>"><b><?= $c[0] ? '✓' : '!' ?></b><span><?= h($c[1]) ?><?php if (!$c[0] && $c[2] !== ''): ?><small><?= h($c[2]) ?></small><?php endif; ?></span></li><?php endforeach; ?>
+  </ul></div>
 
   <h2 id="serveur">Serveur</h2>
   <div class="card">
@@ -981,8 +1025,27 @@ dl.info{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0;font-s
   <h2>Historique</h2>
   <div class="log"><?php foreach (array_slice($log, 0, 12) as $l): ?><div><time><?= h(date('d/m H:i', (int)$l['t'])) ?></time><span><?= h($l['m']) ?></span></div><?php endforeach; ?></div>
   <?php endif; ?>
+  </section>
 </div>
 <script>
+/* onglets : une partie à la fois, mémorisée (y compris après un enregistrement) ; les anciens liens #moderation, #appareils… marchent toujours */
+(function () {
+  var root = document.documentElement; root.classList.add('js');
+  var tabs = [].slice.call(document.querySelectorAll('.tabs a'));
+  function show(id, scroll) {
+    var pane = id && document.getElementById('p-' + id), el = pane ? null : id && document.getElementById(id);
+    if (!pane) pane = (el && el.closest('.pane')) || document.getElementById('p-accueil');
+    [].forEach.call(document.querySelectorAll('.pane'), function (p) { p.classList.toggle('on', p === pane); });
+    var key = pane.id.slice(2);
+    tabs.forEach(function (a) { var on = a.dataset.p === key; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    try { sessionStorage.setItem('lan-admin-tab', key); } catch (e) {}
+    document.title = pane.dataset.title + ' — Panneau du serveur LAN';
+    if (scroll && el) el.scrollIntoView(); else if (scroll) window.scrollTo(0, 0);
+  }
+  var start = location.hash.slice(1); try { start = start || sessionStorage.getItem('lan-admin-tab') || ''; } catch (e) {}
+  show(start, !!location.hash);
+  window.addEventListener('hashchange', function () { show(location.hash.slice(1), true); });
+})();
 document.addEventListener('click', function (e) {
   var b = e.target.closest('[data-copy]'); if (!b) return;
   var t = b.getAttribute('data-copy'), done = function () { var o = b.textContent; b.textContent = 'Copié ✓'; setTimeout(function () { b.textContent = o; }, 1400); };

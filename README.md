@@ -128,6 +128,8 @@ Toutes les images des jeux (bannières, jaquettes, captures) sont hébergées da
 
 Un pseudo par appareil **et par site** (le même pour le chat, le vote, les tournois, les suggestions et les commentaires), vérifié par le serveur : deux joueurs ne peuvent pas avoir le même (majuscules et accents comptent pour pareil), « Organisation », « admin »… sont réservés, 2 à 20 caractères. Un pseudo inutilisé pendant 30 jours redevient libre. L'appareil est reconnu par un identifiant aléatoire gardé dans le navigateur (`api/pseudo.php`).
 
+**Protection contre l'usurpation** : chaque pseudo est protégé par un **code secret** (4 à 32 caractères, gardé chiffré sur le serveur) choisi avec le pseudo. Personne ne peut prendre un pseudo protégé, ni un pseudo qui lui ressemble (`B0b`, `Bob`, `BOOB`, `rnomo`/`momo`…). Sur un autre appareil ou navigateur, le joueur retrouve son pseudo avec **« Récupérer mon pseudo »** et son code (l'ancien appareil le perd) ; 5 codes faux bloquent les essais 15 minutes. Les pseudos créés avant les codes affichent une invitation à se protéger (bouton « Protéger » dans le chat). Code oublié : page **Joueurs** de l'administration du site ou partie Modération du panneau du serveur, « Réinitialiser le code secret ».
+
 ## Commentaires et fichiers (fiches des jeux)
 
 En bas de chaque fiche, section **Commentaires** (lien « Commentaires (n) » en haut de la fiche) : astuces, configs, sauvegardes, captures… Réponses, « Utile », modification (15 min) et suppression de ses commentaires, signalement, tri.

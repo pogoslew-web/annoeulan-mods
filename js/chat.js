@@ -239,7 +239,7 @@
       '<textarea name="t" rows="1" maxlength="' + S.max + '" autocomplete="off" placeholder="' + (S.slow ? 'Mode lent : un message toutes les ' + S.slow + ' s' : 'Message dans #' + esc(c.name || 'Général')) + '" aria-label="Message"></textarea>' +
       (DEMO ? '' : '<button type="button" class="ch-ico" data-drawer="invite" aria-label="Qui joue ? Proposer une partie" title="Qui joue ? Proposer une partie">' + ICON.game + '</button>') +
       '<button class="ch-ico ch-go" aria-label="' + (ed ? 'Enregistrer' : 'Envoyer') + '">' + ICON.send + '</button></form>' +
-      '<div class="ch-me"><span>Pseudo : <b style="--h:' + hue(n) + '">' + esc(n) + '</b></span><button type="button" data-act="name">Changer</button><span class="ch-err" role="alert"></span></div>';
+      '<div class="ch-me"><span>Pseudo : <b style="--h:' + hue(n) + '">' + esc(n) + '</b>' + (DEMO ? '' : AL.me().protected ? ' <small title="Protégé par ton code secret">🔒</small>' : '') + '</span><button type="button" data-act="name">Changer</button>' + (DEMO || AL.me().protected ? '' : '<button type="button" data-act="protect" class="ch-warn" title="Ajoute un code secret pour que personne ne prenne ton pseudo">Protéger</button>') + '<span class="ch-err" role="alert"></span></div>';
     var ta = foot.querySelector('textarea');
     if (ed) { var m = find(ed); if (m) ta.value = m.text; }
     grow(ta);
@@ -444,6 +444,7 @@
     if ((b = t.closest('[data-act]'))) {
       var a = b.dataset.act, msg = b.closest('.ch-msg'), m = msg && find(+msg.dataset.id);
       if (a === 'name') return AL.askName().then(function (n) { if (n) { S.me.name = n; footer(); poll(true); } });
+      if (a === 'protect') return AL.protect().then(function () { footer(); });
       if (a === 'drawer-x') return closeDrawer();
       if (a === 'popup') return popup();
       if (a === 'pip') return pip();

@@ -51,3 +51,4 @@ html[data-theme="light"] .help,html[data-theme="light"] .help summary{background
 .sticky{background:linear-gradient(transparent,rgba(11,14,20,.96) 35%)!important}
 html[data-theme="light"] .tabs{background:rgba(255,255,255,.92)!important;border-color:var(--line)!important}
 html[data-theme="light"] .sticky{background:linear-gradient(transparent,rgba(246,247,249,.96) 35%)!important}
+@media (max-width:480px){.top{gap:6px}.top .brand em{display:none}.top-r{gap:5px;min-width:0}.top-r .btn.small{padding:6px 8px;font-size:12.5px}.top-r .dv-theme-btn{width:32px;height:32px;flex:none}}

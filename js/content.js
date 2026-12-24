@@ -4,6 +4,8 @@
 (function () {
   'use strict';
   var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  // actualités déjà présentes dans la page : les « \n » saisis deviennent de vrais retours à la ligne (texte inchangé)
+  [].forEach.call(document.querySelectorAll('#view-home .news-body p'), function (p) { if (p.textContent.indexOf('\\n') >= 0) p.innerHTML = esc(p.textContent).replace(/\\n/g, '<br>'); });
   // pseudo du site (js/core.js + api/pseudo.php) : un seul pseudo par appareil pour le chat, le vote, les tournois et les commentaires
   var AL = window.AL;
   var myName = function () { return AL ? AL.me().name : ''; };
@@ -59,7 +61,7 @@
     box.innerHTML = list.length ? list.map(function (n) {
       var d = (n.date || '').split('-');
       return '<div class="news-item card-in"><span class="news-date">' + esc(d.length === 3 ? d[2] + '/' + d[1] + '/' + d[0] : n.date) + '</span><div class="news-body"><strong>' +
-        (n.pinned ? '📌 ' : '') + esc(n.title) + '</strong><p>' + esc(n.text).replace(/\n/g, '<br>') + '</p></div></div>';
+        (n.pinned ? '📌 ' : '') + esc(n.title) + '</strong><p>' + esc(n.text).replace(/\\n|\n/g, '<br>') + '</p></div></div>';
     }).join('') : '<p class="al-empty">Aucune actualité pour le moment.</p>';
   }
 

@@ -208,6 +208,19 @@ try {
             al_sanction($dev, 'mute', max(1, min(1440, (int)($_POST['minutes'] ?? 15))));
             al_log('Joueur mis en sourdine dans le chat');
             redirect(['p' => 'chat'], 'Joueur en sourdine. Pour exclure, renommer ou lever : panneau du serveur, partie Modération.');
+        case 'player_code_reset':
+        case 'player_unname':
+            $dev = preg_replace('/[^a-f0-9]/', '', (string)($_POST['dev'] ?? ''));
+            $who = '';
+            al_update('pseudos', function (&$p) use ($dev, $action, &$who) {
+                if ($dev === '' || !isset($p['users'][$dev])) return false;
+                $who = (string)$p['users'][$dev]['name'];
+                if ($action === 'player_code_reset') { unset($p['users'][$dev]['pin']); foreach (array_keys((array)($p['fails'] ?? [])) as $f) if (strpos($f, 'k:') === 0) unset($p['fails'][$f]); }
+                else { unset($p['keys'][$p['users'][$dev]['key'] ?? '']); $p['users'][$dev]['name'] = ''; $p['users'][$dev]['key'] = ''; unset($p['users'][$dev]['pin']); }
+            });
+            if ($who === '') redirect(['p' => 'players'], 'Joueur introuvable.', 'err');
+            al_log($action === 'player_code_reset' ? 'Code secret de « ' . $who . ' » réinitialisé' : 'Pseudo « ' . $who . ' » retiré');
+            redirect(['p' => 'players'], $action === 'player_code_reset' ? 'Code secret de « ' . $who . ' » réinitialisé : il pourra en choisir un nouveau.' : 'Pseudo « ' . $who . ' » retiré : le joueur devra en choisir un autre.');
         case 'chat_clear':
             al_chat_update(function (&$d) { $d['messages'] = []; $d['pinned'] = 0; });
             al_log('Chat effacé');
@@ -426,7 +439,23 @@ $tok = '<input type="hidden" name="csrf" value="' . h($csrf) . '">';
 $form = function ($action, $inner, $attrs = '') use ($tok) { return '<form method="post"' . $attrs . '>' . $tok . '<input type="hidden" name="action" value="' . h($action) . '">' . $inner . '</form>'; };
 $confirm = function ($msg) { return ' onsubmit="return confirm(\'' . h(addslashes($msg)) . '\')"'; };
 
-$NAV = ['dashboard' => 'Tableau de bord', 'announce' => 'Annonce', 'news' => 'Actualités', 'tournaments' => 'Tournois', 'games' => 'Jeux', 'suggestions' => 'Suggestions', 'chat' => 'Chat', 'vote' => 'Vote', 'rules' => 'Règles', 'settings' => 'Réglages'];
+$NAV = ['dashboard' => 'Tableau de bord', 'chat' => 'Chat', 'vote' => 'Vote', 'tournaments' => 'Tournois', 'players' => 'Joueurs',
+    'announce' => 'Annonce', 'news' => 'Actualités', 'rules' => 'Règles', 'games' => 'Jeux', 'suggestions' => 'Suggestions', 'settings' => 'Réglages'];
+// menu rangé par moment d'utilisation
+$GROUPS = ['Pendant la LAN' => ['dashboard', 'chat', 'vote', 'tournaments', 'players'], 'Contenu du site' => ['announce', 'news', 'rules', 'games', 'suggestions'], 'Configuration' => ['settings']];
+$DESC = [
+    'dashboard' => 'Vue d’ensemble : qui est là, ce qui est en cours, et l’annonce rapide.',
+    'chat' => 'Allumer ou couper le chat, écrire au nom de l’organisation, supprimer ou épingler des messages.',
+    'vote' => 'Joueurs présents, vote en cours et options du tirage au sort.',
+    'tournaments' => 'Créer un tournoi, gérer les inscrits et désigner le vainqueur.',
+    'players' => 'Pseudos des appareils : protégés par un code secret ou non, dernière visite. Réinitialise un code oublié ou retire un pseudo.',
+    'announce' => 'Le bandeau affiché en haut de l’accueil pour tous les joueurs.',
+    'news' => 'Les actualités de l’accueil.',
+    'rules' => 'Les règles de l’onglet Règles, dans l’ordre d’affichage.',
+    'games' => 'Disponibilité de chaque jeu sur le site (badge, bouton Télécharger, jeu à venir).',
+    'suggestions' => 'Les jeux proposés par les joueurs, avec leurs votes.',
+    'settings' => 'Réglages du site, code administrateur, sauvegarde et journal.',
+];
 if (!isset($NAV[$page])) $page = 'dashboard';
 $body = '';
 
@@ -631,6 +660,33 @@ case 'vote':
         . $form('vote_wipe', '<button class="btn danger">Tout remettre à zéro (joueurs, vote, tirage)</button>', $confirm('Remettre à zéro les joueurs, le vote et le tirage ?')) . '</section>';
     break;
 
+case 'players':
+    $p = al_pseudos(); $now = time(); $rows = [];
+    $on = array_flip(array_map('mb_strtolower', $online));
+    foreach ($p['users'] as $dev => $u) if (($u['name'] ?? '') !== '') $rows[] = $u + ['dev' => $dev];
+    usort($rows, function ($a, $b) { return ($b['seen'] ?? 0) <=> ($a['seen'] ?? 0); });
+    $prot = count(array_filter($rows, function ($u) { return !empty($u['pin']); }));
+    $body .= '<div class="stats"><div class="stat"><b>' . count($rows) . '</b><span>pseudo' . (count($rows) > 1 ? 's' : '') . '</span></div><div class="stat"><b>' . $prot . '</b><span>protégé' . ($prot > 1 ? 's' : '') . ' par un code</span></div><div class="stat"><b>' . (count($rows) - $prot) . '</b><span>sans code</span></div></div>';
+    $body .= '<section class="card"><h2>Comment ça marche</h2><p class="muted">Chaque joueur choisit un pseudo et un <b>code secret</b>. Personne d’autre ne peut prendre ce pseudo, ni un pseudo qui lui ressemble (B0b, Bob, BOB…). '
+        . 'Sur un autre appareil, le joueur le récupère avec « Récupérer mon pseudo » et son code ; 5 codes faux bloquent 15 minutes. Un pseudo sans code et inutilisé depuis 30 jours est libéré. '
+        . 'Pour sanctionner (sourdine, exclusion) ou renommer : panneau du serveur, partie Modération.</p></section>';
+    $body .= '<section class="card"><h2>Pseudos (' . count($rows) . ')</h2>';
+    if (!$rows) $body .= '<p class="muted">Aucun pseudo pour l’instant.</p>';
+    else {
+        $body .= '<div class="table"><table><thead><tr><th>Pseudo</th><th>Protection</th><th>Dernière visite</th><th>Adresse</th><th></th></tr></thead><tbody>';
+        foreach ($rows as $u) {
+            $body .= '<tr><td><b>' . h($u['name']) . '</b>' . (isset($on[mb_strtolower($u['name'])]) ? ' <span class="pill open">en ligne</span>' : '') . '</td>'
+                . '<td>' . (!empty($u['pin']) ? '🔒 code secret' : '<span class="muted">sans code</span>') . '</td>'
+                . '<td>' . (!empty($u['seen']) ? fr_date((int)$u['seen']) : '—') . '</td><td><code>' . h($u['ip'] ?? '') . '</code></td><td class="actions">'
+                . (!empty($u['pin']) ? $form('player_code_reset', '<input type="hidden" name="dev" value="' . h($u['dev']) . '"><button class="btn ghost small">Réinitialiser le code</button>', $confirm('Réinitialiser le code secret de « ' . $u['name'] . ' » ? Il gardera son pseudo et choisira un nouveau code.')) : '')
+                . $form('player_unname', '<input type="hidden" name="dev" value="' . h($u['dev']) . '"><button class="btn ghost small danger">Retirer le pseudo</button>', $confirm('Retirer le pseudo « ' . $u['name'] . ' » ? Le joueur devra en choisir un autre.'))
+                . '</td></tr>';
+        }
+        $body .= '</tbody></table></div>';
+    }
+    $body .= '</section>';
+    break;
+
 case 'settings':
     $s = $site['settings'];
     $body .= '<section class="card"><h2>Réglages du site</h2>' . $form('settings',
@@ -648,9 +704,12 @@ case 'settings':
 }
 
 $nav = '';
-foreach ($NAV as $k => $label) $nav .= '<a href="' . self_url(['p' => $k]) . '"' . ($k === $page ? ' class="on" aria-current="page"' : '') . '>' . h($label) . '</a>';
+foreach ($GROUPS as $g => $keys) {
+    $nav .= '<span class="tabs-g">' . h($g) . '</span>';
+    foreach ($keys as $k) $nav .= '<a href="' . self_url(['p' => $k]) . '"' . ($k === $page ? ' class="on" aria-current="page"' : '') . '>' . h($NAV[$k]) . '</a>';
+}
 page_shell($NAV[$page], '<header class="top"><a class="brand" href="' . self_url() . '">ANNOEU<span>\'LAN</span> <em>admin</em></a><div class="top-r"><a class="btn ghost small" href="index.html" target="_blank">Voir le site</a>'
-    . $form('logout', '<button class="btn ghost small">Déconnexion</button>') . '</div></header><nav class="tabs">' . $nav . '</nav><main class="wrap"><h1>' . h($NAV[$page]) . '</h1>' . flash() . $body . '</main>');
+    . $form('logout', '<button class="btn ghost small">Déconnexion</button>') . '</div></header><nav class="tabs">' . $nav . '</nav><main class="wrap"><h1>' . h($NAV[$page]) . '</h1><p class="lead">' . h($DESC[$page]) . '</p>' . flash() . $body . '</main>');
 
 /* ---------- gabarit ---------- */
 function opts($list, $sel) {
@@ -677,5 +736,5 @@ function flash() {
 }
 function page_shell($title, $content) {
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex">'
-        . '<meta name="theme-color" content="#0b0e14"><title>' . h($title) . ' — Administration Annoeu\'LAN</title><link rel="stylesheet" href="css/admin.css?v=10"><link rel="stylesheet" href="css/admin-dev.css?v=10"><script src="js/theme-dev.js?v=10"></script></head><body>' . $content . '</body></html>';
+        . '<meta name="theme-color" content="#0b0e14"><title>' . h($title) . ' — Administration Annoeu\'LAN</title><link rel="stylesheet" href="css/admin.css?v=11"><link rel="stylesheet" href="css/admin-dev.css?v=11"><script src="js/theme-dev.js?v=10"></script></head><body>' . $content . '</body></html>';
 }

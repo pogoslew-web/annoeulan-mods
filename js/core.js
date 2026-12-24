@@ -64,11 +64,22 @@
   var listeners = [];
   function setState(d) {
     if (!d || d.api !== 'annoeulan-pseudo') return;
-    var old = state.name;
-    state = { name: d.name || '', banned: +d.banned || 0, muted: +d.muted || 0, reason: d.reason || '' };
-    if (old !== state.name || true) listeners.forEach(function (f) { try { f(state); } catch (e) {} });
+    state = { name: d.name || '', protected: d.protected === undefined ? state.protected : !!d.protected, banned: +d.banned || 0, muted: +d.muted || 0, reason: d.reason || '' };
+    listeners.forEach(function (f) { try { f(state); } catch (e) {} });
   }
-  var lan = ONLINE_SITE ? Promise.resolve(false) : api('pseudo.php', null).then(function (d) { setState(d); return d.api === 'annoeulan-pseudo'; }, function () { return false; });
+  var lan = ONLINE_SITE ? Promise.resolve(false) : api('pseudo.php', null).then(function (d) { setState(d); nudge(); return d.api === 'annoeulan-pseudo'; }, function () { return false; });
+  /* pseudo créé avant les codes secrets : on propose (une fois par visite) de le protéger */
+  function nudge() {
+    if (!state.name || state.protected || sessionStorage.getItem('al-nudge') || window.top !== window) return;
+    try { sessionStorage.setItem('al-nudge', '1'); } catch (e) {}
+    css();
+    var t = document.createElement('button');
+    t.type = 'button'; t.className = 'al-toast';
+    t.innerHTML = '<b>Protège ton pseudo « ' + esc(state.name) + ' »</b><span>Ajoute un code secret : personne ne pourra le prendre, et tu le retrouveras sur un autre appareil.</span>';
+    t.onclick = function () { t.remove(); askName(); };
+    document.body.appendChild(t);
+    setTimeout(function () { if (t.parentNode) t.remove(); }, 15000);
+  }
 
   /* ---------- fenêtre « Choisis ton pseudo » ---------- */
   var modal = null, pending = null;
@@ -87,28 +98,57 @@
       '.al-modal-row{display:flex;gap:10px;justify-content:flex-end;margin-top:12px}' +
       '.al-modal-row button{padding:10px 18px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:transparent;color:#e6e9ef;font:600 14px "Segoe UI",Arial,sans-serif;cursor:pointer}' +
       '.al-modal-row .al-ok{background:var(--ch-a,#7aa2ff);border-color:transparent;color:#0b0e14}' +
-      '.al-modal-row button:disabled{opacity:.6;cursor:wait}';
+      '.al-modal-row button:disabled{opacity:.6;cursor:wait}.al-modal-row{align-items:center}.al-modal-row .al-alt{padding:8px 0;border:0;color:var(--ch-a,#7aa2ff);text-decoration:underline}' +
+      '.al-f{display:block;margin:0 0 10px}.al-f[hidden]{display:none}.al-f span{display:block;margin:0 0 4px;font-size:13px;color:#c5ccd8;font-weight:600}' +
+      '.al-show{display:flex;align-items:center;gap:6px;font-size:13px;color:#a3abbb;cursor:pointer}.al-show input{width:auto}' +
+      '.al-hint{margin:8px 0 0!important;font-size:12.5px!important;color:#8b93a5!important}' +
+      '.al-toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2500;max-width:min(460px,92vw);display:flex;flex-direction:column;gap:3px;text-align:left;padding:12px 16px;border-radius:12px;border:1px solid var(--ch-a,#7aa2ff);background:#121722;color:#e6e9ef;font:14px/1.4 "Segoe UI",Arial,sans-serif;cursor:pointer;box-shadow:0 12px 30px rgba(0,0,0,.5)}.al-toast span{color:#a3abbb;font-size:13px}';
     document.head.appendChild(s);
   }
-  function askName(why) {
+  function askName(why, mode) {
     if (pending) return pending;
     css();
     if (!modal) {
       modal = document.createElement('div');
       modal.className = 'al-modal';
       modal.hidden = true;
-      modal.innerHTML = '<form class="al-modal-box" role="dialog" aria-modal="true" aria-labelledby="al-pseudo-t"><h2 id="al-pseudo-t">Ton pseudo</h2>' +
-        '<p class="al-why"></p><input name="n" maxlength="20" autocomplete="nickname" required aria-label="Pseudo" placeholder="Ex. : Momo">' +
-        '<p class="al-modal-err" role="alert"></p><div class="al-modal-row"><button type="button" class="al-cancel">Annuler</button><button class="al-ok">Valider</button></div></form>';
+      modal.innerHTML = '<form class="al-modal-box" role="dialog" aria-modal="true" aria-labelledby="al-pseudo-t" autocomplete="off"><h2 id="al-pseudo-t">Ton pseudo</h2>' +
+        '<p class="al-why"></p>' +
+        '<label class="al-f al-f-n"><span>Pseudo</span><input name="n" maxlength="20" autocomplete="nickname" placeholder="Ex. : Momo"></label>' +
+        '<label class="al-f al-f-o"><span>Code secret actuel</span><input name="o" type="password" maxlength="32" autocomplete="current-password"></label>' +
+        '<label class="al-f al-f-c"><span class="al-c-l">Code secret</span><input name="c" type="password" maxlength="32" autocomplete="new-password" placeholder="4 caractères minimum"></label>' +
+        '<label class="al-show"><input type="checkbox" name="s"> Afficher les codes</label>' +
+        '<p class="al-hint"></p><p class="al-modal-err" role="alert"></p>' +
+        '<div class="al-modal-row"><button type="button" class="al-alt"></button><span style="flex:1"></span><button type="button" class="al-cancel">Annuler</button><button class="al-ok">Valider</button></div></form>';
       document.body.appendChild(modal);
     }
-    var f = modal.querySelector('form'), inp = f.n, err = f.querySelector('.al-modal-err'), ok = f.querySelector('.al-ok');
-    f.querySelector('.al-why').textContent = (why ? why + ' ' : '') + 'Il sert partout sur ce site (chat, vote, tournois, commentaires) et personne d’autre ne peut le prendre. 2 à 20 caractères.';
-    inp.value = state.name || legacy || '';
-    err.textContent = '';
-    modal.hidden = false;
+    var f = modal.querySelector('form'), err = f.querySelector('.al-modal-err'), ok = f.querySelector('.al-ok'), alt = f.querySelector('.al-alt');
     var back = document.activeElement;
-    setTimeout(function () { inp.focus(); inp.select(); }, 30);
+    function setup(m) {
+      mode = m;
+      var has = !!state.name, prot = !!state.protected;
+      f.querySelector('.al-f-n').hidden = m === 'code';
+      f.querySelector('.al-f-o').hidden = m !== 'code' || !prot;
+      f.querySelector('.al-c-l').textContent = m === 'code' ? 'Nouveau code secret' : m === 'recover' ? 'Code secret de ce pseudo' : has && prot ? 'Code secret (facultatif)' : 'Code secret';
+      f.querySelector('#al-pseudo-t').textContent = m === 'code' ? 'Code secret de « ' + state.name + ' »' : m === 'recover' ? 'Récupérer mon pseudo' : has ? 'Ton pseudo' : 'Choisis ton pseudo';
+      f.querySelector('.al-why').textContent = m === 'code' ? 'Le code protège ton pseudo : personne ne peut le prendre ni l’utiliser sans lui.'
+        : m === 'recover' ? 'Tu as déjà un pseudo protégé (autre appareil, autre navigateur, historique effacé) ? Entre-le avec son code secret pour le retrouver ici.'
+        : (why ? why + ' ' : '') + 'Il sert partout sur ce site (chat, vote, tournois, commentaires).';
+      f.querySelector('.al-hint').textContent = m === 'code' ? '4 à 32 caractères. Note-le bien : l’organisation peut le réinitialiser si tu l’oublies.'
+        : m === 'recover' ? 'Après 5 codes faux, il faut attendre 15 minutes.'
+        : has && prot ? 'Ton pseudo est protégé par ton code secret. Pour changer de pseudo, le code n’est pas nécessaire.'
+        : has ? 'Ajoute un code secret (4 à 32 caractères) pour protéger ton pseudo : personne ne pourra le prendre, et tu le retrouveras sur un autre appareil.'
+        : 'Le code secret (4 à 32 caractères) protège ton pseudo : personne d’autre ne peut le prendre, et tu le retrouves sur un autre appareil avec « Récupérer mon pseudo ».';
+      alt.textContent = m === 'claim' ? (has && prot ? 'Changer mon code' : 'Récupérer mon pseudo') : 'Retour';
+      alt.hidden = m === 'claim' && has && !prot;
+      f.n.value = m === 'recover' ? '' : (state.name || legacy || '');
+      f.c.value = ''; f.o.value = ''; err.textContent = '';
+      var i = m === 'code' ? (prot ? f.o : f.c) : f.n; i.focus(); if (i.select) i.select();
+    }
+    f.s.onchange = function () { f.c.type = f.o.type = f.s.checked ? 'text' : 'password'; };
+    alt.onclick = function () { setup(mode === 'claim' ? (state.name && state.protected ? 'code' : 'recover') : 'claim'); };
+    modal.hidden = false;
+    setup(mode || 'claim');
     pending = new Promise(function (resolve) {
       function close(v) { modal.hidden = true; f.onsubmit = null; modal.onclick = null; f.onkeydown = null; pending = null; if (back && back.focus) back.focus({ preventScroll: true }); resolve(v); }
       f.querySelector('.al-cancel').onclick = function () { close(''); };
@@ -116,12 +156,19 @@
       f.onkeydown = function (e) { if (e.key === 'Escape') { e.stopPropagation(); close(''); } };
       f.onsubmit = function (e) {
         e.preventDefault();
-        var n = inp.value.trim().replace(/\s+/g, ' ');
-        if (n.length < 2) { err.textContent = '2 caractères minimum.'; return; }
+        var n = f.n.value.trim().replace(/\s+/g, ' '), c = f.c.value;
+        if (mode !== 'code' && n.length < 2) { err.textContent = 'Pseudo : 2 caractères minimum.'; return; }
+        var needCode = mode !== 'claim' || !state.protected;
+        if (needCode && c.length < 4) { err.textContent = 'Code secret : 4 caractères minimum.'; f.c.focus(); return; }
         ok.disabled = true; err.textContent = '';
-        api('pseudo.php', { action: 'claim', name: n }).then(function (d) {
+        var req = mode === 'code' ? { action: 'code', old: f.o.value, 'new': c } : { action: 'claim', name: n, code: c, recover: mode === 'recover' ? '1' : '' };
+        api('pseudo.php', req).then(function (d) {
           setState(d);
-          if (d.ok) close(d.name); else err.textContent = d.error || 'Pseudo refusé.';
+          if (d.ok) { if (d.notice && mode !== 'claim') alert(d.notice); close(d.name); }
+          else {
+            err.textContent = d.error || 'Pseudo refusé.';
+            if (/déjà pris et protégé/.test(d.error || '') && mode === 'claim') { var keep = n; setup('recover'); f.n.value = keep; err.textContent = d.error; f.c.focus(); }
+          }
         }, function () { err.textContent = 'Serveur de la LAN injoignable, réessaie.'; }).then(function () { ok.disabled = false; });
       };
     });
@@ -134,6 +181,7 @@
     root: ROOT.href, store: store, dev: dev, api: api, lan: lan, online: ONLINE_SITE,
     esc: esc, fold: fold, size: size, hue: hue,
     me: function () { return state; },
+    protect: function () { return askName('', state.name && state.protected ? 'code' : 'claim'); },
     setMe: setState,
     onMe: function (f) { listeners.push(f); },
     askName: askName, ensureName: ensureName,

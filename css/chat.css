@@ -182,3 +182,5 @@ html.al-chat-page,html.al-chat-page body{height:100%;margin:0;background:#0b0e14
   .ch-send textarea{font-size:16px}
 }
 @media (prefers-reduced-motion:reduce){.ch-panel,.ch-drawer,.ch-fab.has-new,.ch-dots i{animation:none}}
+
+.ch-me .ch-warn{color:#fbbf24!important;border-color:rgba(251,191,36,.45)!important}

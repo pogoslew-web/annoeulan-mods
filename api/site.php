@@ -20,7 +20,8 @@ function public_site() {
             'max' => (int)$t['max'], 'status' => $t['status'], 'winner' => $t['winner'] ?? '',
             'players' => array_map(function ($p) { return $p['name']; }, $t['players']),
             'bracket' => !empty($t['bracket']['rounds']) ? array_map(function ($col) {
-                return array_map(function ($m) { return ['a' => (string)$m['a'], 'b' => (string)$m['b'], 'w' => (string)$m['w'], 'bye' => !empty($m['bye'])]; }, $col);
+                return array_map(function ($m) { return ['a' => (string)$m['a'], 'b' => (string)$m['b'], 'w' => (string)$m['w'], 'bye' => !empty($m['bye'])]
+                    + (isset($m['sa'], $m['sb']) ? ['sa' => (int)$m['sa'], 'sb' => (int)$m['sb']] : []); }, $col);
             }, $t['bracket']['rounds']) : null,
         ];
     }
@@ -55,7 +56,14 @@ function public_site() {
 }
 
 $action = $_POST['action'] ?? '';
-if ($action === '') al_json(public_site());
+if ($action === '') {
+    // lecture répétée par chaque PC : si rien n'a changé depuis sa dernière lecture (même empreinte « h »),
+    // réponse minuscule au lieu de tout renvoyer, et la page n'a rien à recalculer
+    $pub = public_site();
+    $h = substr(md5(json_encode($pub, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)), 0, 16);
+    if ((string)($_GET['h'] ?? '') === $h) al_json(['ok' => true, 'api' => 'annoeulan-site', 'same' => true, 'h' => $h]);
+    al_json($pub + ['h' => $h]);
+}
 if (!al_is_lan_ip(al_client_ip())) al_json(['ok' => false, 'error' => 'Disponible uniquement sur le réseau de la LAN.'], 403);
 // Pseudo du site (api/pseudo.php) : le nom vient du serveur ; exclu par la modération = lecture seule
 $ME = al_me();

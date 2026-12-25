@@ -409,6 +409,7 @@ try {
         case 'tour_bracket_make':                                    // arbre : tirage au sort des matchs parmi les inscrits
         case 'tour_bracket_reset':
         case 'tour_bracket_win':
+        case 'tour_bracket_score':
             $id = (string)post('id');
             $res = al_site_update(function (&$d) use ($id, $action) {
                 foreach ($d['tournaments'] as &$t) {
@@ -428,8 +429,25 @@ try {
                     $m = &$t['bracket']['rounds'][$r][$i];
                     if ($side !== '' && ($m['a'] === '' || $m['b'] === '')) return ['err', 'Ce match attend encore ses deux joueurs.'];
                     $before = (string)($t['winner'] ?? '');
-                    $m['w'] = $side === 'a' ? $m['a'] : ($side === 'b' ? $m['b'] : '');
-                    $label = $m['w'] !== '' ? $m['w'] . ' gagne contre ' . ($m['w'] === $m['a'] ? $m['b'] : $m['a']) . '.' : 'Résultat annulé.';
+                    if ($action === 'tour_bracket_score') {
+                        // score saisi : le plus haut l'emporte ; deux cases vides = score effacé (le gagnant reste)
+                        if ($m['a'] === '' || $m['b'] === '') return ['err', 'Ce match attend encore ses deux joueurs.'];
+                        $sa = trim((string)post('sa')); $sb = trim((string)post('sb'));
+                        if ($sa === '' && $sb === '') { unset($m['sa'], $m['sb']); unset($m); return ['ok', 'Score effacé.']; }
+                        if (!preg_match('/^\d{1,4}$/', $sa) || !preg_match('/^\d{1,4}$/', $sb)) return ['err', 'Score : deux nombres entiers (0 à 9999).'];
+                        $sa = (int)$sa; $sb = (int)$sb;
+                        if ($sa === $sb && $m['w'] === '') return ['err', 'Égalité : clique d’abord sur le nom du gagnant (prolongation, tirs au but…), puis saisis le score.'];
+                        $prevW = $m['w'];
+                        if ($sa !== $sb) $m['w'] = $sa > $sb ? $m['a'] : $m['b'];
+                        $m['sa'] = $sa; $m['sb'] = $sb;
+                        $label = $m['w'] . ' gagne contre ' . ($m['w'] === $m['a'] ? $m['b'] : $m['a']) . ' (' . $sa . ' - ' . $sb . ').';
+                        if ($prevW !== '' && $prevW !== $m['w']) $label .= ' Gagnant corrigé d’après le score.';
+                    } else {
+                        $newW = $side === 'a' ? $m['a'] : ($side === 'b' ? $m['b'] : '');
+                        if ($newW !== $m['w']) unset($m['sa'], $m['sb']);          // autre gagnant : le score saisi ne colle plus
+                        $m['w'] = $newW;
+                        $label = $m['w'] !== '' ? $m['w'] . ' gagne contre ' . ($m['w'] === $m['a'] ? $m['b'] : $m['a']) . '.' : 'Résultat annulé.';
+                    }
                     unset($m);
                     $champ = al_bracket_settle($t['bracket']);
                     if ($champ !== '') { $t['winner'] = $champ; $t['status'] = 'done'; $label .= ' 🏆 ' . $champ . ' remporte le tournoi !'; }
@@ -650,7 +668,7 @@ case 'rules':
 
 case 'games':
     $g = (array)$site['games'];
-    $files = al_available_files();
+    $files = al_available_files(true);   // page Jeux : toujours l'état réel des disques
     $dls = al_read('downloads');
     $fmt = function ($b) { return $b >= 1073741824 ? number_format($b / 1073741824, 1, ',', ' ') . ' Go' : number_format(max(1, $b / 1048576), 0, ',', ' ') . ' Mo'; };
     $body .= '<section class="card"><h2>État des jeux</h2><p class="muted">Change la disponibilité affichée sur le site (badge et bouton de téléchargement), ajoute une note, ou masque un jeu. « Comme sur le site » garde l’état d’origine.</p>'
@@ -922,7 +940,17 @@ function bracket_admin(array $t, callable $form) {
                 if ($n === '') { $slots .= '<div class="tb-slot tbd"><i class="tb-av" aria-hidden="true">?</i><span class="tb-n">À déterminer</span></div>'; continue; }
                 if ($st === 'ready') { $slots .= $form('tour_bracket_win', $hid . $pos . '<input type="hidden" name="w" value="' . $sd . '"><button class="tb-slot pick" title="' . h($n) . ' gagne ce match">' . $av($n) . '<span class="tb-n">' . h($n) . '</span></button>', ' class="tb-f"'); continue; }
                 $cls = $bye ? ' win' : ($m['w'] === '' ? '' : ($m['w'] === $n ? ' win' : ' lose'));
-                $slots .= '<div class="tb-slot' . $cls . '">' . $av($n) . '<span class="tb-n">' . h($n) . '</span>' . (!$bye && $cls === ' win' ? '<b class="tb-res">V</b>' : ($cls === ' lose' ? '<b class="tb-res">D</b>' : '')) . '</div>';
+                $sc = isset($m['sa'], $m['sb']) ? (string)(int)$m['s' . $sd] : '';
+                $slots .= '<div class="tb-slot' . $cls . '">' . $av($n) . '<span class="tb-n">' . h($n) . '</span>' . ($sc !== '' ? '<b class="tb-res sc">' . $sc . '</b>' : (!$bye && $cls === ' win' ? '<b class="tb-res">V</b>' : ($cls === ' lose' ? '<b class="tb-res">D</b>' : ''))) . '</div>';
+            }
+            // score (facultatif) : saisi ici, il désigne aussi le gagnant
+            if ($st === 'ready' || $st === 'done') {
+                $v = function ($k) use ($m) { return isset($m['sa'], $m['sb']) ? (string)(int)$m[$k] : ''; };
+                $slots .= $form('tour_bracket_score', $hid . $pos
+                    . '<input type="number" name="sa" min="0" max="9999" inputmode="numeric" value="' . $v('sa') . '" aria-label="Score de ' . h($m['a']) . '" placeholder="–">'
+                    . '<span aria-hidden="true">-</span>'
+                    . '<input type="number" name="sb" min="0" max="9999" inputmode="numeric" value="' . $v('sb') . '" aria-label="Score de ' . h($m['b']) . '" placeholder="–">'
+                    . '<button title="' . ($st === 'ready' ? 'Le plus haut score gagne le match' : 'Enregistrer le score (deux cases vides : score effacé)') . '">' . ($st === 'ready' ? 'Valider' : 'Score') . '</button>', ' class="tb-score"');
             }
             $h .= '<div class="tb-cell ' . ($i % 2 ? 'odd' : 'even') . ($r ? ' in' : '') . ($r === $R - 1 ? ' final' : '') . ($m['w'] !== '' ? ' won' : '') . (($m['a'] !== '' && $m['b'] !== '') || $bye ? ' fed' : '')
                 . '" style="grid-column:' . ($r + 1) . ';grid-row:' . (2 + $i * $span) . ' / span ' . $span . '"><div class="tb-match ' . $st . ($isNext ? ' next' : '') . '">' . $head . $slots . '</div></div>';
@@ -958,5 +986,5 @@ function flash() {
 }
 function page_shell($title, $content) {
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex">'
-        . '<meta name="theme-color" content="#0b0e14"><title>' . h($title) . ' — Administration Annoeu\'LAN</title><link rel="stylesheet" href="css/admin.css?v=13"><link rel="stylesheet" href="css/admin-dev.css?v=13"><link rel="stylesheet" href="css/bracket.css?v=1"><script src="js/theme-dev.js?v=10"></script></head><body>' . $content . '</body></html>';
+        . '<meta name="theme-color" content="#0b0e14"><title>' . h($title) . ' — Administration Annoeu\'LAN</title><link rel="stylesheet" href="css/admin.css?v=13"><link rel="stylesheet" href="css/admin-dev.css?v=13"><link rel="stylesheet" href="css/bracket.css?v=2"><script src="js/theme-dev.js?v=10"></script></head><body>' . $content . '</body></html>';
 }

@@ -43,6 +43,11 @@ function mod_state() {
     $up = al_uploads(); $files = []; $total = 0;
     foreach ($up as $fid => $f) { if (empty($f['cid'])) continue; $total += (int)$f['size']; $files[] = ['id' => $fid, 'name' => $f['name'], 'size' => (int)$f['size'], 'page' => $f['page'] ?? '', 'cid' => $f['cid'], 'img' => !empty($f['img']), 'at' => (int)$f['at'], 'by' => al_name_of($f['dev'])]; }
     usort($files, function ($a, $b) { return $b['at'] <=> $a['at']; });
+    // espace disque : les plus gros fichiers, et les envois jamais terminés ou jamais publiés (place perdue)
+    $big = $files; usort($big, function ($a, $b) { return $b['size'] <=> $a['size']; });
+    $pending = 0; $pendingN = 0;
+    foreach ($up as $f) if (empty($f['cid'])) { $pending += (int)($f['got'] ?? $f['size'] ?? 0); $pendingN++; }
+    $free = @disk_free_space(al_upload_dir());
     $set = al_read('comments-settings') + ['on' => true, 'uploads' => true];
     return ['ok' => true, 'api' => 'annoeulan-moderation', 'now' => $now, 'rev' => al_chat_rev(),
         'chat' => ['on' => (bool)$chat['on'], 'slow' => (int)$chat['slow'], 'filter' => array_values((array)$chat['filter']), 'pinned' => (int)$chat['pinned'], 'channels' => $chat['channels']],
@@ -50,7 +55,8 @@ function mod_state() {
         'users' => $users, 'presence' => al_presence_list()['online'],
         'comments' => ['on' => (bool)$set['on'], 'uploads' => (bool)$set['uploads'], 'recent' => array_slice($ci['recent'], 0, 100), 'pages' => count($ci['count'])],
         'reports' => array_reverse((array)(al_read('reports')['list'] ?? [])),
-        'files' => array_slice($files, 0, 100), 'files_total' => $total, 'files_quota' => AL_UPLOAD_TOTAL];
+        'files' => array_slice($files, 0, 100), 'files_big' => array_slice($big, 0, 100), 'files_count' => count($files), 'files_total' => $total, 'files_quota' => AL_UPLOAD_TOTAL,
+        'files_pending' => $pending, 'files_pending_n' => $pendingN, 'disk_free' => $free === false ? -1 : (float)$free];
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') al_json(mod_state());
@@ -191,6 +197,23 @@ try {
             al_comment_delete($page, $cid);
             al_update('reports', function (&$r) use ($page, $cid) { $r['list'] = array_values(array_filter((array)($r['list'] ?? []), function ($x) use ($page, $cid) { return !($x['page'] === $page && $x['id'] === $cid); })); });
             $log('Commentaire supprimé sur ' . $page);
+            break;
+        case 'files_clean':
+            // envois inachevés ou jamais publiés depuis plus de 10 min (un envoi en cours n'est pas touché),
+            // et fichiers restés sur le disque sans être dans la liste
+            $n = 0; $freed = 0;
+            al_update('uploads', function (&$u) use (&$n, &$freed) {
+                foreach ($u as $fid => $f) {
+                    if (!empty($f['cid']) || ($f['at'] ?? 0) > time() - 600) continue;
+                    foreach ([al_upload_path($fid), al_upload_path($fid) . '.part'] as $x) if (is_file($x)) { $freed += (int)@filesize($x); @unlink($x); }
+                    unset($u[$fid]); $n++;
+                }
+                foreach ((array)glob(al_upload_dir() . '/*.bin*') as $x) {
+                    if (!preg_match('/([a-f0-9]{20})\.bin(\.part)?$/', $x, $m) || isset($u[$m[1]]) || @filemtime($x) > time() - 600) continue;
+                    $freed += (int)@filesize($x); @unlink($x); $n++;
+                }
+            });
+            $log('Fichiers inachevés nettoyés : ' . $n . ' (' . round($freed / 1048576, 1) . ' Mo libérés)');
             break;
         case 'file_del':
             $fid = preg_replace('/[^a-f0-9]/', '', (string)($_POST['fid'] ?? ''));

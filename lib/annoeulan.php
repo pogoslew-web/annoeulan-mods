@@ -340,11 +340,22 @@ function al_game_file($id) {
     return ['path' => $p, 'size' => $size === false ? 0 : $size, 'name' => basename(str_replace('\\', '/', $p))];
 }
 
-/** Jeux disponibles au téléchargement : id => taille en octets. */
-function al_available_files() {
+/** Jeux disponibles au téléchargement : id => taille en octets.
+ * Gardé 30 s en mémoire (data/cache-dispo) : chaque PC redemande l'état toutes les 8 à 20 s, inutile de réinterroger
+ * les disques durs à chaque fois. Refait aussitôt si le panneau du serveur a remis à jour sa liste de jeux. */
+function al_available_files($fresh = false) {
+    static $mem = null;
+    if ($mem !== null && !$fresh) return $mem;
+    $src = dirname(AL_ROOT) . '/lan-admin/data/jeux.json.php';
+    $stamp = is_file($src) ? (int)@filemtime($src) . '-' . (int)@filesize($src) : '';
+    if (!$fresh) {
+        $c = al_read('cache-dispo');
+        if (($c['src'] ?? null) === $stamp && (int)($c['at'] ?? 0) > time() - 30 && is_array($c['files'] ?? null)) return $mem = $c['files'];
+    }
     $out = [];
     foreach (array_keys(al_files_index()) as $id) { $f = al_game_file($id); if ($f) $out[$id] = $f['size']; }
-    return $out;
+    try { al_update('cache-dispo', function (&$d) use ($stamp, $out) { $d = ['at' => time(), 'src' => $stamp, 'files' => $out]; }); } catch (Throwable $e) {}
+    return $mem = $out;
 }
 
 require_once __DIR__ . '/communaute.php';
@@ -370,13 +381,20 @@ function al_bracket_make(array $names) {
     return $b;
 }
 /** Remonte les gagnants d'un tour au suivant ; efface un résultat devenu impossible (gagnant modifié plus bas). */
+/** Score d'un match pour l'affichage : « 2 - 1 », ou '' s'il n'a pas été saisi. */
+function al_bracket_score(array $m) {
+    return isset($m['sa'], $m['sb']) ? (int)$m['sa'] . ' - ' . (int)$m['sb'] : '';
+}
 function al_bracket_settle(array &$b) {
     $R = count($b['rounds']);
     for ($r = 1; $r < $R; $r++) {
         foreach ($b['rounds'][$r] as $i => &$m) {
-            $m['a'] = (string)($b['rounds'][$r - 1][2 * $i]['w'] ?? '');
-            $m['b'] = (string)($b['rounds'][$r - 1][2 * $i + 1]['w'] ?? '');
+            $a = (string)($b['rounds'][$r - 1][2 * $i]['w'] ?? '');
+            $bb = (string)($b['rounds'][$r - 1][2 * $i + 1]['w'] ?? '');
+            if ($a !== $m['a'] || $bb !== $m['b']) unset($m['sa'], $m['sb']);      // autres joueurs : l'ancien score ne vaut plus
+            $m['a'] = $a; $m['b'] = $bb;
             if ($m['w'] !== '' && ($m['a'] === '' || $m['b'] === '' || ($m['w'] !== $m['a'] && $m['w'] !== $m['b']))) $m['w'] = '';
+            if ($m['w'] === '') unset($m['sa'], $m['sb']);
         }
         unset($m);
     }

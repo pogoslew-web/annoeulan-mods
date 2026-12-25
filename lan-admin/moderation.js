@@ -11,7 +11,7 @@
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var site = sessionStorage.getItem('mod-site');
   if (SITES.indexOf(site) < 0) site = SITES[0];
-  var D = null, timer = 0, busy = false, filt = { ch: '', q: '', u: '' };
+  var D = null, timer = 0, busy = false, filt = { ch: '', q: '', u: '', fs: 'recent' };
   var size = function (b) { b = +b || 0; return b >= 1073741824 ? (b / 1073741824).toFixed(1).replace('.', ',') + ' Go' : b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(b / 1024)) + ' Ko'; };
   var t = function (ts) { var d = new Date(ts * 1000), now = Date.now() / 1000; return (now - ts < 86400 ? '' : ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + ' ') + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); };
   var ago = function (ts) { var s = Math.floor(Date.now() / 1000) - ts; return s < 60 ? 'à l’instant' : s < 3600 ? 'il y a ' + Math.floor(s / 60) + ' min' : s < 86400 ? 'il y a ' + Math.floor(s / 3600) + ' h' : t(ts); };
@@ -137,7 +137,13 @@
         return '<div class="mrow"><div class="mmain"><b>' + esc(r.name) + '</b> <span class="muted small">' + ago(r.at) + ' · <a target="_blank" href="/' + encodeURIComponent(site) + '/fiches/' + esc(r.page) + '.html#c-' + esc(r.id) + '">' + esc(r.page) + ' ↗</a>' + (r.files ? ' · ' + r.files + ' fichier' + (r.files > 1 ? 's' : '') : '') + '</span><p>' + esc(r.text) + '</p></div>' +
           '<div class="macts"><button class="btn sm ghost" data-a="comment_del" data-page="' + esc(r.page) + '" data-cid="' + esc(r.id) + '" data-confirm="Supprimer ce commentaire (et ses réponses et fichiers) ?">Supprimer</button></div></div>';
       }).join('') + '</div>' : '<p class="muted">Aucun commentaire.</p>') + '</div>' +
-      '<div><h4>Fichiers déposés</h4>' + (d.files.length ? '<div class="mtable mscroll">' + d.files.map(function (f) {
+      '<div><h4>Fichiers déposés' + (d.files_count != null ? ' (' + d.files_count + ')' : '') + '</h4>' +
+      '<p class="muted small" style="margin:0 0 8px">' + size(d.files_total) + ' utilisés sur ' + size(d.files_quota) + ' réservés' +
+        (d.disk_free >= 0 ? ' · ' + size(d.disk_free) + ' libres sur le disque' : '') + '</p>' +
+      (d.files_pending_n ? '<div class="row" style="margin:0 0 8px"><span class="small">' + d.files_pending_n + ' envoi' + (d.files_pending_n > 1 ? 's' : '') + ' inachevé' + (d.files_pending_n > 1 ? 's' : '') + ' ou jamais publié' + (d.files_pending_n > 1 ? 's' : '') + ' : ' + size(d.files_pending) + '</span>' +
+        '<button class="btn sm ghost" data-a="files_clean" data-confirm="Supprimer les envois inachevés ou jamais publiés (plus de 10 min) ? Les fichiers des commentaires ne sont pas touchés.">Nettoyer</button></div>' : '') +
+      (d.files.length && d.files_big ? '<label class="small">Trier <select data-filter="fs" style="width:auto"><option value="recent"' + (filt.fs === 'recent' ? ' selected' : '') + '>les plus récents</option><option value="big"' + (filt.fs === 'big' ? ' selected' : '') + '>les plus gros</option></select></label>' : '') +
+      (d.files.length ? '<div class="mtable mscroll">' + (filt.fs === 'big' && d.files_big ? d.files_big : d.files).map(function (f) {
         return '<div class="mrow"><div class="mmain"><a target="_blank" href="/' + encodeURIComponent(site) + '/api/fichier.php?id=' + f.id + (f.img ? '' : '&dl=1') + '"><b>' + esc(f.name) + '</b></a> <span class="muted small">' + size(f.size) + ' · ' + esc(f.by || '?') + ' · ' + esc(f.page) + ' · ' + ago(f.at) + '</span></div>' +
           '<div class="macts"><button class="btn sm ghost" data-a="file_del" data-fid="' + f.id + '" data-confirm="Supprimer le fichier ' + esc(f.name) + ' ?">Supprimer</button></div></div>';
       }).join('') + '</div>' : '<p class="muted">Aucun fichier.</p>') + '</div></div></div>';
@@ -195,6 +201,7 @@
   root.addEventListener('change', function (e) {
     if (e.target.dataset.set === 'chat_slow') act({ action: 'chat_slow', seconds: e.target.value });
     if (e.target.dataset.filter === 'ch') { filt.ch = e.target.value; render(); }
+    if (e.target.dataset.filter === 'fs') { filt.fs = e.target.value; render(); }
   });
   root.addEventListener('input', function (e) {
     var k = e.target.dataset.filter;

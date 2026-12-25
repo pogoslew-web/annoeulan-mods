@@ -18,8 +18,11 @@
 
   function fetchSite(body) {
     if (AL && AL.online) return Promise.reject(new Error('online'));
-    return (AL ? AL.api('site.php', body || null, body ? null : { query: { t: Date.now() } }) : Promise.reject(new Error('nocore'))).then(function (d) {
+    var q = { t: Date.now() };
+    if (!body && data && data.h && !isStatic) q.h = data.h;    // le serveur répond « rien de neuf » si l'empreinte n'a pas changé
+    return (AL ? AL.api('site.php', body || null, body ? null : { query: q }) : Promise.reject(new Error('nocore'))).then(function (d) {
       if (!d || d.api !== 'annoeulan-site') throw new Error('nojson');
+      if (d.same) { if (!data || data.h !== d.h) throw new Error('nojson'); return data; }   // inchangé : mêmes données, rien à refaire
       return d;
     });
   }
@@ -211,11 +214,13 @@
     o.champ = (rounds[R - 1] && rounds[R - 1][0] && rounds[R - 1][0].w) || '';
     return o;
   }
-  function slot(n, m, lm) {
+  function slot(n, m, lm, sd) {
     if (!n) return '<div class="tb-slot tbd"><i class="tb-av" aria-hidden="true">?</i><span class="tb-n">À déterminer</span></div>';
     var st = m.bye ? ' win' : m.w ? (m.w === n ? ' win' : ' lose') : '';
+    var sc = sd && typeof m.sa === 'number' && typeof m.sb === 'number' ? m['s' + sd] : null;   // score saisi par l'organisation
     return '<div class="tb-slot' + st + (lm && n.toLowerCase() === lm ? ' me' : '') + '">' + av(n) + '<span class="tb-n">' + esc(n) + '</span>' +
-      (m.bye ? '' : st === ' win' ? '<b class="tb-res" title="Victoire">V</b>' : st === ' lose' ? '<b class="tb-res" title="Défaite">D</b>' : '') + '</div>';
+      (m.bye ? '' : sc !== null ? '<b class="tb-res sc" title="' + (st === ' win' ? 'Victoire' : 'Défaite') + ' · score">' + (+sc) + '</b>' :
+        st === ' win' ? '<b class="tb-res" title="Victoire">V</b>' : st === ' lose' ? '<b class="tb-res" title="Défaite">D</b>' : '') + '</div>';
   }
   /** Arbre en grille : un match du tour r occupe 2^r lignes, les traits de liaison sont dessinés en CSS. */
   function bracketHtml(t, me, info) {
@@ -229,7 +234,7 @@
         h += '<div class="tb-cell ' + (i % 2 ? 'odd' : 'even') + (r ? ' in' : '') + (r === R - 1 ? ' final' : '') + (m.w ? ' won' : '') + (m.a && m.b || m.bye ? ' fed' : '') + '" style="grid-column:' + (r + 1) + ';grid-row:' + (2 + i * span) + ' / span ' + span + '">' +
           (m.bye ? '<div class="tb-match bye" title="Pas d’adversaire au premier tour : qualifié d’office">' + slot(m.a, m, lm).replace('</div>', '<small class="tb-bye">exempté</small></div>') + '</div></div>' :
           '<div class="tb-match ' + st + (nx ? ' next' : '') + '"><div class="tb-mh"><span>Match ' + info.nums[r][i] + '</span><em>' +
-          (nx ? 'Prochain match' : st === 'done' ? 'Terminé' : st === 'ready' ? 'À jouer' : 'En attente') + '</em></div>' + slot(m.a, m, lm) + slot(m.b, m, lm) + '</div></div>');
+          (nx ? 'Prochain match' : st === 'done' ? 'Terminé' : st === 'ready' ? 'À jouer' : 'En attente') + '</em></div>' + slot(m.a, m, lm, 'a') + slot(m.b, m, lm, 'b') + '</div></div>');
       });
     });
     h += '<div class="tb-rh" style="grid-column:' + (R + 1) + '">Vainqueur<small>&nbsp;</small></div>' +
@@ -535,7 +540,7 @@
 
   /* ---------- tout appliquer ---------- */
   function apply(d) {
-    if (!d || d.api !== 'annoeulan-site') return;
+    if (!d || d.api !== 'annoeulan-site' || d === data) return;   // d === data : réponse « rien de neuf »
     data = d;
     var key = JSON.stringify([d.announcement, d.news, d.rules, d.games, d.settings, d.lans]);
     if (key !== lastKey) {

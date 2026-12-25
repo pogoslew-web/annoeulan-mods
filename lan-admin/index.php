@@ -1161,5 +1161,5 @@ setInterval(function () {
   }).catch(function () {});
 }, 15000);
 </script>
-<script src="moderation.js?v=1"></script>
+<script src="moderation.js?v=2"></script>
 </body></html>

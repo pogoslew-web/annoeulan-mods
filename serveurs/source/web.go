@@ -179,6 +179,7 @@ func (a *App) routes() http.Handler {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("X-AnnoeuLan-Version", version) // le panneau LAN et une nouvelle version y reconnaissent une ancienne encore ouverte
 		// la page s'affiche dans le panneau LAN (http://localhost/lan-admin/), et nulle part ailleurs
 		anc := "'self' http://localhost:* http://127.0.0.1:*"
 		for _, ip := range localIPs() {

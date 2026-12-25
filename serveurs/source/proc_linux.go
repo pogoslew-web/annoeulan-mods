@@ -93,4 +93,6 @@ func runTray(app *App)              { <-app.quit }
 
 func hideWindow(*exec.Cmd) {}
 
+func killOld(string) bool { return false }
+
 func portTaken(err error) bool { return errors.Is(err, syscall.EADDRINUSE) }

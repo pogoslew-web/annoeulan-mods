@@ -2,7 +2,9 @@ package main
 
 import (
 	_ "embed"
+	"os"
 	"os/exec"
+	"strconv"
 	"syscall"
 
 	"fyne.io/systray"
@@ -13,6 +15,14 @@ var icon []byte
 
 func hideWindow(c *exec.Cmd) {
 	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+}
+
+// killOld ferme une version d'avant 2.1.0 du programme encore ouverte (même nom, autre processus).
+// Les serveurs de jeux qu'elle avait lancés continuent : la nouvelle version les reprend.
+func killOld(name string) bool {
+	c := exec.Command("taskkill", "/F", "/IM", name, "/FI", "PID ne "+strconv.Itoa(os.Getpid()))
+	hideWindow(c)
+	return c.Run() == nil
 }
 
 func runTray(a *App) {

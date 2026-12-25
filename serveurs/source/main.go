@@ -11,6 +11,8 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -18,7 +20,7 @@ import (
 	"serveurs-annoeulan/query"
 )
 
-const version = "2.1.0"
+const version = "2.1.1"
 const title = "Serveurs AnnoeuLan"
 
 var quitOnce sync.Once
@@ -57,13 +59,20 @@ func main() {
 		if r, e := (&http.Client{Timeout: 2 * time.Second}).Get(home + "api/session"); e == nil {
 			b, _ := io.ReadAll(io.LimitReader(r.Body, 200))
 			r.Body.Close()
-			if len(b) > 0 && b[0] == '{' { // déjà lancé : on montre la page
-				if !*quiet { // déjà lancé : on ouvre le panneau LAN
-					openBrowser((&App{store: st, port: *port}).panelURL())
+			if len(b) > 0 && b[0] == '{' { // déjà lancé
+				// une version plus ancienne est encore ouverte (par exemple après une mise à jour) : on prend sa place
+				if older(r.Header.Get("X-AnnoeuLan-Version"), version) && takeOver(home, r.Header.Get("X-AnnoeuLan-Version") != "", exe) {
+					l, err = listenWait(*port)
+				} else {
+					if !*quiet { // on ouvre le panneau LAN
+						openBrowser((&App{store: st, port: *port}).panelURL())
+					}
+					return
 				}
-				return
 			}
 		}
+	}
+	if err != nil {
 		fatal(fmt.Sprintf("Le port %d est déjà utilisé par un autre programme.\nChange « port » dans %s.", *port, filepath.Join(*dir, "config.json")))
 	}
 	if *reset {
@@ -127,4 +136,59 @@ func (a *App) shutdown(servers bool) {
 		}
 		close(a.quit)
 	})
+}
+
+// older dit si la version v (vide : avant 2.1.0, qui ne la donnait pas) est plus ancienne que cur.
+func older(v, cur string) bool {
+	if v == "" {
+		return true
+	}
+	a, b := strings.Split(v, "."), strings.Split(cur, ".")
+	for i := 0; i < 3; i++ {
+		x, y := 0, 0
+		if i < len(a) {
+			x, _ = strconv.Atoi(a[i])
+		}
+		if i < len(b) {
+			y, _ = strconv.Atoi(b[i])
+		}
+		if x != y {
+			return x < y
+		}
+	}
+	return false
+}
+
+// takeOver demande à l'ancienne version de se fermer sans arrêter les parties en cours ;
+// celles d'avant 2.1.0 ne savent pas le faire : Windows les ferme (les parties continuent).
+func takeOver(home string, polite bool, exe string) bool {
+	post := func(p string) bool {
+		req, _ := http.NewRequest("POST", home+p, strings.NewReader("{}"))
+		req.Header.Set("X-AnnoeuLan", "1")
+		req.Header.Set("Content-Type", "application/json")
+		r, err := (&http.Client{Timeout: 3 * time.Second}).Do(req)
+		if err != nil {
+			return false
+		}
+		r.Body.Close()
+		return r.StatusCode == 200
+	}
+	if polite {
+		return post("api/local/replace")
+	}
+	// avant 2.1.0 : « quit » arrêterait aussi les parties, on ne s'en sert que si Windows n'a pas pu la fermer
+	return killOld(filepath.Base(exe)) || post("api/local/quit")
+}
+
+// listenWait attend que l'ancienne version libère le port (8 s au plus).
+func listenWait(port int) (net.Listener, error) {
+	var err error
+	for i := 0; i < 40; i++ {
+		var l net.Listener
+		if l, err = net.Listen("tcp4", fmt.Sprintf(":%d", port)); err == nil {
+			return l, nil
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	return nil, err
 }

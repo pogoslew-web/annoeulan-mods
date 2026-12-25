@@ -383,6 +383,11 @@ func (a *App) localRoutes(api func(string, int, func(*http.Request) (any, error)
 		}
 		return a.newCookie()
 	})
+	// une version plus récente lancée sur ce PC prend la place de celle-ci ; les parties en cours continuent (adopt)
+	api("POST /api/local/replace", local, func(r *http.Request) (any, error) {
+		go func() { time.Sleep(300 * time.Millisecond); a.shutdown(false) }()
+		return nil, nil
+	})
 	api("POST /api/local/firewall", local, func(r *http.Request) (any, error) {
 		if err := elevateFirewall(a.store.dir); err != nil {
 			return nil, bad(err.Error())

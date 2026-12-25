@@ -243,8 +243,17 @@ function game_panel(string $file): array {
     $port = (int)(read_json($file)['port'] ?? 0);
     if ($port < 1024 || $port > 65535) return ['port' => 0, 'on' => false, 'servers' => []];
     $ctx = stream_context_create(['http' => ['timeout' => 1.5, 'header' => "Host: localhost:$port\r\n"]]);
-    $d = json_decode((string)@file_get_contents("http://127.0.0.1:$port/api/public", false, $ctx, 0, 1048576), true);
-    return ['port' => $port, 'on' => is_array($d), 'servers' => is_array($d['servers'] ?? null) ? $d['servers'] : []];
+    $d = null; $hds = [];
+    $fp = @fopen("http://127.0.0.1:$port/api/public", 'rb', false, $ctx);
+    if ($fp) {
+        $hds = (array)(stream_get_meta_data($fp)['wrapper_data'] ?? []);
+        $d = json_decode((string)stream_get_contents($fp, 1048576), true);
+        fclose($fp);
+    }
+    // avant 2.1.0, le programme refusait de s'afficher dans ce panneau (et ne donnait pas sa version)
+    $ver = '';
+    foreach ($hds as $hd) if (stripos($hd, 'X-AnnoeuLan-Version:') === 0) $ver = trim(substr($hd, 20));
+    return ['port' => $port, 'on' => is_array($d), 'old' => is_array($d) && $ver === '', 'servers' => is_array($d['servers'] ?? null) ? $d['servers'] : []];
 }
 function game_panel_html(array $p): string {
     if (!$p['port']) return '<p class="muted">Les serveurs de jeux ne sont pas installés : relance installer-wamp.bat.</p>';
@@ -609,7 +618,7 @@ $logFile = access_log_file($WWW);
 if (($_GET['part'] ?? '') === 'serveurs') {
     header('Content-Type: application/json; charset=utf-8');
     $gp = game_panel($SERV);
-    echo json_encode(['html' => game_panel_html($gp), 'on' => $gp['on']], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    echo json_encode(['html' => game_panel_html($gp), 'on' => $gp['on'], 'old' => !empty($gp['old'])], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     exit;
 }
 /* liste des appareils rafraîchie en direct */
@@ -1079,7 +1088,12 @@ dl.info{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0;font-s
     <div><h3>Les serveurs de jeux ne sont pas lancés</h3>
     <p>Double-clique sur <b>« Panneau LAN »</b> sur le Bureau : le programme des serveurs démarre en arrière-plan (icône près de l’horloge) et cette partie s’affiche toute seule.<?= $sp ? '' : ' S’il n’est pas installé, relance <code>installer-wamp.bat</code>.' ?></p></div>
   </div>
-  <iframe class="srv-frame" id="srv-frame" title="Serveurs de jeux" data-port="<?= (int)$sp ?>" hidden></iframe>
+  <div class="card srv-off" id="srv-old"<?= !empty($gp['old']) ? '' : ' hidden' ?>>
+    <img src="logo.svg" alt="">
+    <div><h3>L’ancienne version des serveurs de jeux est encore ouverte</h3>
+    <p>Elle ne peut pas s’afficher ici. Double-clique sur <b>« Panneau LAN »</b> sur le Bureau : la nouvelle version la remplace toute seule, les parties en cours continuent. Sinon : clic droit sur l’icône près de l’horloge, <b>Tout arrêter et quitter</b>, puis « Panneau LAN ».</p></div>
+  </div>
+  <iframe class="srv-frame" id="srv-frame" title="Serveurs de jeux" data-port="<?= (int)$sp ?>" data-old="<?= !empty($gp['old']) ? 1 : 0 ?>" hidden></iframe>
   </section>
   <section class="pane" id="p-joueurs" data-title="Joueurs et modération" data-sub="Qui est connecté, et modération du chat, des pseudos, des commentaires et des fichiers.">
   <h2 id="appareils">Appareils connectés</h2>
@@ -1199,7 +1213,7 @@ document.addEventListener('click', function (e) { [].forEach.call(document.query
 /* serveurs de jeux : leur page s'affiche ici, sans code à taper (ce panneau n'est ouvert que sur ce PC) */
 function srvFrame() {
   var f = document.getElementById('srv-frame'), off = document.getElementById('srv-off'), port = +f.dataset.port;
-  if (!port) return;
+  if (!port || f.dataset.old === '1') return;
   var url = 'http://' + location.hostname + ':' + port + '/';
   fetch(url + 'api/session', { mode: 'no-cors', cache: 'no-store' }).then(function () {
     off.hidden = true; f.hidden = false;
@@ -1211,6 +1225,8 @@ function srvFrame() {
   if (document.hidden) return next();
   fetch('?part=serveurs', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
     document.getElementById('gsrv').innerHTML = d.html;
+    var fr = document.getElementById('srv-frame');
+    if (fr.dataset.old === '1' && d.on && !d.old) { fr.dataset.old = '0'; document.getElementById('srv-old').hidden = true; if (document.getElementById('p-serveurs').classList.contains('on')) srvFrame(); }   // nouvelle version lancée entre-temps
     var st = document.getElementById('side-srv'); st.className = 'st ' + (d.on ? 'on' : 'off'); st.lastChild.textContent = d.on ? 'Serveurs de jeux actifs' : 'Serveurs de jeux arrêtés';
   }).catch(function () {}).then(next);
 })();

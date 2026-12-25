@@ -389,8 +389,9 @@
     if (!wrap || !Array.isArray(list)) return;
     var empty = wrap.querySelector('.lans-empty'), box = wrap.querySelector('.lans-list');
     if (empty) empty.hidden = list.length > 0;
-    if (!list.length) { if (box) box.remove(); return; }
+    if (!list.length) { if (box) box.remove(); var rk = wrap.querySelector('.lans-rank'); if (rk) rk.remove(); return; }
     if (!box) { box = document.createElement('div'); box.className = 'lans-list'; wrap.appendChild(box); }
+    ranking(wrap, list);
     box.innerHTML = list.map(function (l) {
       var d = (l.date || '').split('-'), n = (l.players || []).length;
       return '<article class="lan-card card-in"><div class="lan-head"><span class="lan-date">' + esc(d.length === 3 ? d[2] + '/' + d[1] + '/' + d[0] : l.date) + '</span><h3>' + esc(l.title) + '</h3></div>' +
@@ -401,6 +402,33 @@
         (l.vote ? '<p class="lan-vote">🗳 Jeu choisi au vote : <b>' + esc(l.vote.game) + '</b>' + (l.vote.votes ? ' <small>(' + l.vote.votes + ' vote' + (l.vote.votes > 1 ? 's' : '') + ')</small>' : '') + '</p>' : '') +
         (n ? '<details class="lan-players"><summary>Les joueurs présents</summary><p>' + l.players.map(esc).join(' · ') + '</p></details>' : '') + '</article>';
     }).join('');
+  }
+
+  /* ---------- classement général : victoires en tournoi cumulées d'une LAN à l'autre ---------- */
+  function ranking(wrap, list) {
+    var by = {}, order = [];
+    function get(n) { var k = String(n).trim().toLowerCase(); if (!k) return null; if (!by[k]) { by[k] = { name: String(n).trim(), wins: 0, lans: 0, titles: [] }; order.push(k); } return by[k]; }
+    list.slice().reverse().forEach(function (l) {                     // de la plus ancienne à la plus récente
+      var seen = {};
+      (l.players || []).forEach(function (n) { var p = get(n); if (p && !seen[n.toLowerCase()]) { seen[n.toLowerCase()] = 1; p.lans++; p.name = String(n).trim(); } });
+      (l.tournaments || []).forEach(function (t) { var p = get(t.winner); if (!p) return; p.wins++; p.titles.push(t.name); if (!seen[t.winner.toLowerCase()]) { seen[t.winner.toLowerCase()] = 1; p.lans++; } });
+    });
+    var rows = order.map(function (k) { return by[k]; }).filter(function (p) { return p.wins > 0; });
+    rows.sort(function (a, b) { return b.wins - a.wins || a.lans - b.lans || a.name.localeCompare(b.name, 'fr'); });
+    var box = wrap.querySelector('.lans-rank');
+    if (!rows.length) { if (box) box.remove(); return; }
+    if (!box) { box = document.createElement('section'); box.className = 'lans-rank'; wrap.insertBefore(box, wrap.querySelector('.lans-list')); }
+    var rank = 0, prev = -1, medal = ['🥇', '🥈', '🥉'];
+    function row(p, i) {
+      if (p.wins !== prev) { rank = i + 1; prev = p.wins; }
+      return '<tr' + (rank <= 3 ? ' class="top"' : '') + '><td class="r">' + (medal[rank - 1] || rank) + '</td><td><b>' + esc(p.name) + '</b></td><td class="n">' + p.wins + '</td><td class="n">' + p.lans + '</td>' +
+        '<td class="t">' + esc(p.titles.slice(-3).reverse().join(' · ')) + (p.titles.length > 3 ? ' …' : '') + '</td></tr>';
+    }
+    var head = '<thead><tr><th class="r">#</th><th>Joueur</th><th class="n">Victoires</th><th class="n">LAN</th><th class="t">Derniers titres</th></tr></thead>';
+    var all = rows.map(row);
+    box.innerHTML = '<h2>Classement général</h2><p class="lans-rank-sub">Victoires en tournoi, toutes LAN confondues (' + list.length + ' LAN). Les joueurs à égalité partagent la même place.</p>' +
+      '<div class="lans-rank-t"><table>' + head + '<tbody>' + all.slice(0, 10).join('') + '</tbody></table></div>' +
+      (all.length > 10 ? '<details class="lans-rank-more"><summary>Voir les ' + (all.length - 10) + ' autres</summary><div class="lans-rank-t"><table><tbody>' + all.slice(10).join('') + '</tbody></table></div></details>' : '');
   }
 
   /* ---------- tout appliquer ---------- */

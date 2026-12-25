@@ -316,3 +316,12 @@ a.dv-ext::after{content:"\2197";display:inline-block;margin-left:3px;font-size:.
 
 /* tailles minimales lisibles (cartes, badges, onglets) */
 .catalogue-grid .size-badge,.catalogue-grid .missing-badge,.catalogue-grid .status-badge-corner{font-size:.68rem}.catalogue-grid .card-actions .btn{font-size:.7rem;letter-spacing:0;white-space:normal;text-align:center}.catalogue-grid .card-actions .btn-download{flex:1.3 1 0}.catalogue-grid .card-actions .btn-info{flex:1 1 0}body .tag-group,body .tag-group-inline{font-size:.7rem!important}.game-tag{font-size:.72rem}.sg-meta,.sg-badge{font-size:.72rem}@media (max-width:340px){.mnav a,.mnav button{font-size:10.5px}}
+
+/* Fiches : la barre du haut reste sur une ligne entre 760 et 1300 px (les onglets défilent au lieu de passer à la ligne) */
+@media (max-width:1300px){
+  .topbar .top-inner{flex-wrap:nowrap}
+  .topbar .site-nav{flex:1 1 auto;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .topbar .site-nav::-webkit-scrollbar{display:none}
+  .topbar .site-nav a{white-space:nowrap;flex:none}
+  .topbar .site-nav.al-more{-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+}

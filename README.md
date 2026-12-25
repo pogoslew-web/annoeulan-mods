@@ -148,7 +148,9 @@ L'appareil est reconnu par un identifiant aléatoire gardé dans le navigateur, 
 
 ## Fin de LAN : onglet « Nos LAN »
 
-Dans l'administration, page **Nos LAN** (ou raccourci « Clôturer la LAN… » du tableau de bord) : en fin de soirée, **Clôturer la LAN** ajoute le bilan de la session à l'onglet « Nos LAN » du site : date, titre, petit mot, joueurs venus, vainqueurs des tournois, jeu choisi au vote et nombre de messages du chat. Rien n'est effacé ; chaque session peut ensuite être modifiée ou retirée. Tant qu'aucune LAN n'est clôturée, l'onglet garde son message d'attente.
+Dans l'administration, page **Nos LAN** (ou raccourci « Clôturer la LAN… » du tableau de bord) : en fin de soirée, **Clôturer la LAN** ajoute le bilan de la session à l'onglet « Nos LAN » du site : date, titre, petit mot, joueurs venus, vainqueurs des tournois, jeu choisi au vote et nombre de messages du chat. Case cochée par défaut : le **chat de la soirée** est gardé dans un fichier texte (lisible avec le Bloc-notes, téléchargeable depuis la page Nos LAN de l'admin, jamais visible sur le site) puis vidé pour la LAN suivante. Rien d'autre n'est effacé ; chaque session peut ensuite être modifiée ou retirée. Tant qu'aucune LAN n'est clôturée, l'onglet garde son message d'attente.
+
+L'onglet affiche aussi un **classement général** : victoires en tournoi cumulées d'une LAN à l'autre (podium, nombre de LAN jouées, derniers titres).
 
 Page **Joueurs** de l'administration : recherche (pseudo ou adresse), filtre (en ligne, sans code, protégés) et tri ; le tableau de bord indique le nombre de pseudos et ceux sans code.
 

@@ -124,6 +124,19 @@ $STATUS = ['' => 'Comme sur le site', 'dispo' => 'Disponible', 'soon' => 'À ven
 $TSTATUS = ['open' => 'Inscriptions ouvertes', 'closed' => 'Inscriptions fermées', 'running' => 'En cours', 'done' => 'Terminé'];
 $ORIG = ['dispo' => 'Disponible', 'soon' => 'À venir', 'off' => 'Indisponible', 'bug' => 'Bug signalé', 'missing' => 'Fichier manquant'];
 
+if (isset($_GET['chatlog'])) {                                       // chat d'une LAN clôturée, en texte lisible (Bloc-notes)
+    $lid = preg_replace('/[^a-z0-9]/', '', (string)$_GET['chatlog']);
+    $arch = $lid !== '' && is_file(al_file('chat-archive-' . $lid)) ? al_read('chat-archive-' . $lid) : [];
+    if (!$arch) { http_response_code(404); exit('Archive introuvable.'); }
+    $out = "\xEF\xBB\xBF" . 'Chat — ' . ($arch['title'] ?? '') . "\r\n" . ($nbm = count((array)$arch['messages'])) . ' message' . ($nbm > 1 ? 's' : '') . "\r\n\r\n";
+    foreach ((array)$arch['messages'] as $m)
+        $out .= '[' . date('d/m/Y H:i', (int)$m['at']) . '] #' . $m['ch'] . ' ' . $m['name'] . ($m['org'] ? ' (organisation)' : '') . ' : ' . str_replace(["\r\n", "\n"], "\r\n    ", $m['text']) . "\r\n";
+    header('Content-Type: text/plain; charset=utf-8');
+    header('Content-Disposition: attachment; filename="chat-' . date('Y-m-d', (int)($arch['at'] ?? time())) . '-' . $lid . '.txt"');
+    header('X-Content-Type-Options: nosniff');
+    echo $out;
+    exit;
+}
 if (isset($_GET['export'])) {
     header('Content-Type: application/json; charset=utf-8');
     header('Content-Disposition: attachment; filename="annoeulan-sauvegarde-' . date('Y-m-d-His') . '.json"');
@@ -350,12 +363,26 @@ try {
                 $vote = ['id' => $s['id'] ?? '', 'game' => $catalog[$s['winner']]['name'] ?? (string)$s['winner'], 'votes' => count((array)($s['votes'] ?? []))];
             $msgs = 0; foreach ((array)(al_chat_data()['messages'] ?? []) as $m) if ((int)($m['at'] ?? 0) >= $since && empty($m['sys'])) $msgs++;
             $title = al_cut(trim((string)post('title')), 80); if ($title === '') $title = 'LAN du ' . date('d/m/Y');
-            $entry = ['id' => al_id(), 'at' => time(), 'date' => date('Y-m-d'), 'title' => $title, 'note' => al_cut(trim((string)post('note')), 600),
+            $lanId = al_id(); $kept = 0;
+            if (post('chat_keep') === '1') {                         // le chat de la soirée part dans un fichier texte, puis le chat est vidé
+                $cd = al_chat_data(); $chn = [];
+                foreach ((array)$cd['channels'] as $c) $chn[$c['id']] = $c['name'];
+                $lines = [];
+                foreach ((array)$cd['messages'] as $m) if (empty($m['sys']))
+                    $lines[] = ['at' => (int)$m['at'], 'ch' => $chn[$m['ch']] ?? $m['ch'], 'name' => (string)$m['name'], 'text' => (string)$m['text'], 'org' => !empty($m['org'])];
+                if ($lines) {
+                    al_update('chat-archive-' . $lanId, function (&$d) use ($lines, $title) { $d = ['title' => $title, 'at' => time(), 'messages' => $lines]; });
+                    $kept = count($lines);
+                }
+                al_chat_update(function (&$d) { $d['messages'] = []; $d['pinned'] = 0; });
+            }
+            $entry = ['id' => $lanId, 'chatlog' => $kept, 'at' => time(), 'date' => date('Y-m-d'), 'title' => $title, 'note' => al_cut(trim((string)post('note')), 600),
                 'players' => $names, 'tournaments' => $wins, 'vote' => $vote ? ['game' => $vote['game'], 'votes' => $vote['votes']] : null, 'messages' => $msgs,
                 'tids' => $newT, 'vote_id' => $vote['id'] ?? ''];
             al_site_update(function (&$d) use ($entry) { $d['lans'] = array_values(array_merge([$entry], (array)($d['lans'] ?? []))); });
             al_log('LAN clôturée : ' . $title);
-            redirect(['p' => 'lans'], 'LAN clôturée : « ' . $title . ' » est maintenant dans l’onglet Nos LAN du site (' . count($names) . ' joueur' . (count($names) > 1 ? 's' : '') . ', ' . count($wins) . ' tournoi' . (count($wins) > 1 ? 's' : '') . ').');
+            redirect(['p' => 'lans'], 'LAN clôturée : « ' . $title . ' » est maintenant dans l’onglet Nos LAN du site (' . count($names) . ' joueur' . (count($names) > 1 ? 's' : '') . ', ' . count($wins) . ' tournoi' . (count($wins) > 1 ? 's' : '') . ').'
+                . (post('chat_keep') === '1' ? ($kept ? ' Chat gardé (' . $kept . ' message' . ($kept > 1 ? 's' : '') . ', fichier texte ci-dessous) puis vidé pour la prochaine LAN.' : ' Le chat était vide.') : ''));
         case 'lan_save':
         case 'lan_delete':
             $lid = preg_replace('/[^a-z0-9_]/i', '', (string)post('id'));
@@ -371,6 +398,7 @@ try {
                 return false;
             });
             if (!$found) redirect(['p' => 'lans'], 'Session introuvable.', 'err');
+            if ($action === 'lan_delete' && $lid !== '') @unlink(al_file('chat-archive-' . $lid));
             al_log($action === 'lan_delete' ? 'Session retirée de Nos LAN' : 'Session de Nos LAN modifiée');
             redirect(['p' => 'lans'], $action === 'lan_delete' ? 'Session retirée de l’onglet Nos LAN.' : 'Session enregistrée.');
         case 'tour_delete':
@@ -713,17 +741,21 @@ case 'lans':
     $lans = (array)($site['lans'] ?? []);
     $since = max(time() - 48 * 3600, (int)($lans[0]['at'] ?? 0));
     $nb = 0; foreach ((array)(al_pseudos()['users'] ?? []) as $u) if (($u['name'] ?? '') !== '' && (int)($u['seen'] ?? 0) >= $since) $nb++;
+    $chatNb = 0; foreach ((array)(al_chat_data()['messages'] ?? []) as $m) if (empty($m['sys'])) $chatNb++;
     $tw = count(array_filter($site['tournaments'], function ($t) use ($lans) { $ids = []; foreach ($lans as $l) $ids = array_merge($ids, (array)($l['tids'] ?? [])); return ($t['winner'] ?? '') !== '' && !in_array($t['id'], $ids, true); }));
     $body .= '<section class="card" id="cloturer"><h2>Clôturer la LAN</h2><p class="muted">À faire à la fin de la soirée : le bilan est ajouté à l’onglet « Nos LAN » du site. '
-        . 'Pour l’instant : <b>' . $nb . '</b> joueur' . ($nb > 1 ? 's' : '') . ' venu' . ($nb > 1 ? 's' : '') . ' depuis ' . ($lans ? 'la dernière clôture' : '48 h') . ', <b>' . $tw . '</b> tournoi' . ($tw > 1 ? 's' : '') . ' avec un vainqueur, le résultat du dernier vote et le nombre de messages du chat. Rien n’est effacé.</p>'
+        . 'Pour l’instant : <b>' . $nb . '</b> joueur' . ($nb > 1 ? 's' : '') . ' venu' . ($nb > 1 ? 's' : '') . ' depuis ' . ($lans ? 'la dernière clôture' : '48 h') . ', <b>' . $tw . '</b> tournoi' . ($tw > 1 ? 's' : '') . ' avec un vainqueur, le résultat du dernier vote et le nombre de messages du chat. Seul le chat peut être vidé (case ci-dessous), une fois gardé dans un fichier texte.</p>'
         . $form('lan_close', '<div class="row"><label class="grow">Titre<input name="title" maxlength="80" placeholder="LAN du ' . date('d/m/Y') . '"></label></div>'
-        . '<label>Petit mot (facultatif)<textarea name="note" rows="2" maxlength="600" placeholder="Ex. : 18 joueurs, ambiance au top, pizza à 21 h !"></textarea></label><button class="btn">Clôturer la LAN</button>', $confirm('Clôturer la LAN et ajouter son bilan à l’onglet Nos LAN ?')) . '</section>';
+        . '<label>Petit mot (facultatif)<textarea name="note" rows="2" maxlength="600" placeholder="Ex. : 18 joueurs, ambiance au top, pizza à 21 h !"></textarea></label>'
+        . '<label class="check"><input type="checkbox" name="chat_keep" value="1" checked> Garder le chat de la soirée (' . $chatNb . ' message' . ($chatNb > 1 ? 's' : '') . ') dans un fichier texte, puis vider le chat pour la prochaine LAN</label>'
+        . '<button class="btn">Clôturer la LAN</button>', $confirm('Clôturer la LAN et ajouter son bilan à l’onglet Nos LAN ?')) . '</section>';
     $body .= '<section class="card"><h2>LAN passées (' . count($lans) . ')</h2>';
     if (!$lans) $body .= '<p class="muted">Aucune pour l’instant : l’onglet Nos LAN du site affiche son message d’attente.</p>';
     foreach ($lans as $l) {
         $w = implode(' · ', array_map(function ($t) { return '🏆 ' . h($t['name']) . ' : ' . h($t['winner']); }, (array)($l['tournaments'] ?? [])));
         $body .= '<article class="item"><div style="flex:1;min-width:0"><span class="date">' . h(date('d/m/Y', strtotime($l['date']))) . '</span><h3>' . h($l['title']) . '</h3><p class="muted">'
-            . count((array)$l['players']) . ' joueur' . (count((array)$l['players']) > 1 ? 's' : '') . ($w !== '' ? ' · ' . $w : '') . (!empty($l['vote']) ? ' · 🗳 ' . h($l['vote']['game']) : '') . ' · ' . (int)($l['messages'] ?? 0) . ' messages</p>'
+            . count((array)$l['players']) . ' joueur' . (count((array)$l['players']) > 1 ? 's' : '') . ($w !== '' ? ' · ' . $w : '') . (!empty($l['vote']) ? ' · 🗳 ' . h($l['vote']['game']) : '') . ' · ' . (int)($l['messages'] ?? 0) . ' message' . (($l['messages'] ?? 0) > 1 ? 's' : '')
+            . (!empty($l['chatlog']) && is_file(al_file('chat-archive-' . $l['id'])) ? ' · <a class="link" href="' . self_url(['chatlog' => $l['id']]) . '">Télécharger le chat (' . (int)$l['chatlog'] . ' message' . ($l['chatlog'] > 1 ? 's' : '') . ', .txt)</a>' : '') . '</p>'
             . '<details><summary class="link">Modifier</summary>' . $form('lan_save', '<input type="hidden" name="id" value="' . h($l['id']) . '"><div class="row"><label class="grow">Titre<input name="title" maxlength="80" value="' . h($l['title']) . '"></label><label>Date<input type="date" name="date" value="' . h($l['date']) . '"></label></div>'
             . '<label>Petit mot<textarea name="note" rows="2" maxlength="600">' . h($l['note'] ?? '') . '</textarea></label><button class="btn ghost">Enregistrer</button>') . '</details></div><div class="actions">'
             . $form('lan_delete', '<input type="hidden" name="id" value="' . h($l['id']) . '"><button class="btn ghost small danger">Retirer</button>', $confirm('Retirer « ' . $l['title'] . ' » de l’onglet Nos LAN ?')) . '</div></article>';

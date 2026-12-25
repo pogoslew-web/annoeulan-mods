@@ -27,7 +27,14 @@
       if (!a.title) a.title = 'Lien internet : ne fonctionne pas pendant la LAN (pas d\u2019acc\u00e8s internet)';
     });
   }
-  function ready() { mount(); markExternal(); }
+  /* barre des fiches : fondu à droite seulement s'il reste des onglets cachés */
+  function navFade() {
+    var n = document.querySelector('.topbar .site-nav'); if (!n) return;
+    function upd() { n.classList.toggle('al-more', n.scrollWidth - n.scrollLeft - n.clientWidth > 2); }
+    n.addEventListener('scroll', upd, { passive: true }); addEventListener('resize', upd); upd();
+    var c = n.querySelector('.current'); if (c && c.offsetLeft + c.offsetWidth > n.clientWidth) n.scrollLeft = c.offsetLeft - 20;
+  }
+  function ready() { mount(); markExternal(); navFade(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready); else ready();
   if (t === 'light') set('light');
 })();

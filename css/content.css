@@ -131,3 +131,19 @@ a.sg-badge:hover{background:rgba(74,222,128,.2)}
 .lan-vote{margin:0 0 10px;font-size:.9rem}
 .lan-players summary{cursor:pointer;font-size:.85rem;color:var(--text-muted,#9aa3b5)}
 .lan-players p{margin:8px 0 0;font-size:.85rem;line-height:1.6}
+
+/* ---------- Nos LAN : classement général ---------- */
+.lans-rank{border:1px solid var(--border,#252c3a);border-radius:12px;background:var(--bg-card,#12161f);padding:18px 20px;margin-bottom:18px}
+.lans-rank h2{margin:0 0 4px;font-size:1.15rem}
+.lans-rank-sub{margin:0 0 12px;font-size:.85rem;color:var(--text-muted,#9aa3b5)}
+.lans-rank-t{overflow-x:auto}
+.lans-rank table{width:100%;border-collapse:collapse;font-size:.9rem}
+.lans-rank th{text-align:left;font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted,#9aa3b5);padding:6px 10px;border-bottom:1px solid var(--border,#252c3a)}
+.lans-rank td{padding:8px 10px;border-bottom:1px solid var(--border,#252c3a)}
+.lans-rank tr:last-child td{border-bottom:0}
+.lans-rank .r{width:44px;text-align:center}.lans-rank .n{width:90px;text-align:right;font-variant-numeric:tabular-nums}
+.lans-rank .t{color:var(--text-muted,#9aa3b5);font-size:.82rem}
+.lans-rank tr.top td:nth-child(3){color:var(--neon-amber,#fbbf24);font-weight:700}
+.lans-rank-more summary{cursor:pointer;margin-top:10px;font-size:.85rem;color:var(--text-muted,#9aa3b5)}
+.lans-rank-more table{margin-top:6px}.lans-rank-more .r{width:44px}
+@media (max-width:640px){.lans-rank .t{display:none}.lans-rank .n{width:70px}}

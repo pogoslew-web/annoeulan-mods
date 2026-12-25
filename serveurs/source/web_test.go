@@ -121,8 +121,9 @@ func TestRemoteCannotChooseProgram(t *testing.T) {
 		os.MkdirAll(filepath.Dir(filepath.Join(dir, f)), 0o755)
 		os.WriteFile(filepath.Join(dir, f), nil, 0o755)
 	}
+	path := "/api/servers"
 	post := func(ip, extra string) (int, string) {
-		c, b, _ := do(h, call{method: "POST", path: "/api/servers", ip: ip, cookie: me, body: `{"game":"quake3","install":"` + dir + `",` + extra + `}`})
+		c, b, _ := do(h, call{method: "POST", path: path, ip: ip, cookie: me, body: `{"game":"quake3","install":"` + dir + `",` + extra + `}`})
 		return c, b
 	}
 	if c, _ := post("127.0.0.1", `"settings":{}`); c != 400 {
@@ -132,6 +133,23 @@ func TestRemoteCannotChooseProgram(t *testing.T) {
 		t.Fatal(b)
 	}
 	const far = "192.168.1.50"
+	// un serveur se crée et se lance depuis le PC serveur seulement
+	if c, b := post(far, `"settings":{}`); c != 403 {
+		t.Error("création depuis un autre PC :", c, b)
+	}
+	if c, b := post("127.0.0.1", `"settings":{}`); c != 200 {
+		t.Fatal(c, b)
+	}
+	id := a.store.c.Servers[0].ID
+	path += "/" + id
+	for _, x := range []string{"start", "restart"} {
+		if c, b, _ := do(h, call{method: "POST", path: "/api/servers/" + id + "/" + x, ip: far, cookie: me}); c != 403 {
+			t.Error(x, "depuis un autre PC :", c, b)
+		}
+	}
+	if c, _, _ := do(h, call{method: "DELETE", path: "/api/servers/" + id, ip: far, cookie: me}); c == 200 {
+		t.Error("suppression depuis un autre PC")
+	}
 	for _, x := range []string{`"args":"+exec x"`, `"settings":{"cfg":"exec x"}`} {
 		if c, b := post(far, x); c != 403 {
 			t.Error(x, c, b)
@@ -259,5 +277,38 @@ func TestOwnPollHidden(t *testing.T) {
 	in := "[2026 1][econ]: client accepted. cid=0 addr=x\n[2026 1][server]: cid=0 cmd='status'\n[2026 1][server]: id=0 addr=1 name='a' score=0\n[2026 1][chat]: 0:0:a: status\nRcon from 127.0.0.1: status\nRcon from 127.0.0.1: map x\n"
 	if out := reOwnPoll.ReplaceAllString(in, ""); out != "[2026 1][chat]: 0:0:a: status\nRcon from 127.0.0.1: map x\n" {
 		t.Errorf("%q", out)
+	}
+}
+
+func TestBeaconAnswer(t *testing.T) {
+	if r := beaconAnswer([]byte("AELAN?"), false); string(r) != "AELAN1 host=0" {
+		t.Errorf("%q", r)
+	}
+	if r := beaconAnswer([]byte("AELAN? 1"), true); string(r) != "AELAN1 host=1" {
+		t.Errorf("%q", r)
+	}
+	for _, q := range []string{"", "AELAN", "\xff\xff\xff\xffgie3", "AELAN1 host=1"} {
+		if r := beaconAnswer([]byte(q), true); r != nil {
+			t.Errorf("%q : réponse inattendue %q", q, r)
+		}
+	}
+}
+
+// L'option se règle sur le PC serveur seulement, et la balise la donne aux jeux.
+func TestPlayerHost(t *testing.T) {
+	a := testApp(t)
+	h := a.routes()
+	_, _, me := do(h, call{method: "POST", path: "/api/setup", body: `{"code":"bon-code"}`})
+	if a.playerHost() {
+		t.Fatal("autorisé par défaut")
+	}
+	if c, _, _ := do(h, call{method: "POST", path: "/api/local/playerhost", ip: "192.168.1.50", cookie: me, body: `{"allow":true}`}); c == 200 || a.playerHost() {
+		t.Fatal("réglé depuis un autre PC")
+	}
+	if c, b, _ := do(h, call{method: "POST", path: "/api/local/playerhost", cookie: me, body: `{"allow":true}`}); c != 200 || !a.playerHost() {
+		t.Fatal(c, b)
+	}
+	if _, b, _ := do(h, call{method: "GET", path: "/api/state", cookie: me}); !strings.Contains(b, `"playerHost":true`) {
+		t.Error("état sans playerHost")
 	}
 }

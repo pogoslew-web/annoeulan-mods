@@ -89,6 +89,9 @@ func hostOK(host string) bool {
 	return me != "" && (host == me || host == me+".local")
 }
 
+// les serveurs se créent et se lancent sur le PC serveur (règle de la LAN)
+var errOnlyHere = httpError{403, "Les serveurs se créent et se lancent depuis le PC serveur."}
+
 const (
 	pub   = iota // tout le monde
 	admin        // organisateur connecté
@@ -152,7 +155,7 @@ func (a *App) routes() http.Handler {
 	api("POST /api/servers", admin, a.apiSave)
 	api("GET /api/servers/{id}", admin, a.apiServer)
 	api("POST /api/servers/{id}", admin, a.apiSave)
-	api("DELETE /api/servers/{id}", admin, a.apiDelete)
+	api("DELETE /api/servers/{id}", local, a.apiDelete)
 	api("GET /api/options", admin, a.apiOptions)
 	api("GET /api/servers/{id}/log", admin, a.apiLog)
 	api("GET /api/servers/{id}/players", admin, func(r *http.Request) (any, error) { return a.players(r.PathValue("id")) })
@@ -434,7 +437,7 @@ func (a *App) adminState(loc bool) any {
 	if loc && runtime.GOOS == "windows" {
 		fw = len(a.firewallMissing())
 	}
-	m := map[string]any{"firewall": fw, "servers": v, "host": h, "seq": seq, "alerts": al, "local": loc, "now": time.Now().Unix(), "ip": a.lanIP(), "port": a.port}
+	m := map[string]any{"firewall": fw, "servers": v, "host": h, "seq": seq, "alerts": al, "local": loc, "now": time.Now().Unix(), "ip": a.lanIP(), "port": a.port, "playerHost": a.playerHost()}
 	a.store.read(func(c *Config) { m["title"], m["message"] = c.Title, c.Message })
 	return m
 }
@@ -601,6 +604,9 @@ func (a *App) apiSave(r *http.Request) (any, error) {
 	if id != "" && old == nil {
 		return nil, httpError{404, "Ce serveur n'existe plus"}
 	}
+	if old == nil && !loc {
+		return nil, errOnlyHere
+	}
 	s := &Server{ID: id, Game: in.Game, Install: in.Install, AutoStart: in.AutoStart, AutoRestart: in.AutoRestart, Public: in.Public, Window: in.Window, Args: strings.TrimSpace(in.Args), Settings: map[string]any{}, Ports: map[string]int{}}
 	if old != nil {
 		s.Game, s.Secret = old.Game, old.Secret
@@ -762,6 +768,10 @@ func (a *App) apiAction(r *http.Request) (any, error) {
 			return nil, bad(err.Error())
 		}
 		return map[string]string{"output": out}, nil
+	}
+	switch act := r.PathValue("action"); {
+	case (act == "start" || act == "restart") && !isLocal(r):
+		return nil, errOnlyHere
 	}
 	switch r.PathValue("action") {
 	case "start":

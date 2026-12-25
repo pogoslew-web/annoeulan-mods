@@ -226,6 +226,13 @@ func (a *App) firewallMissing() []string {
 // ---- demandes réservées au PC serveur
 
 func (a *App) localRoutes(api func(string, int, func(*http.Request) (any, error))) {
+	api("POST /api/local/playerhost", local, func(r *http.Request) (any, error) {
+		var in struct{ Allow bool }
+		if err := body(r, &in); err != nil {
+			return nil, err
+		}
+		return map[string]bool{"playerHost": in.Allow}, a.store.edit(func(c *Config) error { c.PlayerHost = in.Allow; return nil })
+	})
 	api("GET /api/local/folders", local, func(r *http.Request) (any, error) {
 		p := r.URL.Query().Get("path")
 		dirs, zips := []string{}, []string{}

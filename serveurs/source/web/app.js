@@ -202,12 +202,16 @@ function update() {
 // ---- accueil
 function homeView(m) {
   const cards = el('div.cards'), seen = new Map(), ports = el('div.ports'), alerts = el('div'), plate = el('small');
+  // hébergement par les joueurs : non par défaut, les parties se lancent depuis le PC serveur
+  const hostIn = el('input', { type: 'checkbox', disabled: !SES.local, 'aria-label': 'Les joueurs peuvent héberger une partie', onchange: act(async () => { const r = await api('local/playerhost', { allow: hostIn.checked }); S.playerHost = r.playerHost; drawHost(); toast(r.playerHost ? 'Les joueurs peuvent héberger une partie' : 'Parties réservées au PC serveur'); }) });
+  const hostTxt = el('div.grow'), hostBox = el('label.hostbox', {}, el('span.hb-ico', { 'aria-hidden': 'true' }), hostTxt, hostIn);
+  const drawHost = () => { const on = !!S.playerHost; hostIn.checked = on; hostBox.classList.toggle('on', on); hostTxt.textContent = ''; hostTxt.append(el('b', {}, on ? 'Les joueurs peuvent héberger une partie' : 'Parties lancées depuis le PC serveur seulement'), el('small', {}, (on ? 'Dans Teeworlds AnnoeuLan, chaque joueur a le bouton « Héberger une partie ».' : 'Dans Teeworlds AnnoeuLan, le bouton « Héberger une partie » est retiré chez les joueurs et leurs serveurs refusent de démarrer.') + (SES.local ? '' : ' Modifiable sur le PC serveur.'))); };
   const sw = el('div.switch', { role: 'group', 'aria-label': 'Vue rapide des serveurs' }, el('div.plate', {}, 'ANNOEULAN', plate), ports);
   const empty = el('div.panel.empty', { hidden: true }, el('h2', {}, 'Aucun serveur pour l\'instant'), el('p', {}, 'Cherche les jeux installés sur ce PC, puis crée ton premier serveur.'), el('a.btn.main', { href: '#/jeux' }, 'Choisir un jeu'));
-  m.append(el('div.head', {}, el('h1', {}, 'Serveurs'), el('button.btn', { onclick: messageDialog }, 'Message aux joueurs'), el('button.btn', { onclick: () => hostedDialog() }, 'Annoncer une partie'), el('a.btn.main', { href: '#/jeux' }, 'Nouveau serveur')), alerts, sw, cards, empty);
+  m.append(el('div.head', {}, el('h1', {}, 'Serveurs'), el('button.btn', { onclick: messageDialog }, 'Message aux joueurs'), el('button.btn', { onclick: () => hostedDialog() }, 'Annoncer une partie'), SES.local && el('a.btn.main', { href: '#/jeux' }, 'Nouveau serveur')), alerts, hostBox, sw, cards, empty);
   let pk = '';
   return { update() {
-    const l = S.servers;
+    const l = S.servers; if (hostIn.checked !== !!S.playerHost || !hostTxt.firstChild) drawHost();
     syncCards(cards, l, seen, adminCard); empty.hidden = l.length > 0; sw.hidden = !l.length;
     const on = l.filter(s => s.state === 'running').length;
     plate.textContent = `${on} en ligne · ${plural(l.reduce((n, s) => n + s.players, 0), 'joueur')}`;
@@ -224,6 +228,7 @@ async function doAct(s, a, value) { const r = await api(`servers/${s.id}/${a}`, 
 function actions(s) {
   const n = s.players; const sure = async (t, y) => !n || await confirmBox(t, `${plural(n, 'joueur')} en train de jouer sur « ${s.name} ».`, y, true);
   if (s.state === 'stopping') return [el('button.btn', { disabled: true }, 'Arrêt…'), el('button.btn.danger', { 'data-k': 'kill', onclick: act(() => doAct(s, 'kill')) }, 'Forcer')];
+  if (!SES.local) return isOn(s) ? [el('button.btn.danger', { 'data-k': 'stop', onclick: act(async () => { if (await sure('Arrêter ?', 'Arrêter')) await doAct(s, 'stop'); }) }, 'Arrêter')] : [el('span.small.muted', { 'data-k': 'here' }, 'Se lance depuis le PC serveur')];
   if (isOn(s)) return [el('button.btn', { 'data-k': 'restart', onclick: act(async () => { if (await sure('Redémarrer ?', 'Redémarrer')) await doAct(s, 'restart'); }) }, 'Redémarrer'), el('button.btn.danger', { 'data-k': 'stop', onclick: act(async () => { if (await sure('Arrêter ?', 'Arrêter')) await doAct(s, 'stop'); }) }, 'Arrêter')];
   return [el('button.btn.main', { 'data-k': 'start', onclick: act(() => doAct(s, 'start')) }, 'Démarrer')];
 }
@@ -465,6 +470,7 @@ async function serverForm(g, cur, install, onsave, label) {
 // page « nouveau serveur » : plus de place qu'une fenêtre pour bien régler la partie
 function newServerView(m, gid, dir) {
   const g = game(gid);
+  if (!SES.local) { m.append(el('div.panel.empty', {}, el('h2', {}, 'Sur le PC serveur seulement'), el('p', {}, 'Les serveurs se créent et se lancent depuis le PC serveur.'), el('a.btn', { href: '#/jeux' }, 'Retour aux jeux'))); return; }
   if (!g || !g.installs.length) { m.append(el('div.panel.empty', {}, el('h2', {}, 'Ce jeu n\'est pas prêt sur ce PC'), el('a.btn', { href: '#/jeux' }, 'Retour aux jeux'))); return; }
   dir = dir ? decodeURIComponent(dir) : ''; if (!g.installs.includes(dir)) dir = g.installs[0];
   const install = el('select', { 'aria-label': 'Dossier du jeu', onchange: () => load() }, g.installs.map(x => el('option', { value: x, selected: x === dir }, x))), fb = el('div');
@@ -483,7 +489,7 @@ function settingsTab(box, s, id) {
       const r = await api('servers/' + id, v); clearTimeout(timer); tick(gen);
       if (r.restart) { if (await confirmBox('Enregistré', 'Certains réglages demandent un redémarrage du serveur. Redémarrer maintenant ?', 'Redémarrer')) await doAct({ id }, 'restart'); } else toast('Enregistré');
     }, 'Enregistrer');
-    box.append(notes(g), form, el('section.panel', { style: 'margin-top:20px' }, el('h2', {}, 'Dossier du jeu'), el('div.row', {}, el('div.grow', {}, install), SES.local && el('button.btn', { onclick: act(() => api('local/open', { id })) }, 'Ouvrir')), el('div.foot', {}, el('button.btn.danger', { onclick: act(async () => { if (await confirmBox('Supprimer ce serveur ?', 'Il disparaît du panneau. Le jeu et ses fichiers restent sur le disque.', 'Supprimer', true)) { await api('servers/' + id, undefined, 'DELETE'); location.hash = '#/'; clearTimeout(timer); tick(gen); toast('Serveur supprimé'); } }) }, 'Supprimer ce serveur'))));
+    box.append(notes(g), form, el('section.panel', { style: 'margin-top:20px' }, el('h2', {}, 'Dossier du jeu'), el('div.row', {}, el('div.grow', {}, install), SES.local && el('button.btn', { onclick: act(() => api('local/open', { id })) }, 'Ouvrir')), SES.local && el('div.foot', {}, el('button.btn.danger', { onclick: act(async () => { if (await confirmBox('Supprimer ce serveur ?', 'Il disparaît du panneau. Le jeu et ses fichiers restent sur le disque.', 'Supprimer', true)) { await api('servers/' + id, undefined, 'DELETE'); location.hash = '#/'; clearTimeout(timer); tick(gen); toast('Serveur supprimé'); } }) }, 'Supprimer ce serveur'))));
   })().catch(e => toast(e.message, 'bad'));
 }
 function notes(g) {
@@ -536,7 +542,7 @@ async function gameDialog(g) {
     if (!g.installs.length) { box.append(g.avail === 'absent' ? el('div.warnbox', {}, el('b', {}, 'Indisponible : '), 'ce jeu n\'a pas été trouvé sur les disques du PC serveur. Copie son dossier ou son zip sur un disque de ce PC : il sera trouvé tout seul (ou choisis-le ci-dessous).') : '', el('h3', {}, 'Où est le jeu ?'), el('p', {}, g.install), el('p.small.muted', {}, 'Fichier recherché : ' + g.exe.slice(0, 3).join(' ou ')), zips.map(z => el('div.row', { style: 'margin:12px 0' }, el('div.grow', { style: 'overflow-wrap:anywhere' }, el('b', {}, 'Trouvé : ' + z.name), el('div.small.muted', {}, z.path)), el('button.btn.main', { onclick: act(async () => { await api('local/prepare', { game: g.id, zip: z.path }); prepDialog(g, draw); }) }, 'Préparer le serveur'))), tools || el('p', {}, 'Ajoute son dossier ou son zip depuis le PC serveur.')); return; }
     const install = el('select', {}, g.installs.map(x => el('option', { value: x }, x)));
     box.append(el('label.field', { style: 'margin-bottom:18px' }, el('span', {}, 'Dossier du jeu'), install),
-      el('div.foot', { style: 'justify-content:flex-start;margin-top:0' }, el('button.btn.main', { onclick: () => { d.close(); location.hash = '#/nouveau/' + g.id + '/' + encodeURIComponent(install.value); } }, 'Configurer un serveur →')));
+      SES.local ? el('div.foot', { style: 'justify-content:flex-start;margin-top:0' }, el('button.btn.main', { onclick: () => { d.close(); location.hash = '#/nouveau/' + g.id + '/' + encodeURIComponent(install.value); } }, 'Configurer un serveur →')) : el('p.small.muted', {}, 'Les serveurs se créent sur le PC serveur.'));
     if (tools) { tools.append(el('button.btn.ghost', { onclick: act(async () => { await api('local/install', { game: g.id, dir: install.value }, 'DELETE'); await refreshGames(); draw(); }) }, 'Oublier ce dossier')); box.append(el('details', {}, el('summary', {}, 'Autres dossiers'), tools)); }
   };
   draw();

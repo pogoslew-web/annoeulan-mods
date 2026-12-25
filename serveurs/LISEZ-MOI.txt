@@ -13,8 +13,12 @@ INSTALLER
 2. Double-clique sur le raccourci.
    Windows peut dire « éditeur inconnu » : Informations complémentaires > Exécuter quand même.
 3. Le Panneau LAN s'ouvre, onglet « Serveurs de jeux ». Sur le PC serveur, aucun code à taper.
-   Choisis quand même le code organisateur (Réglages) : il sert à gérer depuis un autre PC.
+   Choisis quand même le code organisateur (Réglages) : il sert à gérer depuis un autre PC
+   (arrêter un serveur, console, messages). Créer et lancer un serveur : PC serveur seulement.
 4. Réglages > Autoriser dans le pare-feu. À refaire quand tu ajoutes un jeu.
+5. Teeworlds AnnoeuLan : par défaut, seul le PC serveur lance les parties (chez les joueurs,
+   « Héberger une partie » disparaît). Pour les autoriser : page Serveurs, interrupteur
+   « Les joueurs peuvent héberger une partie ». Le jeu le demande au panneau (UDP 8302).
 
 FOURNIR LES JEUX
 1. Copie tes zips ou tes dossiers de jeux sur un disque du PC serveur.

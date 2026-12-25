@@ -56,7 +56,10 @@ type Config struct {
 	Firewall []string            `json:"firewall"`
 	WWW      string              `json:"www"`   // dossier www de WAMP, quand le panneau LAN y est installé
 	Share    string              `json:"share"` // dossier des téléchargements ; vide : à côté des réglages
-	Alerts   struct {
+	// PlayerHost : les joueurs peuvent héberger une partie depuis leur PC (Teeworlds AnnoeuLan).
+	// Non par défaut : les serveurs se lancent depuis le PC serveur.
+	PlayerHost bool `json:"playerHost"`
+	Alerts     struct {
 		CPU  int `json:"cpu"`
 		RAM  int `json:"ram"`
 		Disk int `json:"disk"` // Go libres

@@ -1,10 +1,16 @@
 package main
 
 import (
+	"bytes"
+	"io"
 	"net/http"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
+
+	"serveurs-annoeulan/query"
 )
 
 // servers : une copie de la liste des serveurs.
@@ -177,6 +183,7 @@ func (a *App) apiMatch(r *http.Request) (any, error) {
 	a.mu.Lock()
 	on := a.lv(id).Run != nil
 	a.lv(id).crashes = nil
+	a.lv(id).Res = nil // nouveau match : pas l'ancien score
 	a.mu.Unlock()
 	if on {
 		go a.restart(id)
@@ -219,4 +226,113 @@ func (a *App) apiMatchEnd(r *http.Request) (any, error) {
 		}(s.ID)
 	}
 	return map[string]int{"stopped": len(l)}, nil
+}
+
+// ---- scores des matchs : lus sur le serveur, proposés dans l'arbre du tournoi
+
+type ResPlayer struct {
+	Name  string `json:"name"`
+	Score int    `json:"score"`
+	Team  int    `json:"team"` // 0 rouge, 1 bleu (parties par équipes)
+}
+type ResScores struct {
+	Teams   bool        `json:"teams"`
+	Red     int         `json:"red"`
+	Blue    int         `json:"blue"`
+	Players []ResPlayer `json:"players"`
+	At      int64       `json:"at"`
+}
+type MatchResult struct {
+	Final   *ResScores `json:"final,omitempty"` // fin de partie annoncée par le jeu (Teeworlds AnnoeuLan)
+	Live    *ResScores `json:"live,omitempty"`  // scores du moment (interrogation du serveur)
+	pending *ResScores
+}
+
+// setLive : les scores du moment ; appelé sous a.mu.
+func (l *Live) setLive(info *query.Info) {
+	if l.Res == nil {
+		l.Res = &MatchResult{}
+	}
+	sc := &ResScores{At: time.Now().Unix(), Players: []ResPlayer{}}
+	for _, p := range info.List {
+		if !p.Bot && strings.TrimSpace(p.Name) != "" {
+			sc.Players = append(sc.Players, ResPlayer{Name: query.Uncolor(p.Name), Score: p.Score, Team: -1})
+		}
+	}
+	l.Res.Live = sc
+}
+
+var reResult = regexp.MustCompile(`ae_result (begin teams=(\d) red=(-?\d+) blue=(-?\d+)|player team=(-?\d+) score=(-?\d+) name=(.*)|end)\s*$`)
+
+// scanResult lit la suite de la sortie du serveur : « ae_result begin / player / end » à chaque fin de partie.
+func (a *App) scanResult(l *Live, r *Run) {
+	a.mu.Lock()
+	if l.resLog != r.Log {
+		l.resLog, l.resOff = r.Log, 0
+	}
+	off := l.resOff
+	a.mu.Unlock()
+	f, err := os.Open(r.Log)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	if st, err := f.Stat(); err != nil || st.Size() < off {
+		off = 0 // sortie vidée
+	} else if st.Size()-off > 4<<20 {
+		off = st.Size() - 4<<20 // très bavard : seulement la fin
+	}
+	f.Seek(off, io.SeekStart)
+	buf, _ := io.ReadAll(io.LimitReader(f, 4<<20))
+	end := bytes.LastIndexByte(buf, '\n')
+	if end < 0 {
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	l.resOff = off + int64(end) + 1
+	if l.Res == nil {
+		l.Res = &MatchResult{}
+	}
+	for _, line := range strings.Split(string(buf[:end]), "\n") {
+		m := reResult.FindStringSubmatch(strings.TrimRight(line, "\r"))
+		if m == nil {
+			continue
+		}
+		switch {
+		case m[2] != "":
+			red, _ := strconv.Atoi(m[3])
+			blue, _ := strconv.Atoi(m[4])
+			l.Res.pending = &ResScores{Teams: m[2] == "1", Red: red, Blue: blue, Players: []ResPlayer{}}
+		case m[5] != "" && l.Res.pending != nil && len(l.Res.pending.Players) < 64:
+			team, _ := strconv.Atoi(m[5])
+			score, _ := strconv.Atoi(m[6])
+			l.Res.pending.Players = append(l.Res.pending.Players, ResPlayer{Name: strings.TrimSpace(m[7]), Score: score, Team: team})
+		case m[1] == "end" && l.Res.pending != nil:
+			l.Res.pending.At = time.Now().Unix()
+			l.Res.Final, l.Res.pending = l.Res.pending, nil
+		}
+	}
+}
+
+// apiMatchResults : les scores des serveurs de match dont l'étiquette commence par « prefix ».
+func (a *App) apiMatchResults(r *http.Request) (any, error) {
+	pre := r.URL.Query().Get("prefix")
+	if !reTag.MatchString(strings.TrimSuffix(pre, "-")) {
+		return nil, bad("Match inconnu")
+	}
+	out := map[string]*MatchResult{}
+	for _, s := range a.servers() {
+		if s.Tag == "" || !strings.HasPrefix(s.Tag, pre) {
+			continue
+		}
+		a.mu.Lock()
+		if res := a.lv(s.ID).Res; res != nil {
+			c := *res
+			c.pending = nil
+			out[s.Tag] = &c
+		}
+		a.mu.Unlock()
+	}
+	return out, nil
 }

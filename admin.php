@@ -547,7 +547,8 @@ try {
                 $ipv = trim((string)post('server_ip'));
                 $d['settings'] = ['server_ip' => preg_match('#^[A-Za-z0-9.:\-/_]{0,100}$#', $ipv) ? $ipv : '',
                     'next_lan' => preg_match('/^\d{4}-\d{2}-\d{2}$/', post('next_lan')) ? post('next_lan') : '',
-                    'lan_name' => al_text(post('lan_name'), 80), 'vote_admin_only' => post('vote_admin_only') === '1'];
+                    'lan_name' => al_text(post('lan_name'), 80), 'vote_admin_only' => post('vote_admin_only') === '1',
+                    'dl_slots' => max(0, min(20, (int)post('dl_slots')))];
             });
             al_log('Réglages modifiés');
             redirect(['p' => 'settings'], 'Réglages enregistrés.');
@@ -822,7 +823,13 @@ case 'tournaments':
                     . $form('tour_tpl', $hid . '<div class="row"><select name="tpl" class="grow" aria-label="Modèle de serveur des matchs">' . opts($o, $tplOk ? $cur : $guess) . '</select><button class="btn ghost">' . ($tplOk ? 'Changer' : 'Utiliser ce modèle') . '</button></div>');
             }
             $body .= '</div>';
-            $body .= bracket_admin($e, $form, $tplOk);
+            // scores lus sur les serveurs des matchs (fin de partie annoncée par Teeworlds AnnoeuLan, sinon scores du moment)
+            $scores = [];
+            if ($tpls !== null) { $x = al_serveurs_api('/api/local/match/results?prefix=' . rawurlencode(al_match_tag($e['id'])), null, 2); if ($x['ok'] && is_array($x['data'])) $scores = $x['data']; }
+            $body .= bracket_admin($e, $form, $tplOk, $scores);
+            // un match se joue : l'arbre se met à jour tout seul (sauf pendant une saisie)
+            if (array_filter($rounds, function ($col) { foreach ($col as $m) if (!empty($m['srv']) && $m['w'] === '') return true; return false; }))
+                $body .= '<script>setInterval(function(){var a=document.activeElement;if(!document.hidden&&!(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)))location.reload()},10000)</script>';
             $body .= '<div class="row">' . $form('tour_bracket_make', $hid . '<button class="btn ghost small">Refaire le tirage</button>', $confirm('Refaire le tirage au sort ? Tous les résultats de l’arbre seront effacés.'))
                 . $form('tour_bracket_reset', $hid . '<button class="btn ghost small danger">Supprimer l’arbre</button>', $confirm('Supprimer l’arbre de ce tournoi ? Les inscriptions sont gardées.')) . '</div>';
         }
@@ -932,6 +939,9 @@ case 'settings':
         . '<label class="grow">Adresse du serveur affichée<input name="server_ip" maxlength="100" value="' . h($s['server_ip']) . '" placeholder="Automatique : ' . h(al_server_addr()) . '"></label></div>'
         . '<p class="muted small">Laisse vide : l’adresse est détectée toute seule, même si le DHCP en donne une autre au serveur (actuellement <b>' . h(al_server_addr()) . '</b>)'
         . ($s['server_ip'] !== '' && al_server_addr($s['server_ip']) !== $s['server_ip'] ? ' ; l’adresse saisie n’est plus celle de ce PC : elle est ignorée' : '') . '.</p>'
+        . '<label>Téléchargements de jeux en même temps<input type="number" name="dl_slots" min="0" max="20" value="' . (int)$s['dl_slots'] . '" style="max-width:120px"></label>'
+        . '<p class="muted small">Au-delà, les joueurs attendent leur tour dans une file (« tu es 2e ») et leur téléchargement part tout seul : le switch ne sature pas. 0 : sans limite. '
+        . (function () { $q = al_dl_state(); return 'En ce moment : <b>' . $q['busy'] . '</b> en cours, <b>' . $q['waiting'] . '</b> en attente.'; })() . '</p>'
         . '<input type="hidden" name="vote_admin_only" value="' . ($s['vote_admin_only'] ? '1' : '') . '"><button class="btn">Enregistrer</button>') . '</section>';
     $body .= '<section class="card"><h2>Code administrateur</h2>' . $form('code_change',
         '<label>Code actuel<input type="password" name="old" required autocomplete="current-password"></label><div class="row"><label class="grow">Nouveau code<input type="password" name="new" minlength="6" required autocomplete="new-password"></label>'
@@ -952,7 +962,25 @@ page_shell($NAV[$page], '<header class="top"><a class="brand" href="' . self_url
 
 /* ---------- gabarit ---------- */
 /** Arbre du tournoi dans l'administration : même rendu que le site (css/bracket.css), un clic sur un joueur le désigne gagnant. */
-function bracket_admin(array $t, callable $form, $srvOn = false) {
+/** Score proposé pour un match d'après les scores lus sur son serveur : ['sa','sb','final'] ou ['names'] si les pseudos ne collent pas. */
+function bracket_guess(array $m, $res) {
+    $sc = $res['final'] ?? ($res['live'] ?? null);
+    if (!$sc || empty($sc['players'])) return null;
+    $norm = function ($n) { return preg_replace('/[^\p{L}\p{N}]+/u', '', al_lower(trim((string)$n))); };
+    $find = function ($who) use ($sc, $norm) {
+        $w = $norm($who); if ($w === '') return null;
+        foreach ($sc['players'] as $p) if ($norm($p['name']) === $w) return $p;
+        foreach ($sc['players'] as $p) { $n = $norm($p['name']); if ($n !== '' && (strpos($n, $w) !== false || strpos($w, $n) !== false)) return $p; }
+        return null;
+    };
+    $pa = $find($m['a']); $pb = $find($m['b']);
+    $final = isset($res['final']) && $sc === $res['final'];
+    if (!$pa || !$pb || $pa === $pb) return ['names' => array_map(function ($p) { return (string)$p['name']; }, $sc['players']), 'final' => $final];
+    if (!empty($sc['teams']) && in_array($pa['team'], [0, 1], true) && in_array($pb['team'], [0, 1], true) && $pa['team'] !== $pb['team'])
+        return ['sa' => (int)($pa['team'] ? $sc['blue'] : $sc['red']), 'sb' => (int)($pb['team'] ? $sc['blue'] : $sc['red']), 'final' => $final];
+    return ['sa' => (int)$pa['score'], 'sb' => (int)$pb['score'], 'final' => $final];
+}
+function bracket_admin(array $t, callable $form, $srvOn = false, array $scores = []) {
     $rounds = $t['bracket']['rounds']; $R = count($rounds); $M0 = count($rounds[0]);
     $hid = '<input type="hidden" name="id" value="' . h($t['id']) . '">';
     $hue = function ($n) { $x = 0; $n = mb_strtolower($n); foreach (preg_split('//u', $n, -1, PREG_SPLIT_NO_EMPTY) as $c) $x = ($x * 31 + mb_ord($c)) % 360; return $x; };
@@ -1003,6 +1031,13 @@ function bracket_admin(array $t, callable $form, $srvOn = false) {
             // serveur du match : adresse s'il tourne, sinon bouton pour le lancer
             if ($st === 'ready' && !empty($m['srv'])) $slots .= '<div class="tb-srv">Serveur : <b>' . h($m['srv']) . '</b>' . ($srvOn ? $form('tour_match_srv', $hid . $pos . '<button title="Relancer le serveur de ce match" aria-label="Relancer le serveur de ce match">↻</button>', ' class="tb-f"') : '') . '</div>';
             elseif ($st === 'ready' && $srvOn) $slots .= $form('tour_match_srv', $hid . $pos . '<button class="tb-go" title="Créer et lancer le serveur de ce match">▶ Serveur</button>', ' class="tb-f tb-srv"');
+            if ($st === 'ready' && !empty($m['srv']) && ($g = bracket_guess($m, $scores[al_match_tag($t['id'], $r, $i)] ?? null))) {
+                if (isset($g['names'])) $slots .= '<div class="tb-auto">' . ($g['final'] ? 'Partie finie' : 'En jeu') . ' : ' . h(implode(', ', array_slice($g['names'], 0, 6))) . '<small>Pseudos différents de l’arbre : saisis le score.</small></div>';
+                elseif (!$g['final']) $slots .= '<div class="tb-auto">En cours : <b>' . $g['sa'] . ' – ' . $g['sb'] . '</b></div>';
+                elseif ($g['sa'] === $g['sb']) $slots .= '<div class="tb-auto fin">Fin : <b>' . $g['sa'] . ' – ' . $g['sb'] . '</b><small>Égalité : clique sur le gagnant.</small></div>';
+                else $slots .= $form('tour_bracket_score', $hid . $pos . '<input type="hidden" name="sa" value="' . $g['sa'] . '"><input type="hidden" name="sb" value="' . $g['sb'] . '">'
+                    . '<span>Fin de partie : <b>' . $g['sa'] . ' – ' . $g['sb'] . '</b></span><button title="' . h(($g['sa'] > $g['sb'] ? $m['a'] : $m['b']) . ' gagne ce match') . '">Valider</button>', ' class="tb-auto fin"');
+            }
             $h .= '<div class="tb-cell ' . ($i % 2 ? 'odd' : 'even') . ($r ? ' in' : '') . ($r === $R - 1 ? ' final' : '') . ($m['w'] !== '' ? ' won' : '') . (($m['a'] !== '' && $m['b'] !== '') || $bye ? ' fed' : '')
                 . '" style="grid-column:' . ($r + 1) . ';grid-row:' . (2 + $i * $span) . ' / span ' . $span . '"><div class="tb-match ' . $st . ($isNext ? ' next' : '') . '">' . $head . $slots . '</div></div>';
         }
@@ -1037,5 +1072,5 @@ function flash() {
 }
 function page_shell($title, $content) {
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex">'
-        . '<meta name="theme-color" content="#0b0e14"><title>' . h($title) . ' — Administration Annoeu\'LAN</title><link rel="stylesheet" href="css/admin.css?v=a5720fa9"><link rel="stylesheet" href="css/admin-dev.css?v=29dfae8e"><link rel="stylesheet" href="css/bracket.css?v=d17f1651"><script src="js/theme-dev.js?v=6e3cf69a"></script></head><body>' . $content . '</body></html>';
+        . '<meta name="theme-color" content="#0b0e14"><title>' . h($title) . ' — Administration Annoeu\'LAN</title><link rel="stylesheet" href="css/admin.css?v=a5720fa9"><link rel="stylesheet" href="css/admin-dev.css?v=29dfae8e"><link rel="stylesheet" href="css/bracket.css?v=c3feabc9"><script src="js/theme-dev.js?v=6e3cf69a"></script></head><body>' . $content . '</body></html>';
 }

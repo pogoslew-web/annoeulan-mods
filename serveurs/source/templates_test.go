@@ -104,3 +104,26 @@ func TestBeaconVersion(t *testing.T) {
 		t.Error("version", v)
 	}
 }
+
+func TestScanResult(t *testing.T) {
+	a := testApp(t)
+	log := filepath.Join(t.TempDir(), "x.log")
+	os.WriteFile(log, []byte("[2026][ae]: ae_result begin teams=1 red=3 blue=1\n[2026][ae]: ae_result player team=0 score=12 name=Léo le grand\n[2026][ae]: ae_result player team=1 score=4 name=Max\n[2026][ae]: ae_result en"), 0o644)
+	l, r := &Live{}, &Run{Log: log}
+	a.scanResult(l, r)
+	if l.Res == nil || l.Res.Final != nil || l.Res.pending == nil {
+		t.Fatal("ligne incomplète : pas encore de résultat")
+	}
+	f, _ := os.OpenFile(log, os.O_APPEND|os.O_WRONLY, 0)
+	f.WriteString("d\r\n")
+	f.Close()
+	a.scanResult(l, r)
+	fin := l.Res.Final
+	if fin == nil || !fin.Teams || fin.Red != 3 || fin.Blue != 1 || len(fin.Players) != 2 || fin.Players[0].Name != "Léo le grand" || fin.Players[1].Team != 1 {
+		t.Fatalf("%+v", fin)
+	}
+	a.scanResult(l, r) // rien de nouveau : même résultat
+	if l.Res.Final != fin {
+		t.Error("résultat relu")
+	}
+}

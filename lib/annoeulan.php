@@ -381,7 +381,7 @@ function al_site_defaults() {
         'tournaments' => [],
         'lans' => [],            // sessions passées (onglet « Nos LAN »), ajoutées par « Clôturer la LAN » dans l'admin
         'suggestions' => null,   // null = garder les suggestions d'origine du site
-        'settings' => ['server_ip' => '', 'vote_admin_only' => false, 'next_lan' => '', 'lan_name' => ''],
+        'settings' => ['server_ip' => '', 'vote_admin_only' => false, 'next_lan' => '', 'lan_name' => '', 'dl_slots' => 3],
     ];
 }
 
@@ -426,6 +426,76 @@ function al_files_index() {
 }
 
 /** Fichier téléchargeable d'un jeu, seulement s'il est toujours présent sur le disque. */
+/* ---------- File d'attente des téléchargements de jeux ----------
+ * Une « place » = un verrou sur data/dl-places/N.lock, tenu pendant tout l'envoi (rendu tout seul si le
+ * téléchargement s'arrête). Sans place libre, le joueur prend un ticket et attend son tour (dl-file). */
+function al_dl_slots() { return max(0, min(20, (int)(al_site()['settings']['dl_slots'] ?? 3))); }
+/** Prend une place libre ; renvoie le verrou à garder ouvert, ou null. */
+function al_dl_take($n) {
+    $dir = al_data_dir() . '/dl-places';
+    if (!is_dir($dir)) @mkdir($dir, 0775, true);
+    for ($k = 0; $k < $n; $k++) {
+        $fp = @fopen("$dir/$k.lock", 'c');
+        if ($fp && flock($fp, LOCK_EX | LOCK_NB)) return $fp;
+        if ($fp) fclose($fp);
+    }
+    return null;
+}
+/** Nombre de places prises (sur les $n premières). */
+function al_dl_busy($n) {
+    $busy = 0; $dir = al_data_dir() . '/dl-places';
+    for ($k = 0; $k < $n; $k++) {
+        $fp = @fopen("$dir/$k.lock", 'c');
+        if (!$fp) continue;
+        if (flock($fp, LOCK_EX | LOCK_NB)) flock($fp, LOCK_UN); else $busy++;
+        fclose($fp);
+    }
+    return $busy;
+}
+/** File d'attente nettoyée : un ticket sans nouvelles depuis 20 s est parti ; une place donnée et pas prise en 60 s est rendue. */
+function al_dl_clean(array &$q) {
+    $now = time();
+    foreach ($q as $t => $e) if (!is_array($e) || (empty($e['go']) && $e['seen'] < $now - 20) || (!empty($e['go']) && $e['go'] < $now - 60)) unset($q[$t]);
+}
+function al_dl_state() {
+    $n = al_dl_slots(); $q = al_read('dl-file'); al_dl_clean($q);
+    return ['slots' => $n, 'busy' => $n ? al_dl_busy($n) : 0, 'waiting' => count(array_filter($q, function ($e) { return empty($e['go']); }))];
+}
+/** Le joueur demande son tour : ['go' => bool, 'pos' => rang dans la file (1 = le prochain), 't' => ticket]. */
+function al_dl_ticket($t, $ip, $jeu) {
+    $n = al_dl_slots();
+    if (!$n) return ['go' => true, 'pos' => 0, 't' => ''];
+    $busy = al_dl_busy($n);
+    return al_update('dl-file', function (&$q) use ($t, $ip, $jeu, $n, $busy) {
+        al_dl_clean($q);
+        if ($t === '' || !isset($q[$t]) || $q[$t]['ip'] !== $ip) {
+            $mine = array_filter($q, function ($e) use ($ip) { return $e['ip'] === $ip; });
+            if (count($mine) >= 3) return ['go' => false, 'pos' => -1, 't' => '', 'error' => 'Trois téléchargements en attente au plus par appareil.'];
+            $t = al_id(16); $q[$t] = ['ip' => $ip, 'jeu' => $jeu, 'since' => microtime(true), 'seen' => time(), 'go' => 0];
+        }
+        $q[$t]['seen'] = time();
+        if (!empty($q[$t]['go'])) return ['go' => true, 'pos' => 0, 't' => $t];
+        $reserved = count(array_filter($q, function ($e) { return !empty($e['go']); }));
+        $wait = array_filter($q, function ($e) { return empty($e['go']); });
+        uasort($wait, function ($a, $b) { return $a['since'] <=> $b['since']; });
+        $pos = array_search($t, array_keys($wait), true) + 1;
+        if ($pos <= $n - $busy - $reserved) { $q[$t]['go'] = time(); return ['go' => true, 'pos' => 0, 't' => $t]; }
+        return ['go' => false, 'pos' => $pos, 't' => $t, 'busy' => $busy, 'slots' => $n];
+    });
+}
+/** Au début de l'envoi : la place réservée au ticket (ou une place libre non réservée) ; null = pas de place. */
+function al_dl_start($t, $ip) {
+    $n = al_dl_slots();
+    if (!$n) return true;
+    $ok = al_update('dl-file', function (&$q) use ($t, $ip, $n) {
+        al_dl_clean($q);
+        if ($t !== '' && isset($q[$t]) && !empty($q[$t]['go']) && $q[$t]['ip'] === $ip) { unset($q[$t]); return true; }
+        $reserved = count(array_filter($q, function ($e) { return !empty($e['go']); }));
+        return al_dl_busy($n) + $reserved < $n;
+    });
+    return $ok ? al_dl_take($n) : null;
+}
+
 function al_game_file($id) {
     $e = al_files_index()[$id] ?? null;
     if (!is_array($e) || empty($e['path'])) return null;

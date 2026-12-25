@@ -3,6 +3,21 @@
  * Sur le site en ligne (GitHub Pages) : content/site.json (contenu figé, aucune administration en ligne). */
 (function () {
   'use strict';
+  /* « Télécharger » : passe par la file d'attente du serveur (js/dlq.js, chargé au premier clic) */
+  if (!window.__alDlq) {
+    window.__alDlq = 1;
+    document.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href*="telecharger.php?jeu="]') : null;
+      if (!a || a.hasAttribute('data-al-go') || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      var go = function () { window.ALDL.get(a); };
+      if (window.ALDL) return go();
+      var s = document.createElement('script');
+      s.src = a.href.replace(/api\/telecharger\.php.*$/, 'js/dlq.js?v=c63abcc0');
+      s.onload = go; s.onerror = function () { location.href = a.href; };
+      document.head.appendChild(s);
+    });
+  }
   var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   // actualités déjà présentes dans la page : les « \n » saisis deviennent de vrais retours à la ligne (texte inchangé)
   [].forEach.call(document.querySelectorAll('#view-home .news-body p'), function (p) { if (p.textContent.indexOf('\\n') >= 0) p.innerHTML = esc(p.textContent).replace(/\\n/g, '<br>'); });

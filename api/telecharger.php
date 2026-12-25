@@ -3,6 +3,8 @@
  * Annoeu'LAN — téléchargement d'un jeu présent sur le PC serveur (réseau de la LAN uniquement).
  *   GET telecharger.php?jeu=ID          envoie le fichier (reprise possible : en-tête Range)
  *   GET telecharger.php?jeu=ID&info=1   JSON : le jeu est-il disponible ? (taille, nom du fichier)
+ *   GET telecharger.php?jeu=ID&file=1&t=TICKET   JSON : file d'attente (réglage « Téléchargements en même temps »)
+ *       {go: true, t} : c'est ton tour, télécharge avec &t=TICKET dans la minute ; {go: false, pos: 2} : 2e de la file
  * Les fichiers sont repérés par le panneau du serveur (http://localhost/lan-admin/ > Jeux sur les disques) :
  * seul un fichier de cette liste peut être envoyé.
  */
@@ -26,6 +28,22 @@ if (!$f) {
         . '<div><h1 style="font-size:22px">Ce jeu n’est pas sur le serveur</h1><p style="color:#8b93a5">Demande à l’organisateur de l’ajouter.</p>'
         . '<p><a style="color:#7aa2ff" href="javascript:history.back()">← Retour</a></p></div>';
     exit;
+}
+
+if (isset($_GET['file'])) {
+    $tk = preg_replace('/[^a-f0-9]/', '', (string)($_GET['t'] ?? ''));
+    al_json(['ok' => true] + al_dl_ticket($tk, al_client_ip(), $id));
+}
+
+/* une place dans la file : sinon le switch sature quand tout le monde télécharge en même temps */
+$tk = preg_replace('/[^a-f0-9]/', '', (string)($_GET['t'] ?? ''));
+$place = al_dl_start($tk, al_client_ip());
+for ($w = 0; !$place && $tk !== '' && $w < 15; $w++) { sleep(1); $place = al_dl_take(al_dl_slots()); }   // place donnée, prise de justesse par un autre
+if (!$place) {
+    http_response_code(503);
+    header('Retry-After: 20');
+    header('Content-Type: text/plain; charset=utf-8');
+    exit('Trop de téléchargements en cours sur la LAN. Retourne sur le site et clique sur Télécharger : tu passes dans la file d’attente et ton tour viendra tout seul.');
 }
 
 /* envoi du fichier, par morceaux, avec reprise (Range) */

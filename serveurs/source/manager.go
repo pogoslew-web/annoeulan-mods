@@ -65,7 +65,10 @@ type Live struct {
 	Hist     *Series
 	lastCmd  time.Time
 	cmdMu    sync.Mutex
-	last     *Run // dernière partie, pour relire sa console
+	last     *Run         // dernière partie, pour relire sa console
+	Res      *MatchResult // serveur d'un match de tournoi : scores lus
+	resLog   string
+	resOff   int64
 }
 
 type App struct {
@@ -778,6 +781,9 @@ func (a *App) check(id string, l *Live, r *Run) {
 		a.mu.Unlock()
 		return
 	}
+	if s.Tag != "" {
+		a.scanResult(l, r)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2500*time.Millisecond)
 	defer cancel()
 	info, err := query.Query(ctx, g.Query.Proto, fmt.Sprintf("%s:%d", r.IP, r.Ports[g.Query.Port]), query.Options{Password: s.Secret})
@@ -798,6 +804,9 @@ func (a *App) check(id string, l *Live, r *Run) {
 			ev, msg = "ok", "en ligne"
 		}
 		l.State, l.Info, l.InfoAt, l.answered, l.misses, l.Error = stRunning, info, time.Now(), true, 0, ""
+		if s.Tag != "" {
+			l.setLive(info)
+		}
 	} else {
 		l.misses++
 		if l.answered && l.misses == 5 {

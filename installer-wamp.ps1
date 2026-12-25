@@ -256,8 +256,11 @@ try {
   # verification de la configuration Apache avant redemarrage
   $httpd = Get-ChildItem -LiteralPath $apacheDir -Recurse -Filter httpd.exe -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
   if ($httpd -and -not $Simulation) {
-    $test = & $httpd.FullName -t 2>&1 | Out-String
-    if ($LASTEXITCODE -ne 0 -and $test -notmatch 'Syntax OK') {
+    # httpd -t ecrit « Syntax OK » sur la sortie d'erreur : avec ErrorActionPreference=Stop, Windows PowerShell
+    # en ferait une erreur. On lit donc ses deux sorties sans interrompre l'installation.
+    $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try { $test = (& $httpd.FullName -t 2>&1 | ForEach-Object { "$_" }) -join "`n"; $code = $LASTEXITCODE } finally { $ErrorActionPreference = $eap }
+    if ($code -ne 0 -and $test -notmatch 'Syntax OK') {
       foreach ($c in $modifs) { Copy-Item -LiteralPath "$c.avant-annoeulan" -Destination $c -Force }
       throw "Configuration Apache refusee, modifications annulees :`n$test"
     }

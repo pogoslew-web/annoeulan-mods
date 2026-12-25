@@ -338,6 +338,7 @@ type serverMore struct {
 	Public      bool    `json:"public"`
 	Install     string  `json:"install"`
 	Ping        int     `json:"ping"`
+	Line        string  `json:"line,omitempty"` // démarrage : dernière ligne de la console
 }
 
 // views : ip est l'adresse de ce PC que le lecteur peut joindre (câble ou Wi-Fi).
@@ -427,6 +428,9 @@ func (a *App) views(adminView bool, reach string) []serverView {
 			v.Admin = &serverMore{CPU: l.CPU, Mem: l.Mem, Restarts: l.Restarts, AutoStart: s.AutoStart, AutoRestart: s.AutoRestart, Public: s.Public, Install: s.Install}
 			if l.Info != nil {
 				v.Admin.Ping = l.Info.Ping
+			}
+			if l.State == stStarting {
+				v.Admin.Line = l.line
 			}
 		}
 		out = append(out, v)
@@ -652,11 +656,16 @@ func (a *App) saveServer(in Server, id string, loc bool) (any, error) {
 	if g == nil || g.Kind != "dedicated" || g.Retired {
 		return nil, bad("Ce jeu n'a pas de serveur dédié")
 	}
-	if !a.registered(g.ID, s.Install) {
-		return nil, bad("Dossier du jeu inconnu : ajoute-le d'abord dans le catalogue")
-	}
-	if g.findExe(s.Install) == "" {
-		return nil, bad("Le programme du serveur n'est plus dans ce dossier")
+	// Jeu pas encore sur ce PC : le serveur se règle quand même, et se relie au jeu dès qu'il est trouvé (gameDir)
+	if s.Install == "" {
+		s.Install = a.anyInstall(g)
+	} else if old == nil || s.Install != old.Install { // un serveur déjà créé reste réglable si son dossier a disparu
+		if !a.registered(g.ID, s.Install) {
+			return nil, bad("Dossier du jeu inconnu : ajoute-le d'abord dans le catalogue")
+		}
+		if g.findExe(s.Install) == "" {
+			return nil, bad("Le programme du serveur n'est plus dans ce dossier")
+		}
 	}
 	oldSet := map[string]any{}
 	oldArgs := ""

@@ -20,7 +20,7 @@ import (
 	"serveurs-annoeulan/query"
 )
 
-const version = "2.13.0"
+const version = "2.14.0"
 
 // edition : « teeworlds » pour Teeworlds Web.exe (fabriquer.sh), le même programme réduit à ce seul jeu. Vide : tous les jeux.
 var edition = ""
@@ -133,7 +133,7 @@ func main() {
 		var ids []string
 		st.read(func(c *Config) {
 			for _, s := range c.Servers {
-				if g := a.games[s.Game]; s.AutoStart && (g == nil || !g.Retired) {
+				if g := a.games[s.Game]; s.AutoStart && s.Install != "" && (g == nil || !g.Retired) {
 					ids = append(ids, s.ID)
 				}
 			}

@@ -190,6 +190,8 @@ func (m *Monitor) loop() {
 				h.CPU += x / float64(len(per))
 			}
 			h.CPU = round1(h.CPU)
+		} else if all, err := cpu.Percent(0, false); err == nil && len(all) > 0 { // mesure par cœur refusée : au moins le total
+			h.CPU = round1(all[0])
 		}
 		if v, err := mem.VirtualMemory(); err == nil {
 			h.MemUsed, h.MemTotal = v.Total-v.Available, v.Total

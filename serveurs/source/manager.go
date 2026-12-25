@@ -70,6 +70,7 @@ type Live struct {
 	Res      *MatchResult // serveur d'un match de tournoi : scores lus
 	resLog   string
 	resOff   int64
+	line     string // dernière ligne de la console pendant le démarrage
 }
 
 type App struct {
@@ -236,6 +237,9 @@ func (a *App) start(id string, auto bool) error {
 	}
 	defer l.op.Unlock()
 	err := a.launch(id, l, auto)
+	if errors.Is(err, errNoGame) {
+		return err // rien n'est en panne : il manque juste le jeu
+	}
 	if err != nil {
 		a.mu.Lock()
 		if l.Run == nil {
@@ -265,10 +269,10 @@ func (a *App) launch(id string, l *Live, auto bool) error {
 	if running {
 		return errors.New("déjà lancé")
 	}
-	exe := g.findExe(s.Install)
-	if exe == "" {
-		return fmt.Errorf("programme introuvable dans %s", s.Install)
+	if s = a.gameDir(s, g); s == nil {
+		return errNoGame
 	}
+	exe := g.findExe(s.Install)
 	if s = a.lanPorts(s, g); s == nil {
 		return errors.New("serveur inconnu")
 	}
@@ -375,7 +379,7 @@ func (a *App) launch(id string, l *Live, auto bool) error {
 		r.Log, r.LogFrom = filepath.Join(s.Install, filepath.FromSlash(f)), logFrom
 	}
 	a.mu.Lock()
-	l.Run, l.State, l.Want, l.Error = r, stStarting, true, ""
+	l.Run, l.State, l.Want, l.Error, l.line = r, stStarting, true, "", ""
 	l.Info, l.InfoAt, l.answered, l.misses = nil, time.Time{}, false, 0
 	l.cpuPrev, l.cpuAt, l.CPU, l.Mem = 0, time.Time{}, 0, 0
 	l.stdin, l.done = p.stdin, make(chan struct{})
@@ -726,6 +730,7 @@ func (a *App) watch() {
 			}
 		}
 		a.mu.Unlock()
+		a.linkGames()
 		keepAwake(len(jobs) > 0)
 		for _, j := range jobs {
 			go a.check(j.id, j.l, j.r)
@@ -744,6 +749,15 @@ func (a *App) check(id string, l *Live, r *Run) {
 		return
 	}
 	age := time.Since(time.Unix(r.Since, 0))
+	a.mu.Lock()
+	starting := l.State == stStarting
+	a.mu.Unlock()
+	if starting {
+		line := lastLine(r.Log, r.LogFrom, s.Secret)
+		a.mu.Lock()
+		l.line = line
+		a.mu.Unlock()
+	}
 	if st, err := os.Stat(r.Log); err == nil && st.Size() > 64<<20 && !g.Console {
 		os.Truncate(r.Log, 0) // sortie bavarde : on garde le disque libre
 	}

@@ -6,6 +6,7 @@ cd "$(dirname "$0")"
 python3 games/make.py
 if command -v php > /dev/null; then for f in ../../lan-admin/index.php lien/index.php; do php -l $f; done; fi
 cmp ../../lan-admin/disques.php ../../lib/disques.php
+cmp web/moniteur.js ../../lan-admin/moniteur.js
 v=$(sed -n 's/^const version = "\(.*\)"$/\1/p' main.go)
 grep -qx "version=$v" ../VERSION || { echo "serveurs/VERSION n'indique pas $v"; exit 1; }
 go vet ./...

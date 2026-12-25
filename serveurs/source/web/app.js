@@ -182,13 +182,25 @@ function setup() {
 }
 
 // ---- cadre organisateur
-const NAV = [['', 'Serveurs', 'home'], ['jeux', 'Jeux', 'games'], ['fichiers', 'Fichiers', 'down'], ['mesures', 'État du PC', 'chart'], ['journal', 'Journal', 'log'], ['reglages', 'Réglages', 'gear']];
+const NAV = [['', 'Jeux et serveurs', 'games'], ['fichiers', 'Fichiers', 'down'], ['mesures', 'État du PC', 'chart'], ['journal', 'Journal', 'log'], ['reglages', 'Réglages', 'gear']];
 let seenSeq = +(localStorage.getItem('vu') || 0);
 function shell() {
   const app = $('#app'); app.textContent = '';
-  const side = el('nav.side', { 'aria-label': 'Menu' }, el('div.top'), NAV.filter(x => !SES.solo || !['jeux', 'fichiers'].includes(x[0])).map(([h, t, i]) => el('a.nav', { href: '#/' + h, 'data-h': h }, icon(i), t)), SES.site && !document.documentElement.classList.contains('integre') && el('a.nav.site', { href: 'http://localhost/lan-admin/', target: '_top' }, icon('site'), 'Panneau LAN'), el('div.end', {}, SES.local ? el('p.small.muted', {}, 'Sur le PC serveur : pas de code à taper.') : el('button.btn.ghost', { onclick: act(async () => { await api('logout', {}); boot(); }) }, 'Se déconnecter')));
-  app.append(el('div.shell', {}, side, el('main', { id: 'main', tabindex: '-1' })));
+  const side = el('nav.side', { 'aria-label': 'Menu' }, el('div.top'), NAV.filter(x => !SES.solo || x[0] !== 'fichiers').map(([h, t, i]) => el('a.nav', { href: '#/' + h, 'data-h': h }, icon(i), SES.solo && !h ? 'Serveurs' : t)), SES.site && !document.documentElement.classList.contains('integre') && el('a.nav.site', { href: 'http://localhost/lan-admin/', target: '_top' }, icon('site'), 'Panneau LAN'), el('div.end', {}, SES.local ? el('p.small.muted', {}, 'Sur le PC serveur : pas de code à taper.') : el('button.btn.ghost', { onclick: act(async () => { await api('logout', {}); boot(); }) }, 'Se déconnecter')));
+  mon = Moniteur({ href: '#/mesures' }); hist = [];
+  api('history?range=10m&id=').then(h => { hist = h.slice(-150); feed(); }).catch(() => {});
+  app.append(el('div.shell', {}, side, el('div.col', {}, el('header.topbar', {}, el('a.onair', { href: '#/' }), mon.node), el('main', { id: 'main', tabindex: '-1' }))));
   route();
+}
+// moniteur du PC et nombre de serveurs, en haut de toutes les pages
+let mon = null, hist = [];
+function feed() {
+  if (!mon || !S || !S.host) return; const h = S.host, t = S.now;
+  if (!hist.length || t > hist[hist.length - 1].t) { hist.push({ t, v: { cpu: h.cpu, ram: 100 * h.memUsed / (h.memTotal || 1), down: h.down / 1000, up: h.up / 1000 } }); if (hist.length > 150) hist.shift(); }
+  const on = S.servers.filter(s => s.admin && s.state !== 'stopped' && s.state !== 'crashed');
+  mon.set({ host: h, hist, servers: on.map(s => ({ name: s.name, cpu: s.admin.cpu, mem: s.admin.mem })), alerts: S.alerts });
+  const n = S.servers.filter(s => s.state === 'running' && !s.host).length, w = S.servers.filter(s => s.state === 'starting').length, live = $('.onair');
+  live.className = 'onair' + (w ? ' wait' : n ? ' on' : ''); live.textContent = w ? `${plural(w, 'serveur')} en cours de lancement` : n ? `${plural(n, 'serveur')} en ligne, ${plural(S.servers.reduce((x, s) => x + s.players, 0), 'joueur')}` : 'Aucun serveur lancé';
 }
 function route() {
   if (!SES || !SES.admin) return;
@@ -197,9 +209,9 @@ function route() {
   if (view && view.end) view.end();
   m.textContent = '';
   if (SES.solo && (p[0] === 'fichiers' || p[0] === 'jeux')) { location.replace('#/'); return; }
-  const top = p[0] === 'serveur' ? '' : p[0] === 'nouveau' ? (SES.solo ? '' : 'jeux') : p[0];
+  const top = p[0] === 'serveur' ? '' : p[0] === 'nouveau' || p[0] === 'jeux' ? '' : p[0];
   document.querySelectorAll('.nav').forEach(a => { const on = a.dataset.h === top; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
-  const pages = { '': homeView, serveur: serverView, nouveau: newServerView, jeux: gamesView, fichiers: filesView, mesures: metricsView, journal: eventsView, reglages: settingsView };
+  const pages = { '': homeView, serveur: serverView, nouveau: newServerView, jeux: homeView, fichiers: filesView, mesures: metricsView, journal: eventsView, reglages: settingsView };
   view = (pages[p[0]] || homeView)(m, p[1], p[2]) || {};
   scrollTo(0, 0); update();
 }
@@ -212,7 +224,7 @@ function update() {
     const n = S.alerts.length + S.servers.filter(s => s.state === 'crashed' || s.state === 'silent').length;
     if (n && !b) a.append(b = el('span.badge')); if (!n && b) b.remove(); else if (b) b.textContent = n;
   }
-  if (view.update) view.update();
+  feed(); if (view.update) view.update();
 }
 
 // ---- accueil
@@ -232,26 +244,97 @@ function netPanel() {
     if (had) { const f = node.querySelector('[aria-checked=true]'); if (f) f.focus(); }
   } };
 }
-// Teeworlds Web : un seul jeu, donc pas de page Jeux
-const newHref = () => SES.solo ? '#/nouveau/teeworldsweb' : '#/jeux';
-function homeView(m) {
-  const net = netPanel(), cards = el('div.cards'), seen = new Map(), ports = el('div.ports'), alerts = el('div'), plate = el('small');
+// Teeworlds Web : un seul jeu, donc pas de catalogue
+const newHref = g => '#/nouveau/' + (g ? g.id : 'teeworldsweb');
+const missing = s => !s.host && s.admin && !s.admin.install;   // réglé d'avance : le jeu n'est pas encore sur ce PC
+const refresh = () => { clearTimeout(timer); return tick(gen); };
+const plain = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const AVAIL = { ready: ['Prêt', 'ok'], zip: ['À préparer', 'y'], host: ['Hébergé par un joueur', ''], absent: ['Jeu à ajouter', 'no'] };
+const AVAIL_ORDER = { ready: 0, zip: 1, absent: 2, host: 3 };
+// un clic pour jouer : reprend le serveur déjà réglé, sinon en crée un avec les réglages habituels, puis le démarre
+async function quickStart(g) {
+  if (!g.installs.length && g.zips.length) { await api('local/prepare', { game: g.id, zip: g.zips[0] }); prepDialog(g, () => { const now = game(g.id); if (now.installs.length) quickStart(now).catch(e => toast(e.message, 'bad')); }); return; }
+  let s = S.servers.find(x => x.game === g.id && !x.host && !isOn(x) && x.state !== 'stopping'), id = s && s.id;
+  if (!id) {
+    const ask = (g.settings || []).find(x => x.required && !x.default);
+    if (ask) { location.hash = newHref(g); toast(ask.required, 'warn'); return; }
+    const o = await api(`options?game=${g.id}&install=${encodeURIComponent(g.installs[0])}`);
+    id = (await api('servers', { game: g.id, install: g.installs[0], settings: {}, ports: o.ports, public: true, autoRestart: true })).id;
+  }
+  try { await api(`servers/${id}/start`, {}); toast(g.name + ' démarre'); } finally { await refresh(); }
+  scrollTo({ top: 0, behavior: 'smooth' });
+}
+const addGame = s => el('button.btn.main', { 'data-k': 'add', onclick: () => gameDialog(game(s.game)) }, 'Ajouter le jeu');
+// serveur arrêté : une ligne, avec l'essentiel de ses réglages
+function serverRow(s) {
+  const href = '#/serveur/' + s.id, no = missing(s);
+  return el('article.srow', { class: s.state }, el('a.th', { href, tabindex: '-1', 'aria-hidden': 'true', style: hasImg(s.game) ? `background-image:url(/img/${s.game}.jpg)` : '' }),
+    el('div.grow', {}, el('h3', {}, el('a', { href, 'data-k': 'name' }, s.name), s.state === 'crashed' && el('span.pill.crashed', {}, STATES.crashed), no && el('span.tag.no', {}, 'Jeu à ajouter')),
+      el('p.small.muted', {}, [s.name !== s.gameName && s.gameName, s.mode, s.mapName || s.map, s.max && `${s.max} places`, s.port && 'port ' + s.port].filter(Boolean).join(' · ')), s.error && el('div.err', {}, s.error)),
+    el('div.row', {}, no && SES.local ? addGame(s) : actions(s), el('a.btn', { href, 'data-k': 'manage' }, 'Régler')));
+}
+function homeView(m, gid) {
+  const net = netPanel(), on = el('div.cards'), off = el('div.rows'), seenOn = new Map(), seenOff = new Map(), ports = el('div.ports'), alerts = el('div'), plate = el('small');
   const sw = el('div.switch', { role: 'group', 'aria-label': 'Vue rapide des serveurs' }, el('div.plate', {}, 'ANNOEULAN', plate), ports);
-  const empty = el('div.panel.empty', { hidden: true }, el('h2', {}, 'Aucun serveur pour l\'instant'), el('p', {}, SES.solo ? 'Crée une partie, puis démarre-la.' : 'Cherche les jeux installés sur ce PC, puis crée ton premier serveur.'), el('a.btn.main', { href: newHref() }, SES.solo ? 'Nouvelle partie' : 'Choisir un jeu'));
-  m.append(el('div.head', {}, el('h1', {}, 'Serveurs'), el('button.btn', { onclick: messageDialog }, 'Message aux joueurs'), !SES.solo && el('button.btn', { title: 'Une partie créée par un joueur depuis son jeu', onclick: () => hostedDialog() }, 'Annoncer la partie d\'un joueur'), SES.local && el('a.btn.main', { href: newHref() }, SES.solo ? 'Nouvelle partie' : 'Nouveau serveur')), alerts, net.node, sw, cards, empty);
+  const nOn = el('span.count'), nOff = el('span.count'), idle = el('p.idle', {}, SES.solo ? 'Aucune partie lancée.' : 'Aucun serveur lancé. Choisis un jeu plus bas : « Lancer » le démarre tout de suite.');
+  const offBox = el('section.block', {}, el('h2', {}, 'Serveurs arrêtés ', nOff), off), cat = SES.solo ? null : catalogue(gid);
+  m.append(el('div.head', {}, el('h1', {}, SES.solo ? 'Serveurs' : 'Jeux et serveurs'), el('button.btn', { onclick: messageDialog }, 'Message aux joueurs'), !SES.solo && el('button.btn', { title: 'Une partie créée par un joueur depuis son jeu', onclick: () => hostedDialog() }, 'Annoncer la partie d\'un joueur'), SES.solo && SES.local && el('a.btn.main', { href: newHref() }, 'Nouvelle partie')), alerts, net.node,
+    el('section.block', {}, el('h2', {}, 'En cours ', nOn), sw, on, idle), offBox, cat ? cat.node : '');
   let pk = '';
-  return { update() {
-    const l = S.servers; net.update();
-    syncCards(cards, l, seen, adminCard); empty.hidden = l.length > 0; sw.hidden = l.length < 5; // peu de serveurs : les cartes suffisent
-    const on = l.filter(s => s.state === 'running').length;
-    plate.textContent = `${on} en ligne · ${plural(l.reduce((n, s) => n + s.players, 0), 'joueur')}`;
-    const k = JSON.stringify([l.map(s => [s.id, s.state, s.name, s.players > 0]), S.alerts, S.firewall]);
+  return { end() { cat && cat.end(); }, update() {
+    const rank = { starting: 0, stopping: 1, silent: 2, running: 3 }, live = S.servers.filter(s => s.host || isOn(s) || s.state === 'stopping').sort((a, b) => rank[a.state] - rank[b.state]), rest = S.servers.filter(s => !live.includes(s)).sort((a, b) => (b.state === 'crashed') - (a.state === 'crashed') || missing(a) - missing(b));
+    net.update(); syncCards(on, live, seenOn, adminCard); syncCards(off, rest, seenOff, serverRow);
+    nOn.textContent = live.length || ''; nOff.textContent = rest.length || ''; idle.hidden = live.length > 0; offBox.hidden = !rest.length; sw.hidden = live.length < 5; // peu de serveurs : les cartes suffisent
+    for (const t of on.querySelectorAll('[data-since]')) t.textContent = ago(S.now - t.dataset.since);
+    plate.textContent = `${live.filter(s => s.state === 'running').length} en ligne · ${plural(live.reduce((n, s) => n + s.players, 0), 'joueur')}`;
+    const k = JSON.stringify([live.map(s => [s.id, s.state, s.name, s.players > 0]), S.alerts, S.firewall]);
     if (k !== pk) {
       pk = k; ports.textContent = '';
-      for (const s of l) ports.append(el('a.port', { class: `${s.state} ${s.state !== 'stopped' && s.state !== 'crashed' ? 'plug' : ''} ${s.players ? 'active' : ''}`, href: s.host ? null : '#/serveur/' + s.id, title: `${s.name} : ${STATES[s.state]}`, 'aria-label': `${s.name} : ${STATES[s.state]}` }, el('i'), el('span', {}, s.name.replace(/^AnnoeuLan /i, ''))));
+      for (const s of live) ports.append(el('a.port', { class: `${s.state} plug ${s.players ? 'active' : ''}`, href: s.host ? null : '#/serveur/' + s.id, title: `${s.name} : ${STATES[s.state]}`, 'aria-label': `${s.name} : ${STATES[s.state]}` }, el('i'), el('span', {}, s.name.replace(/^AnnoeuLan /i, ''))));
       alerts.textContent = ''; if (S.firewall) alerts.append(el('div.warnbox', {}, 'Le pare-feu de Windows peut cacher des serveurs aux autres PC. ', el('a', { href: '#/reglages' }, 'Régler le pare-feu'))); for (const a of S.alerts) alerts.append(el('div.warnbox', { role: 'alert' }, '⚠ ' + a));
     }
+    if (cat) cat.update();
   } };
+}
+// tous les jeux, présents ou non : lancer, régler un serveur, ajouter le jeu, annoncer une partie
+function catalogue(gid) {
+  let filter = 'all', key = '', n = 0; const q = el('input.search', { type: 'search', placeholder: 'Chercher un jeu', 'aria-label': 'Chercher un jeu' }), grid = el('div.games'), chips = el('div.chips'), info = el('div.scaninfo');
+  const F = [['all', 'Tous'], ['ready', 'Prêts'], ['absent', 'À ajouter'], ['host', 'Hébergés par un joueur']];
+  const pass = (g, f) => f === 'all' || (f === 'ready' ? g.avail === 'ready' || g.avail === 'zip' : g.avail === f);
+  const prepAll = el('button.btn', { hidden: true, onclick: act(async () => { await api('local/prepare', {}); prepDialog(null, () => refreshGames()); }) });
+  const scanTxt = () => {
+    const z = G.games.filter(g => g.avail === 'zip').length; prepAll.hidden = !SES.local || !z; prepAll.textContent = `Préparer ${plural(z, 'jeu').replace('jeus', 'jeux')}`;
+    const sc = G.scan || {}; info.textContent = ''; info.className = 'scaninfo' + (sc.running ? ' run' : '');
+    info.append(el('i'), el('span', {}, sc.running ? 'Recherche des jeux sur les disques en cours, ' + nf(sc.seen || 0) + ' dossiers vus' : sc.last ? 'Jeux cherchés tout seuls sur les disques de ce PC, il y a ' + ago(Date.now() / 1000 - sc.last) : 'La recherche des jeux démarre quelques secondes après le lancement.'),
+      SES.local && !sc.running && el('button.btn.mini', { onclick: scanDialog }, 'Chercher maintenant'));
+  };
+  const tile = g => {
+    const l = S ? S.servers.filter(s => s.game === g.id) : [], up = l.filter(s => s.host || isOn(s)), run = up.find(s => !s.host), av = AVAIL[g.avail] || AVAIL.absent, k = a => g.id + a;
+    const tune = el('a.btn', { 'data-k': k('new'), href: newHref(g) }, l.some(s => !s.host) ? 'Nouveau serveur' : 'Régler');
+    const acts = !SES.local ? [] : g.kind === 'host' ? [el('button.btn', { 'data-k': k('host'), onclick: () => hostedDialog(null, g.id) }, 'Annoncer une partie')]
+      : g.avail === 'absent' ? [el('a.btn.main', { 'data-k': k('new'), href: newHref(g) }, 'Créer un serveur'), el('button.btn', { 'data-k': k('add'), onclick: () => gameDialog(g) }, 'Ajouter le jeu')]
+        : [run ? el('a.btn', { 'data-k': k('go'), href: '#/serveur/' + run.id }, 'Gérer') : el('button.btn.main', { 'data-k': k('go'), onclick: act(() => quickStart(g)) }, g.avail === 'zip' ? 'Préparer et lancer' : 'Lancer'), tune];
+    return el('article.game', { class: up.length ? 'live' : g.avail }, el('button.pic', { 'data-k': k('pic'), 'aria-label': 'Fiche de ' + g.name, style: g.img ? `background-image:url(/img/${g.id}.jpg)` : '', onclick: () => gameDialog(g) }, g.img ? null : g.name),
+      el('div.t', {}, el('h3', {}, g.name), el('div.tags', {}, up.length ? el('span.tag.ok', {}, `${up.length} en cours`) : el('span.tag', { class: av[1] }, av[0]), g.kind === 'dedicated' && g.avail !== 'absent' && !up.length && el('span.tag', { title: LEVELS[g.level || 'check'][1] }, LEVELS[g.level || 'check'][0]), g.net && g.net !== 'yes' && el('span.tag', { title: g.netNote || NETS[g.net][1] }, NETS[g.net][0])), acts.length ? el('div.acts', {}, acts) : ''));
+  };
+  const draw = () => {
+    const had = grid.contains(document.activeElement) && document.activeElement.dataset.k;
+    chips.textContent = ''; for (const [k, t] of F) chips.append(el('button.btn', { 'aria-pressed': String(k === filter), onclick: () => { filter = k; draw(); } }, `${t} (${G.games.filter(g => pass(g, k)).length})`));
+    grid.textContent = ''; const w = plain(q.value), l = G.games.filter(g => pass(g, filter) && plain(g.name).includes(w)).sort((a, b) => AVAIL_ORDER[a.avail] - AVAIL_ORDER[b.avail]);
+    for (const g of l) grid.append(tile(g));
+    if (!l.length) grid.append(el('p.muted', {}, filter === 'ready' && !w ? 'Aucun jeu trouvé sur ce PC pour l\'instant. Copie les jeux (dossiers ou zips) sur un disque : ils seront trouvés tout seuls.' : 'Aucun jeu ne correspond.'));
+    if (had) { const f = grid.querySelector(`[data-k="${had}"]`); if (f) f.focus({ preventScroll: true }); }
+    scanTxt();
+  };
+  q.addEventListener('input', draw);
+  const node = el('section.block', { id: 'tous-les-jeux' }, el('div.head', {}, el('h2', {}, 'Tous les jeux'), prepAll), SES.local ? '' : el('div.warnbox', {}, 'Les serveurs se créent et se lancent depuis le PC serveur.'), G.errors.length ? el('div.warnbox', {}, G.errors.map(x => el('div', {}, x))) : '', info, el('div.row.gfilter', {}, el('div.grow', {}, chips), q), grid);
+  const stamp = () => JSON.stringify([S && S.servers.map(s => [s.game, s.id, s.host, isOn(s)])]);
+  refreshGames = async () => { await loadGames(); draw(); };
+  // pendant une recherche, la liste suit ; sinon une fois par minute
+  const poll = setInterval(async () => { if (document.hidden || (!(G.scan && G.scan.running) && ++n % 15)) return; const was = JSON.stringify(G.games.map(g => [g.id, g.avail])); try { await loadGames(); JSON.stringify(G.games.map(g => [g.id, g.avail])) === was ? scanTxt() : draw(); } catch (e) {} }, 4000);
+  draw();
+  if (location.hash.startsWith('#/jeux')) setTimeout(() => { node.scrollIntoView(); if (gid && game(gid)) gameDialog(game(gid)); }, 0);
+  return { node, end() { clearInterval(poll); refreshGames = loadGames; }, update() { const k = stamp(); if (k !== key) { key = k; draw(); } } };
 }
 const isOn = s => ['running', 'starting', 'silent'].includes(s.state);
 async function doAct(s, a, value) { const r = await api(`servers/${s.id}/${a}`, { value }); clearTimeout(timer); tick(gen); return r; }
@@ -259,6 +342,7 @@ async function doAct(s, a, value) { const r = await api(`servers/${s.id}/${a}`, 
 function actions(s, full) {
   const n = s.players; const sure = async (t, y) => !n || await confirmBox(t, `${plural(n, 'joueur')} en train de jouer sur « ${s.name} ».`, y, true);
   if (s.state === 'stopping') return [el('button.btn', { disabled: true }, 'Arrêt…'), el('button.btn.danger', { 'data-k': 'kill', onclick: act(() => doAct(s, 'kill')) }, 'Forcer')];
+  if (SES.local && missing(s)) return [addGame(s)];
   if (!SES.local) return isOn(s) ? [el('button.btn.danger', { 'data-k': 'stop', onclick: act(async () => { if (await sure('Arrêter ?', 'Arrêter')) await doAct(s, 'stop'); }) }, 'Arrêter')] : [el('span.small.muted', { 'data-k': 'here' }, 'Se lance depuis le PC serveur')];
   if (isOn(s)) return [full && el('button.btn', { 'data-k': 'restart', onclick: act(async () => { if (await sure('Redémarrer ?', 'Redémarrer')) await doAct(s, 'restart'); }) }, 'Redémarrer'), el('button.btn.danger', { 'data-k': 'stop', onclick: act(async () => { if (await sure('Arrêter ?', 'Arrêter')) await doAct(s, 'stop'); }) }, 'Arrêter')];
   return [el('button.btn.main', { 'data-k': 'start', onclick: act(() => doAct(s, 'start')) }, 'Démarrer')];
@@ -266,8 +350,8 @@ function actions(s, full) {
 function adminCard(s) {
   if (s.host) return el('article.card', {}, art(s), el('div.in', {}, el('h3', {}, s.name), facts(s), s.known ? playersLine(s) : null, address(s), el('div.acts', {}, el('button.btn', { onclick: () => hostedDialog(s) }, 'Modifier'), el('button.btn.danger', { onclick: act(async () => { await api('hosted/' + s.id, undefined, 'DELETE'); clearTimeout(timer); tick(gen); }) }, 'Retirer'))));
   const href = '#/serveur/' + s.id;
-  return el('article.card', {}, art(s, href), el('div.in', {}, el('h3', {}, el('a', { href, 'data-k': 'name' }, s.name)), s.error && el('div.err', {}, s.error), facts(s), isOn(s) && s.known ? playersLine(s) : null,
-    isOn(s) && el('div.use.num', {}, el('span', {}, 'Processeur ', el('b', {}, nf(s.admin.cpu, 1) + ' %')), el('span', {}, 'Mémoire ', el('b', {}, bytes(s.admin.mem)))), address(s), el('div.acts', {}, playWeb(s), !isOn(s) && s.state !== 'stopping' && actions(s), el('a.btn', { href, 'data-k': 'manage' }, 'Gérer'), (isOn(s) || s.state === 'stopping') && actions(s))));
+  return el('article.card', {}, art(s, href), el('div.in', {}, el('h3', {}, el('a', { href, 'data-k': 'name' }, s.name)), s.error && el('div.err', {}, s.error), facts(s), s.state === 'starting' && el('div.boot', { role: 'status' }, el('div', {}, 'Lancement depuis ', el('b.num', { 'data-since': s.since })), el('div.run', {}, el('i')), s.admin.line && el('code', {}, s.admin.line)), s.state === 'running' && s.known ? playersLine(s) : null,
+    s.state === 'running' && el('div.use.num', {}, el('span', {}, 'Processeur ', el('b', {}, nf(s.admin.cpu, 1) + ' %')), el('span', {}, 'Mémoire ', el('b', {}, bytes(s.admin.mem)))), address(s), el('div.acts', {}, playWeb(s), !isOn(s) && s.state !== 'stopping' && actions(s), el('a.btn', { href, 'data-k': 'manage' }, 'Gérer'), (isOn(s) || s.state === 'stopping') && actions(s))));
 }
 // un seul endroit pour écrire aux joueurs : dans les parties en cours, ou en haut de leur page
 function messageDialog() {
@@ -306,8 +390,8 @@ function serverView(m, id, tab) {
       const s = byId(id);
       if (!s) { m.textContent = ''; m.append(el('div.panel.empty', {}, el('h2', {}, 'Ce serveur n\'existe plus'), el('a.btn', { href: '#/' }, 'Retour'))); if (inner && inner.end) inner.end(); view = { update() { if (byId(id)) route(); } }; return; }
       title.textContent = s.name; pill.className = 'pill ' + s.state; pill.textContent = STATES[s.state];
-      const k = JSON.stringify([s.state, s.error, s.name, s.players, s.web, s.play, s.port]);
-      if (k !== key) { key = k; acts.textContent = ''; acts.append(...[playWeb(s), ...actions(s, true)].filter(Boolean)); err.textContent = ''; if (s.error) err.append(el('div.warnbox', { role: 'alert' }, s.error)); }
+      const k = JSON.stringify([s.state, s.error, s.name, s.players, s.web, s.play, s.port, missing(s)]);
+      if (k !== key) { key = k; acts.textContent = ''; acts.append(...[playWeb(s), ...actions(s, true)].filter(Boolean)); err.textContent = ''; if (s.error) err.append(el('div.warnbox', { role: 'alert' }, s.error)); if (missing(s)) err.append(waitBox(game(s.game))); }
       if (!inner) inner = { partie: playTab, reglages: settingsTab, mesures: metricsTab }[tab](box, s, id) || {};
       if (inner.update) inner.update(s);
     }
@@ -464,7 +548,7 @@ const CFG_GROUPS = [
   ['reseau', 'Serveur et démarrage', 'Le port du jeu et ce que fait le serveur tout seul.'],
   ['avance', 'Avancé', 'Rarement utile : les valeurs proposées conviennent.']];
 const groupOf = st => st.advanced ? 'avance' : st.key === 'ram' ? 'reseau' : st.key.startsWith('bot') ? 'bots' : ['name', 'password', 'max', 'mode', 'world', 'seed', 'eula'].includes(st.key) ? 'partie' : st.type === 'map' || st.type === 'maps' ? 'cartes' : st.type === 'bool' ? 'options' : 'regles';
-async function serverForm(g, cur, install, onsave, label) {
+async function serverForm(g, cur, install, onsave, label, second) {
   const o = await api(`options?game=${g.id}&install=${encodeURIComponent(install.value)}`), get = {}, loc = SES.local, inst = install.value;
   const sec = {}; for (const [k] of CFG_GROUPS) sec[k] = el('div.cfg-body');
   let sum = () => {}, setMap = null;
@@ -541,9 +625,9 @@ async function serverForm(g, cur, install, onsave, label) {
     const cs = JSON.stringify(values()); if (base === null) base = cs; dirty.hidden = !cur.id || cs === base;
     const src = mapImg(g, inst, v.map); pic.textContent = ''; if (src) pic.append(el('img', { src, alt: 'Aperçu de ' + v.map, onerror: e => e.target.remove() }));
   };
-  const form = el('form.cfg', { onsubmit: act(async () => {
-    const v = values(); await onsave(v); base = JSON.stringify(v); sum();
-  }) }, nav, el('div.cfg-main', {}, sections), el('aside.cfg-sum', {}, el('div.cfg-sumc', {}, el('div.cfg-sumt', {}, g.img && el('img', { src: `/img/${g.id}.jpg`, alt: '' }), el('div', {}, el('small', {}, cur.id ? 'Réglages du serveur' : 'Nouveau serveur'), el('b', {}, g.name))), pic, sumBox, dirty, el('button.btn.main.wide', { type: 'submit' }, label), el('p.small.muted', {}, !cur.id ? 'Le serveur est créé arrêté : démarre-le ensuite.' : (g.settings || []).some(x => x.reload) ? 'Appliqué tout de suite dans la partie en cours. Le port, le dossier et les options de lancement demandent un redémarrage.' : 'Certains réglages demandent de redémarrer le serveur.'))));
+  const form = el('form.cfg', { onsubmit: act(async ev => {
+    const v = values(); await onsave(v, !(ev.submitter && ev.submitter.value === 'second')); base = JSON.stringify(v); sum();
+  }) }, nav, el('div.cfg-main', {}, sections), el('aside.cfg-sum', {}, el('div.cfg-sumc', {}, el('div.cfg-sumt', {}, g.img && el('img', { src: `/img/${g.id}.jpg`, alt: '' }), el('div', {}, el('small', {}, cur.id ? 'Réglages du serveur' : 'Nouveau serveur'), el('b', {}, g.name))), pic, sumBox, dirty, el('button.btn.main.wide', { type: 'submit' }, label), second && el('button.btn.wide', { type: 'submit', value: 'second' }, second), el('p.small.muted', {}, !cur.id ? (g.installs.length ? 'Tous ces réglages se changent plus tard.' : 'Réglages gardés : le serveur attend le jeu.') : (g.settings || []).some(x => x.reload) ? 'Appliqué tout de suite dans la partie en cours. Le port, le dossier et les options de lancement demandent un redémarrage.' : 'Certains réglages demandent de redémarrer le serveur.'))));
   form.addEventListener('invalid', e => { const d = e.target.closest('details'); if (d) d.open = true; }, true);
   sum();
   return form;
@@ -552,13 +636,20 @@ async function serverForm(g, cur, install, onsave, label) {
 function newServerView(m, gid, dir) {
   const g = game(gid);
   if (!SES.local) { m.append(el('div.panel.empty', {}, el('h2', {}, 'Sur le PC serveur seulement'), el('p', {}, 'Les serveurs se créent et se lancent depuis le PC serveur.'), el('a.btn', { href: '#/jeux' }, 'Retour aux jeux'))); return; }
-  if (!g || !g.installs.length) { m.append(el('div.panel.empty', {}, el('h2', {}, 'Ce jeu n\'est pas prêt sur ce PC'), el('a.btn', { href: '#/jeux' }, 'Retour aux jeux'))); return; }
-  dir = dir ? decodeURIComponent(dir) : ''; if (!g.installs.includes(dir)) dir = g.installs[0];
-  const install = el('select', { 'aria-label': 'Dossier du jeu', onchange: () => load() }, g.installs.map(x => el('option', { value: x, selected: x === dir }, x))), fb = el('div');
+  if (!g || g.kind !== 'dedicated') { m.append(el('div.panel.empty', {}, el('h2', {}, 'Ce jeu n\'a pas de serveur dédié'), el('a.btn', { href: '#/jeux' }, 'Retour aux jeux'))); return; }
+  dir = dir ? decodeURIComponent(dir) : ''; if (!g.installs.includes(dir)) dir = g.installs[0] || '';
+  const ready = g.installs.length > 0, zip = !ready && g.zips[0], wait = ready ? '' : waitBox(g);
+  const install = el('select', { 'aria-label': 'Dossier du jeu', onchange: () => load() }, (ready ? g.installs : ['']).map(x => el('option', { value: x, selected: x === dir }, x))), fb = el('div');
   let from = {}; const tpl = el('div.tpl-pick');
-  const load = async () => { fb.textContent = ''; try { fb.append(await serverForm(g, from, install, async v => { const r = await api('servers', v); clearTimeout(timer); await tick(gen); location.hash = '#/serveur/' + r.id; toast('Serveur créé : démarre-le avec « Démarrer »'); }, 'Créer le serveur')); } catch (e) { toast(e.message, 'bad'); } };
+  const done = async (v, start) => {
+    const { id } = await api('servers', v);
+    if (ready && start) { try { await api(`servers/${id}/start`, {}); toast('Serveur créé, il démarre'); } catch (e) { toast(e.message, 'bad'); } } else toast(ready ? 'Serveur créé' : 'Serveur créé : il pourra démarrer dès que le jeu sera sur ce PC');
+    await refresh(); location.hash = ready && start ? '#/serveur/' + id : '#/';
+    if (zip && start) { await api('local/prepare', { game: g.id, zip }); prepDialog(g, () => refresh()); }
+  };
+  const load = async () => { fb.textContent = ''; try { fb.append(await serverForm(g, from, install, done, ready ? 'Créer et démarrer' : zip ? 'Créer et préparer le jeu' : 'Créer le serveur', (ready || zip) && 'Créer seulement')); } catch (e) { toast(e.message, 'bad'); } };
   api('templates').then(l => { l = l.filter(t => t.game === g.id); if (!l.length) return; const draw = cur => { tpl.textContent = ''; tpl.append(el('span.small.muted', {}, 'Partir d\'un modèle :'), el('button.btn.mini', { 'aria-pressed': String(!cur), onclick: () => { from = {}; draw(); load(); } }, 'Réglages habituels'), ...l.map(t => el('button.btn.mini', { 'aria-pressed': String(cur === t.id), onclick: () => { from = { settings: t.settings, public: t.public, autoRestart: t.autoRestart, window: t.window }; draw(t.id); load(); } }, t.name))); }; draw(); }).catch(() => {});
-  m.append(el('div.head', {}, el('div', {}, el('a.small.muted', { href: SES.solo ? '#/' : '#/jeux/' + g.id }, SES.solo ? '← Serveurs' : '← ' + g.name), el('h1', {}, 'Nouveau serveur ' + g.name))), notes(g),
+  m.append(el('div.head', {}, el('div', {}, el('a.small.muted', { href: SES.solo ? '#/' : '#/jeux' }, SES.solo ? '← Serveurs' : '← Tous les jeux'), el('h1', {}, 'Nouveau serveur ' + g.name))), wait, notes(g),
     g.installs.length > 1 ? el('label.field', { style: 'margin-bottom:16px;max-width:640px' }, el('span', {}, 'Dossier du jeu'), install) : '', tpl, fb);
   load();
 }
@@ -580,50 +671,24 @@ function settingsTab(box, s, id) {
   if (!g) { box.append(el('div.warnbox', {}, 'La fiche de ce jeu n\'existe plus.')); return; }
   (async () => {
     const cur = await api('servers/' + id);
-    const install = el('select', { 'aria-label': 'Dossier du jeu' }, [...new Set([cur.install, ...g.installs])].map(d => el('option', { value: d, selected: d === cur.install }, d)));
+    const install = el('select', { 'aria-label': 'Dossier du jeu' }, [...new Set([cur.install, ...g.installs])].map(d => el('option', { value: d, selected: d === cur.install }, d || 'Pas encore trouvé sur ce PC')));
     const form = await serverForm(g, cur, install, async v => {
       const r = await api('servers/' + id, v); clearTimeout(timer); tick(gen);
       if (r.restart) { if (await confirmBox('Enregistré', `À appliquer au prochain démarrage : ${r.need.join(', ').toLowerCase()}. Redémarrer maintenant ?`, 'Redémarrer')) await doAct({ id }, 'restart'); } else toast(r.live ? 'Enregistré et appliqué dans la partie en cours' : 'Enregistré');
     }, 'Enregistrer');
-    box.append(notes(g), form, SES.local && templatesPanel(g, cur), el('details.panel', { style: 'margin-top:20px' }, el('summary', {}, el('h2', { style: 'display:inline' }, 'Dossier du jeu, suppression')), el('div.row', { style: 'margin-top:12px' }, el('div.grow', {}, install), SES.local && el('button.btn', { onclick: act(() => api('local/open', { id })) }, 'Ouvrir')), SES.local && el('div.foot', {}, el('button.btn.danger', { onclick: act(async () => { if (await confirmBox('Supprimer ce serveur ?', 'Il disparaît du panneau. Le jeu et ses fichiers restent sur le disque.', 'Supprimer', true)) { await api('servers/' + id, undefined, 'DELETE'); location.hash = '#/'; clearTimeout(timer); tick(gen); toast('Serveur supprimé'); } }) }, 'Supprimer ce serveur'))));
+    box.append(notes(g), form, SES.local && templatesPanel(g, cur), el('details.panel', { style: 'margin-top:20px' }, el('summary', {}, el('h2', { style: 'display:inline' }, 'Dossier du jeu, suppression')), el('div.row', { style: 'margin-top:12px' }, el('div.grow', {}, install), SES.local && cur.install && el('button.btn', { onclick: act(() => api('local/open', { id })) }, 'Ouvrir')), SES.local && el('div.foot', {}, el('button.btn.danger', { onclick: act(async () => { if (await confirmBox('Supprimer ce serveur ?', 'Il disparaît du panneau. Le jeu et ses fichiers restent sur le disque.', 'Supprimer', true)) { await api('servers/' + id, undefined, 'DELETE'); location.hash = '#/'; clearTimeout(timer); tick(gen); toast('Serveur supprimé'); } }) }, 'Supprimer ce serveur'))));
   })().catch(e => toast(e.message, 'bad'));
+}
+// serveur réglé avant que le jeu soit là : ce qu'il manque, et comment l'ajouter
+function waitBox(g) {
+  return el('div.waitbox', {}, el('div.grow', {}, el('b', {}, g.zips.length ? 'Le zip du jeu est sur ce PC, il reste à le préparer.' : 'Ce jeu n\'est pas encore sur ce PC.'), el('p.small', {}, g.zips.length ? 'Le serveur pourra démarrer juste après.' : 'Règle le serveur dès maintenant. Copie ensuite le jeu (dossier ou zip) sur un disque : le serveur s\'y relie tout seul et devient prêt à démarrer. ' + (g.install || ''))), SES.local && el('button.btn', { type: 'button', onclick: () => gameDialog(g) }, 'Ajouter le jeu'));
 }
 function notes(g) {
   const l = [...(g.notes || [])]; if (g.level && g.level !== 'tested') l.unshift(LEVELS[g.level][1]);
   return l.length ? el('div.warnbox', {}, l.map(x => el('div', {}, x))) : '';
 }
 
-// ---- catalogue
-const AVAIL = { ready: ['Prêt', 'ok'], zip: ['À préparer', 'y'], host: ['Hébergé par un joueur', ''], absent: ['Indisponible', 'no'] };
-const AVAIL_ORDER = { ready: 0, zip: 1, host: 2, absent: 3 };
-function gamesView(m, gid) {
-  let filter = 'dispo'; const q = el('input.search', { type: 'search', placeholder: 'Chercher un jeu', 'aria-label': 'Chercher un jeu' }), grid = el('div.games'), chips = el('div.chips'), info = el('div.scaninfo');
-  // Disponibles : le jeu est sur ce PC (prêt, ou son zip à préparer). Indisponibles : pas trouvé sur les disques du PC serveur.
-  const F = [['dispo', 'Disponibles sur ce PC'], ['absent', 'Indisponibles'], ['host', 'Hébergés par un joueur'], ['all', 'Tous']];
-  const pass = g => filter === 'all' || (filter === 'dispo' ? g.avail === 'ready' || g.avail === 'zip' : g.avail === filter);
-  const prepAll = el('button.btn.main', { hidden: true, onclick: act(async () => { await api('local/prepare', {}); prepDialog(null, () => refreshGames()); }) });
-  const scanTxt = () => {
-    const z = G.games.filter(g => g.avail === 'zip').length; prepAll.hidden = !SES.local || !z; prepAll.textContent = `Préparer ${plural(z, 'serveur')}`;
-    const sc = G.scan || {}; info.textContent = ''; info.className = 'scaninfo' + (sc.running ? ' run' : '');
-    info.append(el('i'), el('span', {}, sc.running ? 'Recherche des jeux sur les disques de ce PC en cours… (' + nf(sc.seen || 0) + ' dossiers vus)' : sc.last ? 'Jeux cherchés tout seuls sur les disques de ce PC, il y a ' + ago(Date.now() / 1000 - sc.last) + '. Prochaine recherche automatique dans 2 h au plus.' : 'La recherche automatique des jeux démarre quelques secondes après le lancement.'),
-      SES.local && !sc.running && el('button.btn.mini', { onclick: scanDialog }, 'Chercher maintenant'));
-  };
-  const draw = () => {
-    chips.textContent = ''; for (const [k, t] of F) { const f = filter; filter = k; const n = G.games.filter(pass).length; filter = f; chips.append(el('button.btn', { 'aria-pressed': String(k === filter), onclick: () => { filter = k; draw(); } }, `${t} (${n})`)); }
-    grid.textContent = ''; const s = q.value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    const l = G.games.filter(g => pass(g) && g.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(s)).sort((a, b) => AVAIL_ORDER[a.avail] - AVAIL_ORDER[b.avail]);
-    for (const g of l) { const av = AVAIL[g.avail] || AVAIL.absent; grid.append(el('button.game', { class: g.avail === 'absent' ? 'absent' : '', title: g.avail === 'absent' ? 'Pas trouvé sur les disques du PC serveur' : '', onclick: () => gameDialog(g) }, el('div.pic', { style: g.img ? `background-image:url(/img/${g.id}.jpg)` : '' }, g.img ? null : g.name), el('div.t', {}, el('b', {}, g.name), el('span.tag', { class: av[1] }, av[0]), ' ', g.kind === 'dedicated' && g.avail !== 'absent' && el('span.tag', { title: LEVELS[g.level || 'check'][1] }, LEVELS[g.level || 'check'][0]), g.net && g.net !== 'yes' && el('span.tag', { title: g.netNote || NETS[g.net][1] }, NETS[g.net][0])))); }
-    if (!l.length) grid.append(el('p.muted', {}, filter === 'dispo' ? 'Aucun jeu trouvé sur ce PC pour l\'instant : copie les jeux (dossiers ou zips) sur un disque du PC serveur, ils seront trouvés tout seuls.' : 'Aucun jeu.'));
-    scanTxt();
-  };
-  q.addEventListener('input', draw);
-  m.append(el('div.head', {}, el('div', {}, el('h1', {}, 'Jeux'), el('p.muted', { style: 'margin:4px 0 0' }, SES.local ? 'Clique un jeu « Prêt » pour créer son serveur.' : 'Les serveurs se créent sur le PC serveur.')), prepAll), SES.local ? '' : el('div.warnbox', {}, 'Pour ajouter un dossier de jeu à la main, ouvre le panneau sur le PC serveur.'), G.errors.length ? el('div.warnbox', {}, G.errors.map(x => el('div', {}, x))) : '', info, el('div.row.gfilter', { style: 'margin-bottom:16px' }, el('div.grow', {}, chips), q), grid);
-  draw(); refreshGames = async () => { await loadGames(); draw(); };
-  // pendant une recherche, la liste se met à jour toute seule
-  const poll = setInterval(async () => { if (G.scan && G.scan.running && !document.hidden) { try { await refreshGames(); } catch (e) {} } }, 4000);
-  if (gid && game(gid)) gameDialog(game(gid));
-  return { end() { clearInterval(poll); refreshGames = loadGames; } };
-}
+// ---- fiche d'un jeu
 let refreshGames = loadGames;
 async function gameDialog(g) {
   const box = el('div'); const d = dialog(g.name, box, true);
@@ -637,7 +702,7 @@ async function gameDialog(g) {
     box.append(notes(g));
     const add = async dir => { await api('local/install', { game: g.id, dir }); await refreshGames(); toast('Dossier ajouté'); draw(); };
     const tools = SES.local && el('div.row', {}, el('button.btn', { class: g.installs.length ? '' : 'main', onclick: () => folderDialog('Dossier de ' + g.name, add) }, 'Choisir le dossier'), el('button.btn', { onclick: () => folderDialog('Zip de ' + g.name, async zip => { await api('local/prepare', { game: g.id, zip }); prepDialog(g, draw); }, true) }, 'Choisir un zip'));
-    if (!g.installs.length) { box.append(g.avail === 'absent' ? el('div.warnbox', {}, el('b', {}, 'Indisponible : '), 'ce jeu n\'a pas été trouvé sur les disques du PC serveur. Copie son dossier ou son zip sur un disque de ce PC : il sera trouvé tout seul (ou choisis-le ci-dessous).') : '', el('h3', {}, 'Où est le jeu ?'), el('p', {}, g.install), el('p.small.muted', {}, 'Fichier recherché : ' + g.exe.slice(0, 3).join(' ou ')), zips.map(z => el('div.row', { style: 'margin:12px 0' }, el('div.grow', { style: 'overflow-wrap:anywhere' }, el('b', {}, 'Trouvé : ' + z.name), el('div.small.muted', {}, z.path)), el('button.btn.main', { onclick: act(async () => { await api('local/prepare', { game: g.id, zip: z.path }); prepDialog(g, draw); }) }, 'Préparer le serveur'))), tools || el('p', {}, 'Ajoute son dossier ou son zip depuis le PC serveur.')); return; }
+    if (!g.installs.length) { box.append(g.avail === 'absent' ? el('div.warnbox', {}, el('b', {}, 'Jeu à ajouter. '), 'Il n\'a pas été trouvé sur les disques du PC serveur. Copie son dossier ou son zip sur un disque de ce PC : il sera trouvé tout seul (ou choisis-le ci-dessous).') : '', el('h3', {}, 'Où est le jeu ?'), el('p', {}, g.install), el('p.small.muted', {}, 'Fichier recherché : ' + g.exe.slice(0, 3).join(' ou ')), zips.map(z => el('div.row', { style: 'margin:12px 0' }, el('div.grow', { style: 'overflow-wrap:anywhere' }, el('b', {}, 'Trouvé : ' + z.name), el('div.small.muted', {}, z.path)), el('button.btn.main', { onclick: act(async () => { await api('local/prepare', { game: g.id, zip: z.path }); prepDialog(g, draw); }) }, 'Préparer le serveur'))), tools || el('p', {}, 'Ajoute son dossier ou son zip depuis le PC serveur.'), SES.local && el('div.foot', {}, el('button.btn', { onclick: () => { d.close(); location.hash = newHref(g); } }, 'Régler un serveur dès maintenant'))); return; }
     const install = el('select', {}, g.installs.map(x => el('option', { value: x }, x)));
     box.append(el('label.field', { style: 'margin-bottom:18px' }, el('span', {}, 'Dossier du jeu'), install),
       SES.local ? el('div.foot', { style: 'justify-content:flex-start;margin-top:0' }, el('button.btn.main', { onclick: () => { d.close(); location.hash = '#/nouveau/' + g.id + '/' + encodeURIComponent(install.value); } }, 'Créer un serveur')) : el('p.small.muted', {}, 'Les serveurs se créent sur le PC serveur.'));
@@ -659,7 +724,7 @@ function scanDialog() {
     try {
       if (start) { const r = await api('local/scan'); if (!r.running) await api('local/scan', {}); }
       const r = await api('local/scan'); if (dead) return;
-      txt.textContent = r.running ? `${nf(r.seen)} dossiers vus. ${r.dir}` : `Terminé : ${plural(r.found.filter(f => !f.zip).length, 'dossier')} et ${plural(r.found.filter(f => f.zip).length, 'zip')} de jeu. Les zips se préparent dans la page Jeux.`; txt.style.overflowWrap = 'anywhere';
+      txt.textContent = r.running ? `${nf(r.seen)} dossiers vus. ${r.dir}` : `Terminé : ${plural(r.found.filter(f => !f.zip).length, 'dossier')} et ${plural(r.found.filter(f => f.zip).length, 'zip')} de jeu. Les zips se préparent dans la liste des jeux.`; txt.style.overflowWrap = 'anywhere';
       list.textContent = ''; for (const f of r.found) list.append(el('li', {}, el('div.grow', {}, el('b', {}, (game(f.game) || {}).name), el('div.small.muted', {}, f.dir)), f.zip && el('span.tag', {}, 'zip')));
       foot.textContent = ''; foot.append(r.running ? el('button.btn', { onclick: act(() => api('local/scan', { stop: true })) }, 'Arrêter') : el('button.btn.main', { onclick: () => d.close() }, 'Fermer'));
       if (r.running) setTimeout(run, 500);
@@ -689,7 +754,7 @@ function filesView(m) {
     const k = JSON.stringify([r.dir, r.files]); if (k === key) return; const was = document.activeElement && document.activeElement.dataset.k; key = k; box.textContent = '';
     box.append(el('section.panel', {}, el('h2', {}, 'Dossier proposé aux joueurs'), el('p', {}, 'Tout fichier posé dans ce dossier peut être téléchargé : cartes, mods, correctifs, jeux libres. Pour un jeu payant, chaque joueur doit avoir le sien.'), el('div.addr', {}, el('span', { style: 'overflow-wrap:anywhere' }, r.dir)),
       SES.local && el('div.row', { style: 'margin:12px 0' }, el('button.btn', { 'data-k': 'open', onclick: act(() => api('local/share', { open: true })) }, 'Ouvrir le dossier'), el('button.btn', { 'data-k': 'dir', onclick: () => folderDialog('Dossier des téléchargements', async dir => { await api('local/share', { dir }); toast('Dossier changé'); await load(); }) }, 'Changer de dossier')),
-      r.files.length ? fileList(r.files) : el('p.muted', {}, 'Le dossier est vide.'), el('p.small.muted', { style: 'margin-top:12px' }, 'Teeworlds n\'est pas dans cette liste : il se joue dans le navigateur, sans téléchargement. Les zips de serveurs se préparent dans la page ', el('a', { href: '#/jeux' }, 'Jeux'), '.')));
+      r.files.length ? fileList(r.files) : el('p.muted', {}, 'Le dossier est vide.'), el('p.small.muted', { style: 'margin-top:12px' }, 'Teeworlds n\'est pas dans cette liste : il se joue dans le navigateur, sans téléchargement. Les zips de serveurs se préparent dans ', el('a', { href: '#/jeux' }, 'la liste des jeux'), '.')));
     if (was) { const f = box.querySelector(`[data-k="${was}"]`); if (f) f.focus(); }
   };
   load().catch(e => toast(e.message, 'bad'));

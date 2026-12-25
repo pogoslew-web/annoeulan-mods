@@ -65,9 +65,11 @@ Astuce : donner une adresse IP fixe au PC serveur dans la box (bail DHCP réserv
 
 ### Serveurs de jeux (programme « Serveurs AnnoeuLan »)
 
-L'installateur le copie dans `C:\wamp64\serveurs-annoeulan` (à côté de `www`, jamais servi par Apache) avec le raccourci « Panneau LAN » sur le Bureau : il lance ce programme en arrière-plan et ouvre le Panneau LAN, où les serveurs de jeux ont leur onglet (pas de code à taper sur le PC serveur). Les jeux présents sur les disques du PC serveur sont cherchés tout seuls (au lancement puis toutes les 2 h) ; les autres sont marqués « Indisponible ».
+L'installateur le copie dans `C:\wamp64\serveurs-annoeulan` (à côté de `www`, jamais servi par Apache) avec le raccourci « Panneau LAN » sur le Bureau : il lance ce programme en arrière-plan et ouvre le Panneau LAN, où les serveurs de jeux ont leur onglet (pas de code à taper sur le PC serveur). Les jeux présents sur les disques du PC serveur sont cherchés tout seuls (au lancement puis toutes les 2 h) ; les autres sont marqués « Jeu à ajouter ».
 - **Fournir un jeu** : poser son zip sur un disque, puis page *Jeux* > **Chercher maintenant** > **Préparer**. Le jeu est reconnu à son contenu et décompressé sur place. Un dossier de jeu déjà décompressé est reconnu aussi.
-- Le filtre **Indisponibles** de la page *Jeux* dit ce qui manque, et quel fichier il faut.
+- Une seule page, **Jeux et serveurs** : serveurs en cours (avec l'avancement du lancement), serveurs arrêtés, puis tous les jeux. **Lancer** démarre un serveur avec les réglages habituels, **Régler** ouvre toutes les options du jeu.
+- **Jeu absent du PC** : son serveur se crée et se règle quand même (`serveurs/source/attente.go`). Il attend le jeu et s'y relie tout seul dès qu'il est trouvé, ajouté ou décompressé ; si le dossier est déplacé, il suit au démarrage. Le filtre **À ajouter** montre ces jeux, et leur fiche le fichier qu'il faut.
+- **Moniteur du PC** en haut à droite de toutes les pages, ici et dans `lan-admin` : le même fichier `moniteur.js` aux deux endroits (`fabriquer.sh` vérifie qu'ils sont égaux).
 - **Les serveurs se créent et se lancent depuis le PC serveur** (depuis un autre PC, avec le code : arrêter, console, messages).
 - **Message aux joueurs** (page *Serveurs*) : envoyé d'un coup dans toutes les parties en cours, ou affiché en haut de la page des joueurs (Teeworlds l'affiche en grand au milieu de l'écran, les autres jeux dans le chat).
 - **Joueurs** : dans l'onglet *Partie en cours* d'un serveur Teeworlds, le menu « Équipe… » passe un joueur dans l'équipe rouge ou bleue, ou en spectateur, sans taper de commande.
@@ -131,7 +133,7 @@ Teeworlds se joue seulement dans le navigateur : la carte et la fiche affichent 
 
 **Pseudo** : demandé une fois, au choix des jeux, puis donné tout seul aux jeux du navigateur (`js/core.js`, `serveurs/source/lien/index.php`). C'est la seule chose gardée dans le navigateur du joueur.
 
-**Teeworlds web** : Panneau LAN > Serveurs de jeux > carte « Teeworlds » > Démarrer. Le panneau ouvre lui-même la page du jeu (`serveurs/source/twweb.go`, `pont.go`), les joueurs n'installent rien. Le jeu vient de `Teeworlds-Web.zip` (dépôt `teeworlds-annoeulan-version-web`), décompressé n'importe où sur le PC : le panneau le trouve tout seul. Il est absent de ce dépôt. Cette archive a aussi son propre programme, « Teeworlds Web.exe » : le même code, réduit à ce seul jeu (`-X main.edition=teeworlds`), sans WAMP ni panneau. Sans WAMP, il sert lui-même `http://<adresse>/teeworlds` (`lien.go`). Sans Teeworlds, tout le reste marche.
+**Teeworlds web** : Panneau LAN > Serveurs de jeux > « Teeworlds » > Démarrer. Le panneau ouvre lui-même la page du jeu (`serveurs/source/twweb.go`, `pont.go`), les joueurs n'installent rien. Le jeu vient de `Teeworlds-Web.zip` (dépôt `teeworlds-annoeulan-version-web`), décompressé n'importe où sur le PC : le panneau le trouve tout seul. Il est absent de ce dépôt. Cette archive a aussi son propre programme, « Teeworlds Web.exe » : le même code, réduit à ce seul jeu (`-X main.edition=teeworlds`), sans WAMP ni panneau. Sans WAMP, il sert lui-même `http://<adresse>/teeworlds` (`lien.go`). Sans Teeworlds, tout le reste marche.
 
 ## Panneau d'administration (LAN uniquement)
 

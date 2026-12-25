@@ -13,11 +13,14 @@ Déjà installé : relance le même fichier, les réglages sont gardés.
 
 UTILISER
 Double-clique sur « Panneau LAN » sur le Bureau.
-Les jeux sont cherchés tout seuls sur tous les disques. Ce qui manque est dans « Indisponibles ».
+Serveurs de jeux > Jeux et serveurs : tous les jeux sur une page. « Lancer » démarre un serveur.
+Les jeux sont cherchés tout seuls sur tous les disques. Un jeu manque ? Règle quand même son
+serveur : il sera prêt dès que tu auras copié le jeu sur un disque.
+En haut à droite : les performances du PC. Clique dessus pour tout voir.
 
 TEEWORLDS
 Décompresse « Teeworlds-Web.zip » n'importe où sur ce PC : le panneau le trouve tout seul.
-La carte « Teeworlds » apparaît alors dans Serveurs. Sans lui, tout le reste marche.
+Teeworlds passe alors à « Prêt » dans la liste des jeux. Sans lui, tout le reste marche.
 
 SITE DES JOUEURS
 Facultatif : « Site-AnnoeuLan-Mods.zip ». Installé avant ou après, il se relie tout seul.

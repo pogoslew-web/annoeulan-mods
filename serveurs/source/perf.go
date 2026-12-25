@@ -110,7 +110,11 @@ func (m *Monitor) topProcs() []procUse {
 
 func (a *App) perf(r *http.Request) (any, error) {
 	m := a.mon
-	procs := m.topProcs()
+	short := r.URL.Query().Has("court") // moniteur en haut du panneau LAN : sans la liste des programmes ni le journal
+	procs := []procUse{}
+	if !short {
+		procs = m.topProcs()
+	}
 	m.mu.Lock()
 	h := m.host
 	h.PerCore = slices.Clone(h.PerCore)
@@ -120,7 +124,7 @@ func (a *App) perf(r *http.Request) (any, error) {
 		alerts = append(alerts, t)
 	}
 	events := []Event{}
-	for i := len(m.events) - 1; i >= 0 && len(events) < 80; i-- {
+	for i := len(m.events) - 1; i >= 0 && len(events) < 80 && !short; i-- {
 		events = append(events, m.events[i])
 	}
 	m.mu.Unlock()

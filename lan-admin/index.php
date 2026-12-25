@@ -493,16 +493,24 @@ function log_entries(string $src, string $file): array {
     return array_slice($out, -300);
 }
 /* mesures en direct : lues dans le programme des serveurs de jeux (il mesure le PC toutes les 2 s) */
-function engine_perf(string $file): ?array {
+function engine_perf(string $file, bool $short = false): ?array {
     $port = (int)(read_json($file)['port'] ?? 0);
     if ($port < 1024 || $port > 65535) return null;
     $ctx = stream_context_create(['http' => ['timeout' => 2, 'header' => "Host: localhost:$port\r\n"]]);
-    $d = json_decode((string)@file_get_contents("http://127.0.0.1:$port/api/local/perf", false, $ctx, 0, 1048576), true);
+    $d = json_decode((string)@file_get_contents("http://127.0.0.1:$port/api/local/perf" . ($short ? '?court' : ''), false, $ctx, 0, 1048576), true);
     return is_array($d) && isset($d['host']) ? $d : null;
 }
 function human(float $b): string {
     foreach (['o', 'Ko', 'Mo', 'Go', 'To'] as $u) { if ($b < 1024 || $u === 'To') return ($u === 'o' ? (string)(int)$b : number_format($b, 1, ',', ' ')) . ' ' . $u; $b /= 1024; }
     return '';
+}
+
+/* moniteur en haut de toutes les pages (2 s) : répond tout de suite, sans relire les sites */
+if (($_GET['part'] ?? '') === 'mini') {
+    session_write_close();
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(engine_perf($SERV, true), JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    exit;
 }
 
 /* ---------- 3. remise à niveau à chaque ouverture ---------- */
@@ -747,7 +755,7 @@ code{font:12.5px var(--mono)}
 .side-foot{margin-top:auto;padding:13px 14px;border:1px solid var(--line);border-radius:8px;background:rgba(0,0,0,.28);font:12px/1.5 var(--mono);color:var(--muted);display:grid;gap:5px}
 .side-foot b{color:var(--text);font-weight:600}.side-foot .st{display:flex;align-items:center;gap:7px}.side-foot .st i{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:none}.side-foot .st.on i{background:var(--ok);box-shadow:0 0 8px var(--ok)}.side-foot .st.off i{background:var(--warn)}
 .wrap{min-width:0;width:100%;max-width:1600px;padding:30px max(24px,2.5vw) 70px}
-.head{margin-bottom:24px}.path{font:12px var(--mono);color:var(--faint);margin-bottom:6px}
+.head{margin-bottom:24px;display:flex;justify-content:space-between;align-items:flex-start;gap:16px 24px;flex-wrap:wrap}.head .ttl{flex:1 1 320px;min-width:0}.path{font:12px var(--mono);color:var(--faint);margin-bottom:6px}
 h1{margin:0;font:700 clamp(24px,2.6vw,30px)/1.2 var(--display);text-shadow:0 0 4px rgba(122,162,255,.55),0 0 16px rgba(122,162,255,.35)}
 .sub{font:13px var(--mono);color:var(--warn);margin:8px 0 0}
 .card,.stat,.site,.log,.dev,.empty{backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
@@ -880,9 +888,10 @@ dl.info{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0;font-s
 </aside>
 <div class="wrap">
   <div class="head">
-    <div class="path">~/wamp64/www/lan-admin</div>
+    <div class="ttl"><div class="path">~/wamp64/www/lan-admin</div>
     <h1 id="pane-title">Vue d’ensemble</h1>
-    <p class="sub" id="pane-sub"></p>
+    <p class="sub" id="pane-sub"></p></div>
+    <div id="moniteur"></div>
   </div>
 
   <?php foreach ($errors as $e): ?><div class="flash err"><?= h($e) ?></div><?php endforeach; ?>
@@ -1064,7 +1073,7 @@ dl.info{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0;font-s
   <?php endif; ?>
 
   </section>
-  <section class="pane" id="p-serveurs" data-title="Serveurs de jeux" data-sub="Créer, lancer et surveiller les serveurs de jeux. Les jeux présents sur ce PC sont trouvés tout seuls ; les autres sont « Indisponibles ».">
+  <section class="pane" id="p-serveurs" data-title="Serveurs de jeux" data-sub="Tous les jeux, présents ou non : lancer un serveur, le régler, suivre ceux qui sont en cours.">
   <?php $sp = (int)(read_json($SERV)['port'] ?? 0); ?>
   <span id="serveurs"></span>
   <div class="card srv-off" id="srv-off"<?= $gp['on'] ? ' hidden' : '' ?>>
@@ -1255,6 +1264,19 @@ setInterval(function () {
     document.getElementById('devices').innerHTML = d.html; document.getElementById('dev-n').textContent = d.n; document.getElementById('nav-dev').textContent = d.n || '';
   }).catch(function () {});
 }, 15000);
+</script>
+<script src="moniteur.js?v=f432c6b3"></script>
+<script>
+/* performances du PC, en haut à droite de toutes les pages */
+(function () {
+  if (!window.fetch) return;
+  var m = Moniteur({ href: '#perf', off: 'Performances : ouvre « Panneau LAN » sur le Bureau' }), busy = false; document.getElementById('moniteur').appendChild(m.node);
+  function run() {
+    if (busy || document.hidden) return; busy = true;
+    fetch('?part=mini', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(m.set, function () { m.set(null); }).then(function () { busy = false; });
+  }
+  setInterval(run, 2000); document.addEventListener('visibilitychange', run); run();
+})();
 </script>
 <script src="perf.js?v=aad012a5"></script>
 <script src="moderation.js?v=763e583f"></script>

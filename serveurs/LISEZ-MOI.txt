@@ -20,7 +20,7 @@ INSTALLER
 
 TEEWORLDS WEB (DANS LE NAVIGATEUR)
 Décompresse « Teeworlds-Web.zip » n'importe où sur ce PC : le panneau le trouve tout seul.
-Serveurs > carte « Teeworlds » > Démarrer. Les joueurs ouvrent http://<PC serveur>/teeworlds
+Jeux et serveurs > « Teeworlds » > Démarrer. Les joueurs ouvrent http://<PC serveur>/teeworlds
 ou le bouton « Teeworlds » du site : rien à installer ni à télécharger chez eux.
 Le panneau doit rester ouvert pendant la partie. Sur le PC serveur, joue avec http://localhost/teeworlds pour
 avoir le bouton « Tuer ».
@@ -31,15 +31,26 @@ restent dans la partie. Si le serveur redémarre, ils reviennent tout seuls.
 
 FOURNIR LES JEUX
 1. Copie tes zips ou tes dossiers de jeux sur un disque du PC serveur.
-2. Jeux > Chercher maintenant. Le jeu est reconnu à son contenu, pas à son nom.
-3. Jeux > Préparer. Le zip est décompressé et le serveur est prêt.
-Jeux > Indisponibles : ce qui manque, avec le fichier attendu.
+2. Jeux et serveurs > Tous les jeux > Chercher maintenant. Le jeu est reconnu à son contenu,
+   pas à son nom.
+3. Un jeu en zip : « Préparer et lancer ». Le zip est décompressé, puis le serveur démarre.
+« À ajouter » : les jeux qui manquent. « Ajouter le jeu » donne le fichier attendu.
 Fichiers > Changer de dossier : pour décompresser sur ton deuxième disque.
 Formats rar, 7z, iso ou programme d'installation : décompresse ou installe toi-même,
-puis Jeux > le jeu > Choisir le dossier.
+puis Ajouter le jeu > Choisir le dossier.
 
-CRÉER UN SERVEUR
-Jeux > clique sur le jeu > règle > Créer le serveur > Démarrer.
+LANCER UN SERVEUR
+Tout est sur une page, « Jeux et serveurs » : les serveurs en cours, les serveurs arrêtés,
+puis tous les jeux.
+- « Lancer » : démarre tout de suite, avec les réglages habituels du jeu.
+- « Régler » : choisis le nom, le mode, les cartes, les places... puis « Créer et démarrer ».
+- Jeu pas encore sur ce PC : « Créer un serveur » garde tes réglages. Copie le jeu plus tard,
+  le serveur s'y relie tout seul et le bouton « Démarrer » apparaît.
+Minecraft demande d'accepter son contrat (EULA) avant le premier lancement.
+
+PERFORMANCES DU PC
+En haut à droite de toutes les pages : processeur, mémoire, disque le plus rempli et réseau.
+Clique dessus pour voir chaque cœur, tous les disques, les débits et ce que prend chaque serveur.
 
 LES JOUEURS
 Page des parties : l'adresse indiquée dans Réglages, par exemple http://169.254.1.10:8090
@@ -54,7 +65,7 @@ Jeux payants : chaque joueur doit avoir le sien.
 CÂBLE ET WI-FI
 Les deux marchent en même temps, détectés tout seuls. Chaque adresse ne marche que sur sa
 connexion : la carte du serveur affiche les deux.
-En haut de la page Serveurs (ou Panneau LAN > Accès des joueurs) : « Câble et Wi-Fi »,
+En haut de la page Jeux et serveurs (ou Panneau LAN > Accès des joueurs) : « Câble et Wi-Fi »,
 « Câble seulement » ou « Wi-Fi seulement ». Effet immédiat sur le site, Teeworlds et la page
 des parties. Les serveurs .exe des autres jeux ne sont pas coupés par ce choix.
 Le switch et la box doivent avoir des adresses différentes, par exemple 192.168.50.x pour

@@ -3,11 +3,13 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // Panneau LAN du site (PHP, dans WAMP) : installé par installer-wamp.bat, relié ici tout seul.
@@ -51,6 +53,20 @@ func (a *App) siteDir() string {
 		}
 	}
 	return d
+}
+
+// panelURL : le panneau LAN (un seul endroit pour tout gérer) s'il répond, sinon la page de ce programme.
+func (a *App) panelURL() string {
+	if a.siteDir() != "" {
+		c := &http.Client{Timeout: 2 * time.Second}
+		if r, err := c.Get("http://localhost/lan-admin/"); err == nil {
+			r.Body.Close()
+			if r.StatusCode == 200 {
+				return "http://localhost/lan-admin/#serveurs"
+			}
+		}
+	}
+	return fmt.Sprintf("http://localhost:%d/", a.port)
 }
 
 // defaultSite : vrai si http://<adresse>/ ouvre un site pour les joueurs.

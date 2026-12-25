@@ -2,7 +2,6 @@ package main
 
 import (
 	_ "embed"
-	"fmt"
 	"os/exec"
 	"syscall"
 
@@ -24,7 +23,7 @@ func runTray(a *App) {
 		open := systray.AddMenuItem("Ouvrir le panneau", "")
 		systray.AddSeparator()
 		quit := systray.AddMenuItem("Tout arrêter et quitter", "Arrête les serveurs de jeu puis le panneau")
-		home := func() { openBrowser(fmt.Sprintf("http://localhost:%d/", a.port)) }
+		home := func() { go openBrowser(a.panelURL()) }
 		systray.SetOnTapped(home)
 		go func() {
 			for {

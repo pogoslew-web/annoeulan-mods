@@ -59,7 +59,12 @@ func isLocal(r *http.Request) bool {
 	return ip != nil && (ip.IsLoopback() || slices.Contains(localIPs(), ip.String()))
 }
 
+// session : organisateur connecté. Sur le PC serveur lui-même, pas de code à taper (comme le panneau LAN,
+// qui n'est ouvert que sur ce PC) ; depuis un autre PC de la LAN, le code organisateur reste demandé.
 func (a *App) session(r *http.Request) bool {
+	if isLocal(r) {
+		return true
+	}
 	c, err := r.Cookie(cookieName)
 	return err == nil && a.store.validSession(c.Value)
 }
@@ -173,9 +178,13 @@ func (a *App) routes() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "no-referrer")
-		h.Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+		// la page s'affiche dans le panneau LAN (http://localhost/lan-admin/), et nulle part ailleurs
+		anc := "'self' http://localhost:* http://127.0.0.1:*"
+		for _, ip := range localIPs() {
+			anc += " http://" + ip + ":*"
+		}
+		h.Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors "+anc+"; base-uri 'none'; form-action 'self'")
 		ip := remoteIP(r)
 		if ip == nil || !(ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || slices.Contains(localIPs(), ip.String())) {
 			http.Error(w, "Réseau local seulement", 403)
@@ -438,8 +447,11 @@ func (a *App) gameList() any {
 	type gv struct {
 		*Game
 		Installs []string `json:"installs"`
+		Zips     []string `json:"zips"`  // zips du jeu trouvés sur ce PC (à préparer)
+		Avail    string   `json:"avail"` // ready : prêt ; zip : à préparer ; host : hébergé par un joueur ; absent : pas sur ce PC
 		Img      bool     `json:"img"`
 	}
+	zips := a.zipList()
 	l := []gv{}
 	for _, id := range a.order {
 		g := a.games[id]
@@ -449,13 +461,27 @@ func (a *App) gameList() any {
 				x.Installs = append(x.Installs, d)
 			}
 		}
+		x.Zips = append([]string{}, zips[id]...)
+		switch {
+		case g.Kind == "host":
+			x.Avail = "host"
+		case len(x.Installs) > 0:
+			x.Avail = "ready"
+		case len(x.Zips) > 0:
+			x.Avail = "zip"
+		default:
+			x.Avail = "absent"
+		}
 		f, err := webFS.Open("web/img/" + id + ".jpg")
 		if x.Img = err == nil; x.Img {
 			f.Close()
 		}
 		l = append(l, x)
 	}
-	return map[string]any{"games": l, "errors": a.gerrs, "windows": runtime.GOOS == "windows"}
+	a.scan.mu.Lock()
+	sc := map[string]any{"running": a.scan.running, "last": unixOr0(a.scan.last), "seen": a.scan.seen}
+	a.scan.mu.Unlock()
+	return map[string]any{"games": l, "errors": a.gerrs, "windows": runtime.GOOS == "windows", "scan": sc}
 }
 
 func (a *App) apiHistory(r *http.Request) (any, error) {
@@ -952,4 +978,11 @@ func serveWeb(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Write(b)
+}
+
+func unixOr0(t time.Time) int64 {
+	if t.IsZero() {
+		return 0
+	}
+	return t.Unix()
 }

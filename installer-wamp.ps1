@@ -135,7 +135,8 @@ try {
     if (-not $Simulation) {
       try {
         $bureau = [Environment]::GetFolderPath('Desktop')
-        if ($bureau) {
+        # avec les serveurs de jeux (annoeulan-mods), le raccourci « Panneau LAN.lnk » les lance et ouvre ce panneau : on le garde
+        if ($bureau -and -not (Test-Path -LiteralPath (Join-Path $bureau 'Panneau LAN.lnk'))) {
           [IO.File]::WriteAllText((Join-Path $bureau 'Panneau LAN.url'), "[InternetShortcut]`r`nURL=http://localhost/lan-admin/`r`n")
           Ok 'Raccourci « Panneau LAN » ajoute sur le Bureau.'
         }
@@ -170,9 +171,11 @@ try {
     if (-not $Simulation) {
       try {
         $bureau = [Environment]::GetFolderPath('Desktop')
-        $l = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $bureau 'Serveurs de jeux.lnk'))
-        $l.TargetPath = $exeServ; $l.WorkingDirectory = $destServ; $l.Save()
-        Ok 'Raccourci « Serveurs de jeux » ajoute sur le Bureau.'
+        # un seul raccourci : il lance les serveurs de jeux en arriere-plan et ouvre le Panneau LAN (tout y est)
+        $l = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $bureau 'Panneau LAN.lnk'))
+        $l.TargetPath = $exeServ; $l.WorkingDirectory = $destServ; $l.IconLocation = "$exeServ,0"; $l.Description = 'Panneau LAN : sites, jeux, serveurs de jeux, joueurs'; $l.Save()
+        foreach ($vieux in 'Serveurs de jeux.lnk', 'Panneau LAN.url') { Remove-Item -LiteralPath (Join-Path $bureau $vieux) -Force -ErrorAction SilentlyContinue }
+        Ok 'Raccourci « Panneau LAN » sur le Bureau : il lance les serveurs de jeux et ouvre le panneau.'
       } catch { Info "Raccourci du Bureau non cree : ouvre $exeServ" }
     }
     $installes += [pscustomobject]@{ Nom = 'serveurs de jeux'; Avant = $avantServ.version; Apres = $neufServ.version; Date = $neufServ.date }
@@ -348,7 +351,7 @@ try {
   }
   foreach ($s in $sources) { Write-Host "    Administration de $($s.Dossier) (sur CE PC uniquement) : http://localhost/$($s.Dossier)/admin.php" -ForegroundColor Green }
   Write-Host "    Panneau du serveur (sur CE PC uniquement) : http://localhost/lan-admin/" -ForegroundColor Green
-  if (Test-Path -LiteralPath $exeServ) { Write-Host "    Serveurs de jeux : raccourci du Bureau, ou $exeServ" -ForegroundColor Green }
+  if (Test-Path -LiteralPath $exeServ) { Write-Host "    Serveurs de jeux : dans le Panneau LAN (raccourci « Panneau LAN » du Bureau, ou $exeServ)" -ForegroundColor Green }
   Write-Host "    Adresse affichee sur les sites : detectee toute seule (rien a saisir, meme si le DHCP la change)" -ForegroundColor Green
   Write-Host '  ======================================================' -ForegroundColor Green
   if (-not $Simulation) { Start-Process $local }

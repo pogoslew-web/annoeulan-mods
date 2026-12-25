@@ -6,11 +6,14 @@ Ce programme n'en utilise jamais. C'est toi qui fournis les jeux.
 
 INSTALLER
 1. Lance installer-wamp.bat, dans le dossier du site. Il met le programme dans
-   C:\wamp64\serveurs-annoeulan et un raccourci « Serveurs de jeux » sur le Bureau.
+   C:\wamp64\serveurs-annoeulan et un raccourci « Panneau LAN » sur le Bureau :
+   il lance ce programme (icône près de l'horloge) et ouvre le Panneau LAN,
+   onglet « Serveurs de jeux ». Les jeux du PC sont cherchés tout seuls.
    Sans WAMP : copie ce dossier où tu veux (pas dans « Program Files »).
 2. Double-clique sur le raccourci.
    Windows peut dire « éditeur inconnu » : Informations complémentaires > Exécuter quand même.
-3. La page s'ouvre. Choisis le code organisateur.
+3. Le Panneau LAN s'ouvre, onglet « Serveurs de jeux ». Sur le PC serveur, aucun code à taper.
+   Choisis quand même le code organisateur (Réglages) : il sert à gérer depuis un autre PC.
 4. Réglages > Autoriser dans le pare-feu. À refaire quand tu ajoutes un jeu.
 
 FOURNIR LES JEUX

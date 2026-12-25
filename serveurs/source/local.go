@@ -31,6 +31,30 @@ type Scanner struct {
 	seen    int
 	found   []Found
 	done    bool
+	auto    bool      // recherche lancée toute seule (au démarrage puis régulièrement)
+	last    time.Time // fin de la dernière recherche complète
+}
+
+// autoScan : les jeux sont cherchés tout seuls sur les disques du PC serveur, au démarrage puis toutes les
+// deux heures (jeux ajoutés, disque branché…). Comme les sites, rien à lancer à la main.
+func (a *App) autoScan() {
+	select {
+	case <-time.After(20 * time.Second): // laisse démarrer les serveurs d'abord
+	case <-a.quit:
+		return
+	}
+	for {
+		if err := a.startScan(drives()); err == nil {
+			a.scan.mu.Lock()
+			a.scan.auto = true
+			a.scan.mu.Unlock()
+		}
+		select {
+		case <-time.After(2 * time.Hour):
+		case <-a.quit:
+			return
+		}
+	}
 }
 
 var skipDirs = []string{"windows", "$recycle.bin", "system volume information", "winsxs", "node_modules", ".git", "proc", "sys", "dev", "programdata", "$windows.~bt", "windowsapps"}
@@ -42,7 +66,7 @@ func (a *App) startScan(roots []string) error {
 	if s.running {
 		return bad("La recherche est déjà lancée")
 	}
-	s.running, s.stop, s.done, s.seen, s.found = true, false, false, 0, []Found{}
+	s.running, s.stop, s.done, s.seen, s.found, s.auto = true, false, false, 0, []Found{}, false
 	go func() {
 		find := a.exeIndex()
 		var zips []string
@@ -117,6 +141,9 @@ func (a *App) startScan(roots []string) error {
 			return nil
 		})
 		s.mu.Lock()
+		if !s.stop {
+			s.last = time.Now()
+		}
 		s.running, s.done = false, true
 		s.mu.Unlock()
 	}()
@@ -260,7 +287,7 @@ func (a *App) localRoutes(api func(string, int, func(*http.Request) (any, error)
 		s := &a.scan
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		return map[string]any{"running": s.running, "done": s.done, "dir": s.dir, "seen": s.seen, "found": append([]Found{}, s.found...)}, nil
+		return map[string]any{"running": s.running, "done": s.done, "dir": s.dir, "seen": s.seen, "found": append([]Found{}, s.found...), "auto": s.auto, "last": unixOr0(s.last)}, nil
 	})
 	api("POST /api/local/scan", local, func(r *http.Request) (any, error) {
 		var in struct {

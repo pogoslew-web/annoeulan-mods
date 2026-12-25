@@ -18,7 +18,7 @@ import (
 	"serveurs-annoeulan/query"
 )
 
-const version = "2.0.1"
+const version = "2.1.0"
 const title = "Serveurs AnnoeuLan"
 
 var quitOnce sync.Once
@@ -58,8 +58,8 @@ func main() {
 			b, _ := io.ReadAll(io.LimitReader(r.Body, 200))
 			r.Body.Close()
 			if len(b) > 0 && b[0] == '{' { // déjà lancé : on montre la page
-				if !*quiet {
-					openBrowser(home)
+				if !*quiet { // déjà lancé : on ouvre le panneau LAN
+					openBrowser((&App{store: st, port: *port}).panelURL())
 				}
 				return
 			}
@@ -78,6 +78,7 @@ func main() {
 	go a.mon.loop()
 	go a.watch()
 	go a.watchHosted()
+	go a.autoScan()
 	srv := &http.Server{Handler: a.routes(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 32 << 10}
 	go srv.Serve(l)
 	fmt.Println(title, version, "→", home)
@@ -104,7 +105,7 @@ func main() {
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	go func() { <-sig; a.shutdown(true) }()
 	if !*quiet {
-		openBrowser(home)
+		go openBrowser(a.panelURL())
 	}
 	if *noTray {
 		<-a.quit

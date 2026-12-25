@@ -85,7 +85,7 @@ func TestAccess(t *testing.T) {
 	want(200, call{method: "POST", path: "/api/message", body: `{"message":"salut"}`, cookie: me, origin: "http://169.254.1.10:8090"})
 	for _, p := range []string{"install", "scan", "prepare", "settings", "code", "firewall", "open", "quit"} {
 		want(403, call{method: "POST", path: "/api/local/" + p, body: `{}`, ip: far, cookie: me})
-		want(401, call{method: "POST", path: "/api/local/" + p, body: `{}`})
+		want(401, call{method: "POST", path: "/api/local/" + p, body: `{}`, ip: far})
 	}
 	want(403, call{method: "GET", path: "/api/local/folders?path=/etc", ip: far, cookie: me})
 	for range 5 {
@@ -97,7 +97,16 @@ func TestAccess(t *testing.T) {
 		t.Error("code ou cookie enregistré en clair")
 	}
 	want(200, call{method: "POST", path: "/api/logout", cookie: me})
-	want(401, call{method: "GET", path: "/api/state", cookie: me})
+	want(401, call{method: "GET", path: "/api/state", ip: far, cookie: me})
+	// sur le PC serveur lui-même (panneau LAN) : pas de code à taper
+	want(200, call{method: "GET", path: "/api/state"})
+	r := httptest.NewRequest("GET", "/", nil)
+	r.RemoteAddr, r.Host = "127.0.0.1:5000", "localhost:8090"
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if csp := w.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "frame-ancestors 'self' http://localhost:*") || w.Header().Get("X-Frame-Options") != "" {
+		t.Error("la page doit pouvoir s'afficher dans le panneau LAN (localhost) et seulement là :", csp)
+	}
 }
 
 func TestRemoteCannotChooseProgram(t *testing.T) {

@@ -64,7 +64,7 @@ Astuce : donner une adresse IP fixe au PC serveur dans la box (bail DHCP réserv
 
 ### Serveurs de jeux (programme « Serveurs AnnoeuLan »)
 
-L'installateur le copie dans `C:\wamp64\serveurs-annoeulan` (à côté de `www`, jamais servi par Apache) avec le raccourci « Serveurs de jeux » sur le Bureau.
+L'installateur le copie dans `C:\wamp64\serveurs-annoeulan` (à côté de `www`, jamais servi par Apache) avec le raccourci « Panneau LAN » sur le Bureau : il lance ce programme en arrière-plan et ouvre le Panneau LAN, où les serveurs de jeux ont leur onglet (pas de code à taper sur le PC serveur). Les jeux présents sur les disques du PC serveur sont cherchés tout seuls (au lancement puis toutes les 2 h) ; les autres sont marqués « Indisponible ».
 - **Fournir un jeu** : poser son zip sur un disque, puis page *Fichiers* > **Chercher sur les disques** > **Préparer**. Le jeu est reconnu à son contenu et décompressé sur place. Un dossier de jeu déjà décompressé est reconnu aussi.
 - La liste **Jeux à fournir** dit ce qui manque, et quel fichier il faut.
 - **Relié tout seul à `lan-admin`** : l'onglet *Serveurs de jeux* de http://localhost/lan-admin/ montre les parties ouvertes ; les zips trouvés par l'un servent à l'autre.

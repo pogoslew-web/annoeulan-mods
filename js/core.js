@@ -218,6 +218,23 @@
   listeners.push(badge);
   lan.then(function (ok) { if (ok) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', badge); else badge(); } });
 
+  /* Fiches des jeux préchargées quand la souris s'arrête sur leur lien (ou au premier appui) : la page est déjà
+     là au clic. Uniquement les pages du site, une fois chacune, jamais pendant un téléchargement de jeu. */
+  (function () {
+    var done = {}, t = 0;
+    var ok = document.createElement('link').relList;
+    if (!ok || !ok.supports || !ok.supports('prefetch')) return;
+    function link(e) { var a = e.target && e.target.closest && e.target.closest('a[href]'); return a && /(^|\/)fiches\/[a-z0-9._-]+\.html$/.test(a.getAttribute('href')) ? a : null; }
+    function go(a) {
+      var u = a.href.split('#')[0];
+      if (done[u] || u.indexOf(location.origin) !== 0 || u === location.href.split('#')[0]) return;
+      done[u] = 1;
+      var l = document.createElement('link'); l.rel = 'prefetch'; l.href = u; document.head.appendChild(l);
+    }
+    document.addEventListener('mouseover', function (e) { var a = link(e); clearTimeout(t); if (a) t = setTimeout(function () { go(a); }, 65); }, { passive: true });
+    document.addEventListener('mousedown', function (e) { var a = link(e); if (a) go(a); }, { passive: true });
+  })();
+
   window.AL = {
     root: ROOT.href, store: store, dev: dev, api: api, lan: lan, online: ONLINE_SITE,
     esc: esc, fold: fold, size: size, hue: hue,

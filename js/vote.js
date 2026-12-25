@@ -116,7 +116,16 @@
       call.then(onServer).catch(function () { S.error = 'Connexion au serveur de vote perdue… nouvelle tentative.'; render(); }).then(loop);
     }, visible ? 3000 : document.hidden ? 25000 : 10000);   // en veille : assez pour rester « connecté » (40 s)
   }
-  document.addEventListener('visibilitychange', function () { if (S.mode === 'lan') loop(); });
+  // retour sur la page ou ouverture de l'onglet Vote : état relu tout de suite (sinon jusqu'à 10 à 25 s d'attente)
+  var lastNow = 0;
+  function now() {
+    if (S.mode !== 'lan' || document.hidden || !root.classList.contains('active') || Date.now() - lastNow < 1500) return loop();
+    lastNow = Date.now(); clearTimeout(timer);
+    var call = S.joined && myName() ? api('join', { name: myName() }) : api('state');
+    call.then(onServer).catch(function () {}).then(loop);
+  }
+  document.addEventListener('visibilitychange', now);
+  document.addEventListener('annoeulan:view', function (e) { if (e.detail === 'view-vote') now(); });
 
   /* ---------- actions communes (LAN ou local) ---------- */
   function currentSession() { return S.mode === 'lan' ? (S.server && S.server.session) : S.local.session; }

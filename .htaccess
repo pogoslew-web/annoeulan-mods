@@ -6,3 +6,31 @@ Require all granted
   Require local
   ErrorDocument 403 /lan-admin/admin-local.html
 </FilesMatch>
+
+# ---------- vitesse : compression et cache du navigateur ----------
+# Textes compressés avant l'envoi (pages, styles, scripts, réponses JSON) : 5 à 7 fois moins à transférer.
+<IfModule mod_deflate.c>
+  <IfModule mod_filter.c>
+    AddOutputFilterByType DEFLATE text/html text/css text/plain text/javascript application/javascript application/json image/svg+xml
+  </IfModule>
+</IfModule>
+<IfModule mod_headers.c>
+  # Styles et scripts appelés avec leur empreinte (« chat.js?v=06fc4e4d », voir versions.sh) : gardés un an,
+  # jamais redemandés ; une mise à jour change l'empreinte, donc l'adresse, donc le navigateur la recharge.
+  <FilesMatch "\.(css|js)$">
+    <If "%{QUERY_STRING} =~ /(^|&)v=/">
+      Header set Cache-Control "public, max-age=31536000, immutable"
+    </If>
+    <Else>
+      Header set Cache-Control "no-cache"
+    </Else>
+  </FilesMatch>
+  # Images du site : elles ne changent pas, gardées 30 jours
+  <FilesMatch "\.(jpe?g|png|gif|webp|ico|svg)$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
+  # Pages : toujours vérifiées (réponse « inchangée » quasi instantanée), donc toujours à jour après une modification
+  <FilesMatch "\.html$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>

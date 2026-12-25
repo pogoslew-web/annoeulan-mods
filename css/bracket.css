@@ -147,3 +147,6 @@ html[data-theme=light] .tourn-page:fullscreen{background:#f6f7f9}
 .tb-score button{margin-left:auto;padding:4px 10px;font-size:12px;border-radius:6px;cursor:pointer;border:1px solid var(--tb-line);background:transparent;color:inherit}
 .tb-score button:hover{border-color:var(--tb-acc);color:var(--tb-acc)}
 .tb-admin .tb-grid{--rowh:158px}
+/* vitesse : les tournois hors de l'écran ne sont dessinés qu'en s'en approchant (plein écran : toujours dessiné) */
+.al-tourns>.al-t.tb~.al-t.tb{content-visibility:auto;contain-intrinsic-size:auto 620px}
+:fullscreen .al-t.tb{content-visibility:visible}

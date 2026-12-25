@@ -569,19 +569,25 @@
     showAdmin(!!d.local);
     apply(d);
   }
+  var loadTimer = 0, lastLoad = 0;
   function load() {
+    clearTimeout(loadTimer); lastLoad = Date.now();
     fetchSite().then(function (d) {
       goOnline(d);
       var live = (d.tournaments || []).some(function (t) { return t.bracket && t.status === 'running'; });
-      setTimeout(load, document.hidden ? 60000 : live ? 8000 : 20000);
+      clearTimeout(loadTimer); loadTimer = setTimeout(load, document.hidden ? 60000 : live ? 8000 : 20000);
     }).catch(function () {
-      if (online) return setTimeout(load, 60000);
+      if (online) { clearTimeout(loadTimer); loadTimer = setTimeout(load, 60000); return; }
       offlineDownloads();
       loadStatic();
     });
   }
   // Sans serveur de LAN : contenu publié en ligne. À chaque rafraîchissement, on revérifie d'abord
   // le serveur de la LAN (une erreur passagère au chargement ne doit pas figer la page en lecture seule).
+  // retour sur la page (autre fenêtre, jeu en plein écran…) : état relu tout de suite, pas au prochain tour (jusqu'à 60 s)
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && online && Date.now() - lastLoad > 3000) load(); });
+  // ouverture de l'onglet Tournois : arbre et inscrits relus tout de suite
+  document.addEventListener('annoeulan:view', function (e) { if (e.detail === 'view-tournament' && online && Date.now() - lastLoad > 3000) load(); });
   var tries = 0;
   function loadStatic() {
     tries++;

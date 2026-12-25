@@ -152,6 +152,13 @@ Dans l'administration, page **Tournois** → « Gérer » : quand les inscriptio
 
 Sur le site, chaque tournoi est une grande carte : bannière du jeu, statut (« En cours » animé), barre de progression des matchs et **arbre visuel** (tours en colonnes reliés par des traits, gagnants en vert, perdants barrés, exemptés en petit, colonne « Vainqueur » dorée). Le joueur voit en haut **son prochain match** (ou s'il est éliminé / a gagné) et le prochain match du tournoi. Le bouton **Plein écran** affiche l'arbre seul, en grand, pour un écran ou un vidéoprojecteur ; il se met à jour tout seul (toutes les 8 s pendant un tournoi en cours). Dans l'administration, le même arbre sert à désigner les gagnants : cliquer sur un joueur le qualifie, « Annuler » défait le résultat. Sous chaque match, on peut aussi **saisir le score** (ex. 2 - 1) : le plus haut score désigne le gagnant (en cas d'égalité, cliquer d'abord sur le gagnant), et le score s'affiche dans l'arbre du site à la place de V / D. Deux cases vides effacent le score. La page Tournois est rangée par étapes : liste (en cours d'abord), Inscrits, Arbre, Vainqueur, puis la suppression à part.
 
+## Vitesse
+
+- **Installateur** : active dans WAMP la compression (mod_deflate), les en-têtes de cache (mod_headers) et le cache PHP (OPcache), avec sauvegarde `.avant-annoeulan` de chaque fichier modifié et retour arrière si Apache refuse la configuration.
+- **Cache du navigateur** (`.htaccess`) : pages, styles, scripts et réponses compressés ; styles et scripts gardés un an et rechargés seulement quand ils changent (leur adresse porte l'empreinte du contenu : `chat.js?v=06fc4e4d`) ; images gardées 30 jours ; pages toujours vérifiées, donc toujours à jour.
+- **Pour le développement** : après toute modification d'un fichier de `css/` ou `js/`, lancer `./versions.sh` pour mettre à jour ces empreintes.
+- **Site** : retour sur la page ou ouverture des onglets Vote et Tournois, données relues tout de suite ; fiches préchargées quand la souris s'arrête sur leur lien ; tournois hors de l'écran dessinés seulement à l'approche.
+
 ## Rafraîchissement léger
 
 Chaque PC relit l'état du site toutes les 8 à 20 s. Quand rien n'a changé, le serveur répond « rien de neuf » en quelques octets (au lieu de tout renvoyer) et la page ne recalcule rien. La liste des jeux présents sur les disques est gardée 30 s, pour ne pas réinterroger les disques durs à chaque fois (la page Jeux de l'admin lit toujours l'état réel).

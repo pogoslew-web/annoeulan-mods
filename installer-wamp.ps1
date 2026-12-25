@@ -200,6 +200,59 @@ try {
     }
   }
 
+  # ---------- vitesse : compression, cache du navigateur, cache PHP ----------
+  # Modules Apache utilises par le .htaccess du site (compression des pages et scripts, duree de cache).
+  # Sans eux le site marche aussi, en plus lent : chaque ligne n'est activee que si elle est commentee.
+  Etape 'Vitesse : compression, cache du navigateur et cache PHP'
+  $httpdConfs = @()
+  if (Test-Path $apacheDir) {
+    $httpdConfs = Get-ChildItem -LiteralPath $apacheDir -Directory | ForEach-Object { [IO.Path]::Combine($_.FullName, 'conf', 'httpd.conf') } | Where-Object { Test-Path $_ }
+  }
+  foreach ($c in $httpdConfs) {
+    $txt = [IO.File]::ReadAllText($c)
+    $neuf = $txt
+    foreach ($mod in @('deflate', 'filter', 'headers')) {
+      $neuf = [regex]::Replace($neuf, '(?m)^[ \t]*#[ \t]*(LoadModule[ \t]+' + $mod + '_module[ \t]+modules/mod_' + $mod + '\.so)', '$1')
+    }
+    if ($neuf -ne $txt) {
+      $bak = "$c.avant-annoeulan"
+      if (-not (Test-Path $bak)) { Copy-Item -LiteralPath $c -Destination $bak }
+      [IO.File]::WriteAllText($c, $neuf)
+      $modifs += $c
+      Ok "Compression et cache actives : $c"
+    } else { Ok "Compression et cache deja actifs : $c" }
+  }
+  # OPcache : PHP garde ses fichiers compiles en memoire au lieu de les relire a chaque requete.
+  # Les mises a jour restent visibles (verification des fichiers toutes les 2 s, reglage par defaut).
+  $phpDir = [IO.Path]::Combine($Wamp, 'bin', 'php')
+  $inis = @()
+  if (Test-Path $phpDir) { $inis += Get-ChildItem -LiteralPath $phpDir -Directory | ForEach-Object { Join-Path $_.FullName 'phpForApache.ini' } | Where-Object { Test-Path $_ } }
+  if (Test-Path $apacheDir) { $inis += Get-ChildItem -LiteralPath $apacheDir -Directory | ForEach-Object { [IO.Path]::Combine($_.FullName, 'bin', 'php.ini') } | Where-Object { Test-Path $_ } }
+  foreach ($ini in ($inis | Select-Object -Unique)) {
+    try {
+      $txt = [IO.File]::ReadAllText($ini)
+      $neuf = $txt
+      $m = [regex]::Match($neuf, '(?m)^[ \t]*;[ \t]*(zend_extension[ \t]*=[ \t]*"?([^"\r\n]*opcache[^"\r\n]*)"?)[ \t]*(?=\r?$)')
+      $dejaCharge = [regex]::IsMatch($neuf, '(?m)^[ \t]*zend_extension[ \t]*=[^\r\n]*opcache')
+      if ($m.Success -and -not $dejaCharge) {
+        $dll = $m.Groups[2].Value.Trim()
+        # chemin complet absent du disque : ligne laissee commentee (sinon avertissement au demarrage de PHP)
+        if (-not ($dll -match '[\\/]') -or (Test-Path -LiteralPath $dll)) { $neuf = $neuf.Remove($m.Index, $m.Length).Insert($m.Index, $m.Groups[1].Value); $dejaCharge = $true }
+      }
+      if ($dejaCharge) {
+        if ([regex]::IsMatch($neuf, '(?m)^[ \t]*;?[ \t]*opcache\.enable[ \t]*=')) { $neuf = [regex]::Replace($neuf, '(?m)^[ \t]*;?[ \t]*opcache\.enable[ \t]*=[^\r\n]*', 'opcache.enable=1') }
+        else { $neuf = $neuf.TrimEnd() + "`r`n`r`n[opcache]`r`nopcache.enable=1`r`n" }
+      }
+      if ($neuf -ne $txt) {
+        $bak = "$ini.avant-annoeulan"
+        if (-not (Test-Path $bak)) { Copy-Item -LiteralPath $ini -Destination $bak }
+        [IO.File]::WriteAllText($ini, $neuf)
+        Ok "Cache PHP (OPcache) active : $ini"
+      } elseif ($dejaCharge) { Ok "Cache PHP (OPcache) deja actif : $ini" }
+      else { Info "OPcache introuvable dans $ini : PHP fonctionne sans (un peu plus lent)." }
+    } catch { Info "Cache PHP non modifie ($ini) : $($_.Exception.Message)" }
+  }
+
   # verification de la configuration Apache avant redemarrage
   $httpd = Get-ChildItem -LiteralPath $apacheDir -Recurse -Filter httpd.exe -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
   if ($httpd -and -not $Simulation) {

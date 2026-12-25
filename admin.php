@@ -986,5 +986,5 @@ function flash() {
 }
 function page_shell($title, $content) {
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex">'
-        . '<meta name="theme-color" content="#0b0e14"><title>' . h($title) . ' — Administration Annoeu\'LAN</title><link rel="stylesheet" href="css/admin.css?v=13"><link rel="stylesheet" href="css/admin-dev.css?v=13"><link rel="stylesheet" href="css/bracket.css?v=2"><script src="js/theme-dev.js?v=10"></script></head><body>' . $content . '</body></html>';
+        . '<meta name="theme-color" content="#0b0e14"><title>' . h($title) . ' — Administration Annoeu\'LAN</title><link rel="stylesheet" href="css/admin.css?v=a5720fa9"><link rel="stylesheet" href="css/admin-dev.css?v=29dfae8e"><link rel="stylesheet" href="css/bracket.css?v=6c320d06"><script src="js/theme-dev.js?v=6e3cf69a"></script></head><body>' . $content . '</body></html>';
 }

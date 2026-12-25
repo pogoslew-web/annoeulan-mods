@@ -34,7 +34,7 @@ Apache sert tous les joueurs en même temps : c'est la meilleure option pour une
    Le script copie le site dans `C:\wamp64\www\annoeulan-mods` (en gardant les données déjà présentes), ouvre Apache au réseau local (avec sauvegarde `httpd-vhosts.conf.avant-annoeulan`), autorise le port 80 dans le pare-feu, propose de passer le réseau en « Privé » s'il est « Public », vérifie la configuration, redémarre Apache, teste le site et affiche l'adresse à donner aux joueurs.
 4. Pour mettre le site à jour plus tard : télécharger la nouvelle version et relancer `installer-wamp.bat`.
 
-**Un seul installateur pour tout** : il installe ou met à jour ce site, le panneau `lan-admin` et les serveurs de jeux, garde toutes les données, puis affiche les versions installées (fichiers `VERSION`). Les autres sites du dossier `www` ne sont jamais modifiés.
+**Un seul installateur pour tout** : il installe ou met à jour ce site, le panneau `lan-admin` et les serveurs de jeux, garde toutes les données, puis affiche les versions installées (fichiers `VERSION`). Les autres sites du dossier `www` ne sont jamais modifiés. Le panneau `lan-admin` n'est jamais remplacé par une version plus ancienne : si celui déjà installé est plus récent (venant de l'autre dépôt), il est gardé tel quel.
 
 **À préparer avant la LAN** (la seule étape qui demande internet, sur n'importe quel PC, puis clé USB) : le programme d'installation de WampServer, ce dépôt, et les zips ou dossiers des jeux. Ensuite, plus rien n'utilise internet.
 

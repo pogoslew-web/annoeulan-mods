@@ -107,7 +107,16 @@ try {
   # ---------- 2b. panneau du serveur ----------
   $srcPanel = Join-Path $Site 'lan-admin'
   $avantPanel = (Lire-Version (Join-Path $www 'lan-admin')).version
-  if (Test-Path -LiteralPath $srcPanel) {
+  # jamais de retour en arriere : un panneau deja installe plus recent (venant de l autre depot) est garde tel quel
+  $plusRecent = $false
+  if ($srcPanel -and $avantPanel) { try { $plusRecent = [version]$avantPanel -gt [version](Lire-Version $srcPanel).version } catch {} }
+  if ($plusRecent) {
+    Etape 'Panneau du serveur (www\lan-admin)'
+    Ok "Panneau deja installe en version $avantPanel, plus recente que celle fournie ici ($((Lire-Version $srcPanel).version)) : il est garde tel quel."
+    $installes += [pscustomobject]@{ Nom = 'lan-admin (panneau)'; Avant = $avantPanel; Apres = $avantPanel; Date = (Lire-Version (Join-Path $www 'lan-admin')).date }
+    $srcPanel = ''
+  }
+  if ($srcPanel -and (Test-Path -LiteralPath $srcPanel)) {
     Etape 'Panneau du serveur (www\lan-admin)'
     $destPanel = Join-Path $www 'lan-admin'
     if ($Simulation) {

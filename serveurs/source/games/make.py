@@ -329,6 +329,14 @@ tw('teeworldsae','Teeworlds AnnoeuLan',['data/ui/gametypes/zone.png'],['teeworld
   [s('classes','Les six classes','bool',True),s('instant','Changer de classe tout de suite','bool',False,live='sv_ae_instant_class {{if .v}}1{{else}}0{{end}}'),s('bots','Compléter avec des bots jusqu\'à','int',0,min=0,max=16,live='sv_ae_bots {{.v}}'),s('botlevel','Niveau des bots','select','2',options=opts((1,'Facile'),(2,'Normal'),(3,'Difficile')),live='sv_ae_bot_level {{.v}}')],
   'sv_ae_classes {{if .classes}}1{{else}}0{{end}}\nsv_ae_instant_class {{if .instant}}1{{else}}0{{end}}\nsv_ae_bots {{.bots}}\nsv_ae_bot_level {{.botlevel}}\n',install='Le zip « Teeworlds AnnoeuLan » décompressé.',about='Le mod à six classes.')
 next(g for g in D if g['id']=='teeworldsae')['cmd']['slay']='ae_kill {{.v}}'   # Edition 4 et plus : tue sans retirer de point
+# le même jeu dans le navigateur (dossier teeworlds-web livré avec le panneau, page ouverte par twweb.go) : le serveur n'écoute que sur ce PC
+import copy
+W=copy.deepcopy(next(g for g in D if g['id']=='teeworldsae'))
+W.update(id='teeworldsweb',name='Teeworlds web',exe=['teeworlds_partie.exe'],linux=['teeworlds_partie'],marker=['page/index.html'],joinText='Rien à installer : ouvre http://{ip}/teeworlds dans ton navigateur (ou http://{addr}/).',install='Livré avec le panneau, dans le dossier « teeworlds-web ».',about='Le mod à six classes, joué dans une page web. Rien à installer chez les joueurs.')
+W['ports'][0].update(label='Port du jeu et de la page',proto='udp+tcp'); W['ports'][0].pop('lan')
+for x in W['settings']: x.update({'name':dict(default='Teeworlds'),'max':dict(max=16),'perip':dict(label='Joueurs par PC',max=16)}.get(x['key'],{}))
+W['files'][0]['text']=W['files'][0]['text'].replace('sv_register 0\n','sv_register 0\nbindaddr 127.0.0.1\n'); assert 'bindaddr' in W['files'][0]['text']
+D.append(W)
 tw('teeworlds','Teeworlds',['data/maps/dm1.map'],['teeworlds_srv.exe'],opts(*MO),TM,'dm1',[],'',install='Le dossier du jeu suffit.',reject=['data/ui/gametypes/zone.png'])
 
 # ------------------------------------------------------------------ autres
@@ -454,7 +462,7 @@ for i,x in dict(teeworldsae='teeworlds.exe',teeworlds='teeworlds.exe',stk='run_g
     next(d for d in D if d['id']==i)['how']=f'Décompresse, puis lance {x}.'
 
 # ------------------------------------------------------------------ sans internet : yes, steam (à préparer), maybe (à essayer), no
-NET=dict(yes='teeworldsae teeworlds stk blobby openarena tmnf quake3 cod2 cod4 bf1942 bfv bf2 ut2004 crysis haloce aoe2 aoe3 flatout2 nfsmw grid ron worms swat4 swbf2 amongus minecraft',
+NET=dict(yes='teeworldsae teeworldsweb teeworlds stk blobby openarena tmnf quake3 cod2 cod4 bf1942 bfv bf2 ut2004 crysis haloce aoe2 aoe3 flatout2 nfsmw grid ron worms swat4 swbf2 amongus minecraft',
   steam='kf css tf2 dods gmod l4d2 reactivedrop theship',
   maybe='bf2142 farcry2 halo2 samhd vegas2 chivalry armymen blur cod7 gta4 revolt sgw swracer dow',no='cod6 cod8 aom gta3')
 NOTE=dict(aom='Le multijoueur de cette réédition passe par Steam : il faut internet.',gta3='Ce jeu n\'a pas de mode multijoueur.',cod6='Le multijoueur d\'origine passe par les services de Steam : il faut internet.',cod8='Le multijoueur d\'origine passe par les services de Steam : il faut internet.',
@@ -493,7 +501,7 @@ MC_HELP=[H('Infos','list','','Liste les joueurs connectés.'),H('Infos','help','
  H('Monde','time set','<day|night>','Met le jour ou la nuit.'),H('Monde','weather','<clear|rain>','Change la météo.'),H('Monde','gamemode','<survival|creative> <joueur>','Change le mode d\'un joueur.'),H('Monde','difficulty','<peaceful|easy|normal|hard>','Change la difficulté.'),H('Monde','save-all','','Enregistre le monde tout de suite.')]
 for d in D:
   i=d['id']
-  if i.startswith('teeworlds'): d['cmdHelp']=TW_HELP+([H('Joueurs','ae_kill','<numéro>','Tue un joueur : il réapparaît aussitôt, sans perdre de point.')] if i=='teeworldsae' else [])
+  if i.startswith('teeworlds'): d['cmdHelp']=TW_HELP+([H('Joueurs','ae_kill','<numéro>','Tue un joueur : il réapparaît aussitôt, sans perdre de point.')] if i in('teeworldsae','teeworldsweb') else [])
   elif i in('quake3','openarena'): d['cmdHelp']=Q3_HELP
   elif i in('cod2','cod4','cod6'): d['cmdHelp']=COD_HELP
   elif (d.get('control') or {}).get('type')=='rcon': d['cmdHelp']=SRC_HELP+(CSS_HELP if i=='css' else [])

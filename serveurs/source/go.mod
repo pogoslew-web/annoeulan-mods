@@ -4,6 +4,7 @@ go 1.26.0
 
 require (
 	fyne.io/systray v1.12.2
+	github.com/coder/websocket v1.8.17
 	github.com/shirou/gopsutil/v4 v4.26.11
 	golang.org/x/sys v0.51.0
 )

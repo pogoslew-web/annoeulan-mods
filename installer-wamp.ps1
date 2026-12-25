@@ -166,6 +166,26 @@ try {
       $relancer = Test-Path -LiteralPath $ancien
     }
     foreach ($f in 'LISEZ-MOI.txt', 'AJOUTER-UN-JEU.txt', 'LICENCES.txt', 'VERSION') { Copy-Item -LiteralPath (Join-Path $srcServ $f) -Destination $destServ -Force }
+    # Teeworlds web : le jeu dans le navigateur, ouvert par le panneau (le dossier n'est pas dans tous les zips)
+    $srcTw = Join-Path $srcServ 'teeworlds-web'
+    $destTw = Join-Path $destServ 'teeworlds-web'
+    if (Test-Path -LiteralPath (Join-Path $srcTw 'page\index.html')) {
+      $enJeu = @(Get-Process -Name 'teeworlds_partie', 'Teeworlds-Web' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and (Split-Path -Parent $_.Path) -eq $destTw })
+      if ($enJeu.Count) { Alerte 'Une partie de Teeworlds web est en cours : elle n''est pas mise a jour. Arrete-la, puis relance cet installateur.' }
+      else {
+        New-Item -ItemType Directory -Force -Path $destTw | Out-Null
+        Get-ChildItem -LiteralPath $srcTw -Force | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $destTw -Recurse -Force }
+        # restes du module separe (avant 2.10.0) : le panneau fait maintenant tout lui-meme
+        foreach ($vieux in (Join-Path $destTw 'Teeworlds-Web.exe'), (Join-Path $destServ 'jeux\teeworldsweb.json')) { Remove-Item -LiteralPath $vieux -Force -ErrorAction SilentlyContinue }
+        Ok 'Teeworlds web installe : Panneau LAN > Serveurs de jeux > Teeworlds > Demarrer.'
+      }
+    }
+    if (Test-Path -LiteralPath (Join-Path $destTw 'page\index.html')) {
+      # lien des joueurs : http://<PC serveur>/teeworlds
+      $lien = Join-Path $www 'teeworlds'; $page = Join-Path $lien 'index.php'
+      if ((Test-Path -LiteralPath $lien) -and -not ((Test-Path -LiteralPath $page) -and ([IO.File]::ReadAllText($page) -match 'teeworldsweb'))) { Alerte "Le dossier $lien existe deja et n'est pas a nous : lien /teeworlds non installe." }
+      else { New-Item -ItemType Directory -Force -Path $lien | Out-Null; Copy-Item -LiteralPath (Join-Path $srcServ 'lien-teeworlds\index.php') -Destination $page -Force; Ok 'Lien des joueurs : /teeworlds' }
+    }
     Ok 'Programme installe. Ses reglages (donnees) et les jeux (telechargements) sont conserves.'
     if ($relancer) { Alerte 'Le programme est ouvert : quitte-le (icone pres de l''horloge) puis relance-le pour utiliser la nouvelle version.' }
     if (-not $Simulation) {

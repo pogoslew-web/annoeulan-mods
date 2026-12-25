@@ -2,3 +2,5 @@ data/
 serveurs/donnees/
 serveurs/telechargements/
 serveurs/jeux/
+# le jeu Teeworlds web, fabriqué par le dépôt teeworlds-annoeulan-version-web
+serveurs/teeworlds-web/

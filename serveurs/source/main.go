@@ -20,7 +20,7 @@ import (
 	"serveurs-annoeulan/query"
 )
 
-const version = "2.9.1"
+const version = "2.10.0"
 const title = "Serveurs AnnoeuLan"
 
 var quitOnce sync.Once
@@ -83,7 +83,9 @@ func main() {
 	for _, e := range a.gerrs {
 		a.mon.event("warn", "", "Fiche de jeu : "+e)
 	}
+	a.twSetup(filepath.Join(filepath.Dir(exe), "teeworlds-web"))
 	a.autoSite()
+	go a.twPages()
 	go a.mon.loop()
 	go a.watch()
 	go a.watchHosted()

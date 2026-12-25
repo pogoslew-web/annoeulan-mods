@@ -170,7 +170,7 @@ func (a *App) firewallExes() []string {
 	})
 	for id, dirs := range inst {
 		g := a.games[id]
-		if g == nil {
+		if g == nil || id == twGame { // Teeworlds web : c'est le panneau qui parle au réseau
 			continue
 		}
 		for _, d := range dirs {

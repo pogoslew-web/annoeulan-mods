@@ -314,6 +314,7 @@ type serverView struct {
 	Port     int         `json:"port"`
 	Join     string      `json:"join,omitempty"`
 	JoinText string      `json:"joinText,omitempty"`
+	Web      bool        `json:"web,omitempty"` // lancé, et se joue dans le navigateur, sur son port
 	Host     string      `json:"host,omitempty"`
 	Note     string      `json:"note,omitempty"`
 	Known    bool        `json:"known"` // le jeu donne le nombre de joueurs
@@ -394,6 +395,7 @@ func (a *App) views(adminView bool) []serverView {
 		}
 		if l.Run != nil {
 			v.Since = l.Run.Since
+			v.Web = s.Game == twGame && l.State != stStopping
 		}
 		if adminView {
 			v.Error = l.Error

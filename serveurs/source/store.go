@@ -71,6 +71,7 @@ type Config struct {
 	// PlayerHost : les joueurs peuvent héberger une partie depuis leur PC (Teeworlds AnnoeuLan).
 	// Non par défaut : les serveurs se lancent depuis le PC serveur.
 	PlayerHost bool        `json:"playerHost"`
+	TWWeb      bool        `json:"twWeb"` // le serveur Teeworlds web a déjà été créé une fois
 	Templates  []*Template `json:"templates"`
 	Alerts     struct {
 		CPU  int `json:"cpu"`

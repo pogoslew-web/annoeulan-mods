@@ -145,12 +145,13 @@ function playersLine(s) {
 }
 const addrOf = s => s.ip ? s.ip + (s.port ? ':' + s.port : '') : '';
 function address(s) { const a = addrOf(s); return a && el('div.addr.num', {}, el('span', {}, a), el('button.btn.mini', { 'data-k': 'copy', onclick: () => copy(a) }, 'Copier')); }
+const playWeb = s => s.web && el('a.btn.main', { 'data-k': 'play', href: `http://${location.hostname}:${s.port}/`, target: '_blank', rel: 'noopener' }, 'Jouer');
 const fileUrl = n => '/telecharger/' + encodeURIComponent(n);
 const fileList = l => el('ul.list', {}, l.map(f => el('li', {}, el('div.grow', { style: 'overflow-wrap:anywhere' }, el('b', {}, f.name), el('div.small.muted', {}, bytes(f.size) + (f.how ? '. ' + f.how : ''))), el('a.btn.mini', { href: fileUrl(f.name), download: f.name }, 'Télécharger'))));
 function publicCard(s) {
   const f = S.files.find(x => x.game === s.game);
   return el('article.card', {}, art(s), el('div.in', {}, el('h3', {}, s.name), facts(s), s.known ? playersLine(s) : null, s.list && el('div.small.muted', {}, s.list.join(', ')), address(s),
-    s.joinText && el('div.small.muted', {}, s.joinText), (s.join || f) && el('div.acts', {}, s.join && el('a.btn.main', { href: s.join }, 'Rejoindre avec Steam'), f && el('a.btn', { href: fileUrl(f.name), download: f.name, title: f.how }, 'Télécharger le jeu'))));
+    s.joinText && el('div.small.muted', {}, s.joinText), (s.join || f || s.web) && el('div.acts', {}, playWeb(s), s.join && el('a.btn.main', { href: s.join }, 'Rejoindre avec Steam'), f && el('a.btn', { href: fileUrl(f.name), download: f.name, title: f.how }, 'Télécharger le jeu'))));
 }
 function login() {
   const i = el('input', { type: 'password', autocomplete: 'current-password', required: true, 'aria-label': 'Code organisateur' });
@@ -236,7 +237,7 @@ function adminCard(s) {
   if (s.host) return el('article.card', {}, art(s), el('div.in', {}, el('h3', {}, s.name), facts(s), s.known ? playersLine(s) : null, address(s), el('div.acts', {}, el('button.btn', { onclick: () => hostedDialog(s) }, 'Modifier'), el('button.btn.danger', { onclick: act(async () => { await api('hosted/' + s.id, undefined, 'DELETE'); clearTimeout(timer); tick(gen); }) }, 'Retirer'))));
   const href = '#/serveur/' + s.id;
   return el('article.card', {}, art(s, href), el('div.in', {}, el('h3', {}, el('a', { href, 'data-k': 'name' }, s.name)), s.error && el('div.err', {}, s.error), facts(s), isOn(s) && s.known ? playersLine(s) : null,
-    isOn(s) && el('div.use.num', {}, el('span', {}, 'Processeur ', el('b', {}, nf(s.admin.cpu, 1) + ' %')), el('span', {}, 'Mémoire ', el('b', {}, bytes(s.admin.mem)))), address(s), el('div.acts', {}, actions(s))));
+    isOn(s) && el('div.use.num', {}, el('span', {}, 'Processeur ', el('b', {}, nf(s.admin.cpu, 1) + ' %')), el('span', {}, 'Mémoire ', el('b', {}, bytes(s.admin.mem)))), address(s), el('div.acts', {}, playWeb(s), actions(s))));
 }
 function messageDialog() {
   const i = el('input', { value: S.message || '', maxlength: 200, placeholder: 'Tournoi à 21 h sur Teeworlds !' });

@@ -5358,6 +5358,390 @@
   ]
  },
  {
+  "id": "teeworldsweb",
+  "name": "Teeworlds web",
+  "kind": "dedicated",
+  "year": 2007,
+  "players": 16,
+  "level": "tested",
+  "exe": [
+   "teeworlds_partie.exe"
+  ],
+  "linux": [
+   "teeworlds_partie"
+  ],
+  "marker": [
+   "page/index.html"
+  ],
+  "ports": [
+   {
+    "key": "port",
+    "label": "Port du jeu et de la page",
+    "default": 8303,
+    "proto": "udp+tcp"
+   },
+   {
+    "key": "econport",
+    "label": "Console interne",
+    "default": 8403,
+    "proto": "tcp",
+    "advanced": true
+   }
+  ],
+  "query": {
+   "proto": "teeworlds",
+   "port": "port"
+  },
+  "control": {
+   "type": "econ",
+   "port": "econport"
+  },
+  "joinText": "Rien à installer : ouvre http://{ip}/teeworlds dans ton navigateur (ou http://{addr}/).",
+  "settings": [
+   {
+    "key": "name",
+    "label": "Nom de la partie",
+    "type": "text",
+    "default": "Teeworlds",
+    "max": 60,
+    "live": "sv_name \"{{.v}}\""
+   },
+   {
+    "key": "mode",
+    "label": "Mode de jeu",
+    "type": "select",
+    "default": "dm",
+    "options": [
+     {
+      "v": "dm",
+      "label": "Chacun pour soi"
+     },
+     {
+      "v": "tdm",
+      "label": "Par équipes"
+     },
+     {
+      "v": "ctf",
+      "label": "Capture du drapeau"
+     },
+     {
+      "v": "zone",
+      "label": "Garder la zone"
+     },
+     {
+      "v": "lms",
+      "label": "Dernier survivant"
+     },
+     {
+      "v": "lts",
+      "label": "Dernière équipe"
+     }
+    ]
+   },
+   {
+    "key": "map",
+    "label": "Première carte",
+    "type": "map",
+    "default": "Givrefolie"
+   },
+   {
+    "key": "maps",
+    "label": "Cartes suivantes",
+    "type": "maps",
+    "default": [],
+    "help": "Dans l'ordre choisi. Aucune : la même carte recommence."
+   },
+   {
+    "key": "max",
+    "label": "Joueurs maximum",
+    "type": "int",
+    "default": 16,
+    "min": 2,
+    "max": 16,
+    "live": "sv_player_slots {{.v}}"
+   },
+   {
+    "key": "password",
+    "label": "Mot de passe",
+    "type": "password",
+    "default": "",
+    "help": "Vide : tout le monde peut entrer.",
+    "live": "password \"{{.v}}\""
+   },
+   {
+    "key": "scorelimit",
+    "label": "Score pour gagner",
+    "type": "int",
+    "default": 20,
+    "min": 0,
+    "max": 1000,
+    "live": "sv_scorelimit {{.v}}",
+    "help": "0 : sans limite. CTF : compte 200 points ou plus."
+   },
+   {
+    "key": "timelimit",
+    "label": "Durée (minutes)",
+    "type": "int",
+    "default": 0,
+    "min": 0,
+    "max": 1000,
+    "live": "sv_timelimit {{.v}}"
+   },
+   {
+    "key": "warmup",
+    "label": "Échauffement (secondes)",
+    "type": "int",
+    "default": 0,
+    "min": 0,
+    "max": 600
+   },
+   {
+    "key": "teamdamage",
+    "label": "Tir allié",
+    "type": "bool",
+    "default": false,
+    "live": "sv_teamdamage {{if .v}}1{{else}}0{{end}}",
+    "help": "Modes par équipes : les tirs touchent aussi les coéquipiers."
+   },
+   {
+    "key": "classes",
+    "label": "Les six classes",
+    "type": "bool",
+    "default": true
+   },
+   {
+    "key": "instant",
+    "label": "Changer de classe tout de suite",
+    "type": "bool",
+    "default": false,
+    "live": "sv_ae_instant_class {{if .v}}1{{else}}0{{end}}"
+   },
+   {
+    "key": "bots",
+    "label": "Compléter avec des bots jusqu'à",
+    "type": "int",
+    "default": 0,
+    "min": 0,
+    "max": 16,
+    "live": "sv_ae_bots {{.v}}"
+   },
+   {
+    "key": "botlevel",
+    "label": "Niveau des bots",
+    "type": "select",
+    "default": "2",
+    "options": [
+     {
+      "v": "1",
+      "label": "Facile"
+     },
+     {
+      "v": "2",
+      "label": "Normal"
+     },
+     {
+      "v": "3",
+      "label": "Difficile"
+     }
+    ],
+    "live": "sv_ae_bot_level {{.v}}"
+   },
+   {
+    "key": "perip",
+    "label": "Joueurs par PC",
+    "type": "int",
+    "default": 4,
+    "min": 1,
+    "max": 16,
+    "advanced": true
+   },
+   {
+    "key": "cfg",
+    "label": "Lignes de configuration en plus",
+    "type": "area",
+    "default": "",
+    "advanced": true,
+    "local": true,
+    "help": "Ajoutées à la fin du fichier de configuration."
+   }
+  ],
+  "maps": {
+   "files": [
+    "data/maps/*.map"
+   ],
+   "default": [
+    "Givrefolie",
+    "Cactorama",
+    "Lianapolis",
+    "dm1",
+    "dm2",
+    "dm3",
+    "dm6",
+    "dm7",
+    "dm8",
+    "dm9",
+    "ctf1",
+    "ctf2",
+    "ctf3",
+    "ctf4",
+    "ctf5",
+    "ctf6",
+    "ctf7",
+    "ctf8",
+    "lms1"
+   ],
+   "preview": "teeworlds"
+  },
+  "args": [
+   "-f",
+   "annoeulan_{{.id}}.cfg"
+  ],
+  "files": [
+   {
+    "path": "annoeulan_{{.id}}.cfg",
+    "text": "sv_name \"{{.name}}\"\nsv_port {{.port}}\nsv_register 0\nbindaddr 127.0.0.1\nsv_gametype {{.mode}}\nsv_map \"{{.map}}\"\nsv_maprotation \"{{if .maps}}{{range rotation .map .maps}}{{.}} {{end}}{{end}}\"\npassword \"{{.password}}\"\nsv_max_clients {{.max}}\nsv_player_slots {{.max}}\nsv_max_clients_per_ip {{.perip}}\nsv_scorelimit {{.scorelimit}}\nsv_timelimit {{.timelimit}}\nsv_warmup {{.warmup}}\nsv_teamdamage {{if .teamdamage}}1{{else}}0{{end}}\nsv_rcon_password \"{{.secret}}\"\nec_port {{.econport}}\nec_password \"{{.secret}}\"\nec_bindaddr localhost\nec_output_level 1\nsv_ae_classes {{if .classes}}1{{else}}0{{end}}\nsv_ae_instant_class {{if .instant}}1{{else}}0{{end}}\nsv_ae_bots {{.bots}}\nsv_ae_bot_level {{.botlevel}}\n{{.cfg}}\n"
+   }
+  ],
+  "cmd": {
+   "stop": "shutdown",
+   "map": "change_map {{.v}}",
+   "say": "say {{.v}}",
+   "kick": "kick {{.v}}",
+   "broadcast": "broadcast {{.v}}",
+   "team": "set_team {{.id}} {{.team}}",
+   "players": {
+    "cmd": "status",
+    "re": "id=(?P<id>\\d+) addr=\\S+ (?:.* )?name='(?P<name>.*)' score=(?P<score>-?\\d+)"
+   },
+   "slay": "ae_kill {{.v}}"
+  },
+  "install": "Livré avec le panneau, dans le dossier « teeworlds-web ».",
+  "about": "Le mod à six classes, joué dans une page web. Rien à installer chez les joueurs.",
+  "net": "yes",
+  "cmdHelp": [
+   {
+    "g": "Infos",
+    "c": "status",
+    "a": "",
+    "d": "Liste les joueurs : numéro, nom, score."
+   },
+   {
+    "g": "Partie",
+    "c": "change_map",
+    "a": "<carte>",
+    "d": "Change de carte tout de suite."
+   },
+   {
+    "g": "Partie",
+    "c": "restart",
+    "a": "[secondes]",
+    "d": "Recommence la manche (après un compte à rebours)."
+   },
+   {
+    "g": "Partie",
+    "c": "pause",
+    "a": "",
+    "d": "Met la partie en pause, ou la reprend."
+   },
+   {
+    "g": "Messages",
+    "c": "say",
+    "a": "<texte>",
+    "d": "Message dans le chat de la partie."
+   },
+   {
+    "g": "Messages",
+    "c": "broadcast",
+    "a": "<texte>",
+    "d": "Message en grand au milieu de l'écran."
+   },
+   {
+    "g": "Joueurs",
+    "c": "kick",
+    "a": "<numéro> [raison]",
+    "d": "Sort un joueur (numéro donné par status)."
+   },
+   {
+    "g": "Joueurs",
+    "c": "ban",
+    "a": "<numéro> [minutes] [raison]",
+    "d": "Bannit un joueur pour la durée choisie."
+   },
+   {
+    "g": "Joueurs",
+    "c": "unban",
+    "a": "<adresse>",
+    "d": "Lève un bannissement."
+   },
+   {
+    "g": "Joueurs",
+    "c": "bans",
+    "a": "",
+    "d": "Liste les bannissements."
+   },
+   {
+    "g": "Équipes",
+    "c": "set_team",
+    "a": "<numéro> <équipe>",
+    "d": "Change l'équipe d'un joueur : -1 spectateur, 0 rouge, 1 bleu."
+   },
+   {
+    "g": "Équipes",
+    "c": "set_team_all",
+    "a": "<équipe>",
+    "d": "Met tout le monde dans la même équipe."
+   },
+   {
+    "g": "Équipes",
+    "c": "swap_teams",
+    "a": "",
+    "d": "Échange les deux équipes."
+   },
+   {
+    "g": "Équipes",
+    "c": "shuffle_teams",
+    "a": "",
+    "d": "Mélange les équipes."
+   },
+   {
+    "g": "Équipes",
+    "c": "lock_teams",
+    "a": "",
+    "d": "Bloque ou débloque les changements d'équipe."
+   },
+   {
+    "g": "Règles",
+    "c": "sv_scorelimit",
+    "a": "<nombre>",
+    "d": "Score pour gagner (0 : sans limite)."
+   },
+   {
+    "g": "Règles",
+    "c": "sv_timelimit",
+    "a": "<minutes>",
+    "d": "Durée de la manche (0 : sans limite)."
+   },
+   {
+    "g": "Règles",
+    "c": "sv_player_slots",
+    "a": "<nombre>",
+    "d": "Places pour jouer (les autres regardent)."
+   },
+   {
+    "g": "Règles",
+    "c": "password",
+    "a": "\"<texte>\"",
+    "d": "Mot de passe de la partie (\"\" pour l'enlever)."
+   },
+   {
+    "g": "Joueurs",
+    "c": "ae_kill",
+    "a": "<numéro>",
+    "d": "Tue un joueur : il réapparaît aussitôt, sans perdre de point."
+   }
+  ]
+ },
+ {
   "id": "teeworlds",
   "name": "Teeworlds",
   "kind": "dedicated",

@@ -22,6 +22,13 @@ INSTALLER
    Le panneau donne aussi aux jeux le numéro du zip Teeworlds AnnoeuLan décompressé sur le
    PC serveur : un joueur qui a un zip plus ancien est prévenu de télécharger le nouveau.
 
+TEEWORLDS WEB (DANS LE NAVIGATEUR)
+Serveurs > carte « Teeworlds » > Démarrer. Les joueurs ouvrent http://<PC serveur>/teeworlds
+ou le bouton « Teeworlds » du site : rien à installer ni à télécharger chez eux.
+Le panneau doit rester ouvert pendant la partie. Le dossier « teeworlds-web » vient avec le
+programme : rien à y ouvrir. Sur le PC serveur, joue avec http://localhost/teeworlds pour
+avoir le bouton « Tuer ». teeworlds.exe ne voit pas ces parties.
+
 FOURNIR LES JEUX
 1. Copie tes zips ou tes dossiers de jeux sur un disque du PC serveur.
 2. Fichiers > Chercher sur les disques. Le jeu est reconnu à son contenu, pas à son nom.

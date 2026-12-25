@@ -60,7 +60,7 @@ L'installateur le copie dans `C:\wamp64\serveurs-annoeulan` (à côté de `www`,
 - **Fournir un jeu** : poser son zip sur un disque, puis page *Fichiers* > **Chercher sur les disques** > **Préparer**. Le jeu est reconnu à son contenu et décompressé sur place. Un dossier de jeu déjà décompressé est reconnu aussi.
 - La liste **Jeux à fournir** dit ce qui manque, et quel fichier il faut.
 - **Relié tout seul à `lan-admin`** : l'onglet *Serveurs de jeux* de http://localhost/lan-admin/ montre les parties ouvertes ; les zips trouvés par l'un servent à l'autre.
-- Les joueurs voient les parties sur `http://169.254.1.10:8090/`.
+- Les joueurs voient les parties sur l'accueil du site (bloc « Parties en cours » : `api/serveurs.php`, `js/serveurs.js`), et sur `http://169.254.1.10:8090/`. Le bloc n'apparaît que si le programme est lancé.
 - Mode d'emploi : [serveurs/LISEZ-MOI.txt](serveurs/LISEZ-MOI.txt). Code et fabrication : [serveurs/source/README.md](serveurs/source/README.md).
 
 ### Panneau du serveur (lan-admin)

@@ -100,3 +100,19 @@ a.sg-badge:hover{background:rgba(74,222,128,.2)}
 .rules-wrap>p.intro{max-width:none}
 .news-body{min-width:0}.news-body p{overflow-wrap:anywhere}
 @media(max-width:1100px){.home-grid{grid-template-columns:1fr}.home-aside{position:static}}
+
+/* ---------- parties en cours (js/serveurs.js) ---------- */
+.gs{margin-bottom:36px}.gs[hidden]{display:none}
+.gs+.home-section{margin-top:0}
+.gs-head{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin-bottom:14px}.gs-head .section-heading{margin:0}
+.gs-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.gs-item{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--green,#4ade80);border-radius:8px;background:var(--surface)}
+.gs-main{flex:1 1 180px;min-width:0;display:grid;gap:2px;overflow-wrap:anywhere}.gs-main strong{color:var(--text-main)}
+.gs-game,.gs-n,.gs-item small{color:var(--text-muted,#8b93a5);font-size:.85rem}.gs-n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.gs-item code{font:600 .85rem var(--font-mono,monospace);color:var(--neon-cyan);user-select:all;overflow-wrap:anywhere}
+.gs-item small{flex-basis:100%}
+.gs-btn{padding:7px 13px;border-radius:8px;border:1px solid var(--line);color:var(--text-main);font-size:.85rem;font-weight:600;text-decoration:none;white-space:nowrap}
+.gs-btn:hover{border-color:var(--neon-cyan)}.gs-btn:focus-visible{outline:2px solid var(--neon-cyan);outline-offset:2px}
+/* cadres de l'accueil : le texte ne colle plus au bord */
+#view-home .home-section{padding:18px 20px}#view-home .session-item{padding:12px 14px}
+@media (max-width:600px){#view-home .home-section{padding:14px}}

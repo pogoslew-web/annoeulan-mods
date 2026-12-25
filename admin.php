@@ -827,9 +827,9 @@ case 'tournaments':
             $scores = [];
             if ($tpls !== null) { $x = al_serveurs_api('/api/local/match/results?prefix=' . rawurlencode(al_match_tag($e['id'])), null, 2); if ($x['ok'] && is_array($x['data'])) $scores = $x['data']; }
             $body .= bracket_admin($e, $form, $tplOk, $scores);
-            // un match se joue : l'arbre se met à jour tout seul (sauf pendant une saisie)
+            // un match se joue : l'arbre se met à jour tout seul (jamais pendant ou après une saisie non envoyée)
             if (array_filter($rounds, function ($col) { foreach ($col as $m) if (!empty($m['srv']) && $m['w'] === '') return true; return false; }))
-                $body .= '<script>setInterval(function(){var a=document.activeElement;if(!document.hidden&&!(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)))location.reload()},10000)</script>';
+                $body .= '<script>(function(){var d=false;document.addEventListener("input",function(){d=true});document.addEventListener("submit",function(){d=true});setInterval(function(){var a=document.activeElement;if(!d&&!document.hidden&&!(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))&&!document.querySelector("dialog[open]"))location.reload()},10000)})()</script>';
             $body .= '<div class="row">' . $form('tour_bracket_make', $hid . '<button class="btn ghost small">Refaire le tirage</button>', $confirm('Refaire le tirage au sort ? Tous les résultats de l’arbre seront effacés.'))
                 . $form('tour_bracket_reset', $hid . '<button class="btn ghost small danger">Supprimer l’arbre</button>', $confirm('Supprimer l’arbre de ce tournoi ? Les inscriptions sont gardées.')) . '</div>';
         }

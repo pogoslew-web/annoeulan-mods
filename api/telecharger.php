@@ -100,6 +100,7 @@ $live = function ($done) use ($key, $id, $size, $start, &$sent, $t0) {
         else $d[$key] = ['ip' => strtok($key, ' '), 'jeu' => $id, 'size' => $size, 'pos' => $start + $sent, 'speed' => (int)($sent / max(0.001, microtime(true) - $t0)), 'at' => time()];
     }); } catch (Throwable $e) {}
 };
+register_shutdown_function(function () use ($live) { $live(true); });   // même si le joueur annule (PHP s'arrête alors au milieu de la boucle)
 while ($left > 0 && !feof($fp)) {
     $chunk = fread($fp, (int)min(1048576, $left));
     if ($chunk === false || $chunk === '') break;
@@ -111,7 +112,6 @@ while ($left > 0 && !feof($fp)) {
     if (microtime(true) - $shown >= 3) { $shown = microtime(true); $live(false); }
 }
 fclose($fp);
-$live(true);
 $secs = microtime(true) - $t0;
 if ($sent >= 52428800 && $secs > 0.5) {                     // 50 Mo au moins : vitesse réelle de la LAN, moyenne des 10 derniers
     try { al_update('dl-speed', function (&$d) use ($sent, $secs) { $d['last'] = array_slice(array_merge((array)($d['last'] ?? []), [(int)($sent / $secs)]), -10); }); } catch (Throwable $e) {}

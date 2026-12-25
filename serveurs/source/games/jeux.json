@@ -267,7 +267,81 @@
   },
   "install": "Le dossier ou le zip du serveur dédié « Counter-Strike: Source Dedicated Server » (outil Steam numéro 232330).",
   "level": "documented",
-  "net": "steam"
+  "net": "steam",
+  "cmdHelp": [
+   {
+    "g": "Infos",
+    "c": "status",
+    "a": "",
+    "d": "Liste les joueurs : numéro, nom, ping."
+   },
+   {
+    "g": "Infos",
+    "c": "find",
+    "a": "<mot>",
+    "d": "Cherche les réglages qui contiennent ce mot."
+   },
+   {
+    "g": "Partie",
+    "c": "changelevel",
+    "a": "<carte>",
+    "d": "Change de carte (ex. changelevel de_dust2)."
+   },
+   {
+    "g": "Partie",
+    "c": "mp_restartgame",
+    "a": "<secondes>",
+    "d": "Recommence la partie après ce délai."
+   },
+   {
+    "g": "Messages",
+    "c": "say",
+    "a": "<texte>",
+    "d": "Message à tous les joueurs."
+   },
+   {
+    "g": "Joueurs",
+    "c": "kick",
+    "a": "<nom>",
+    "d": "Sort un joueur par son nom."
+   },
+   {
+    "g": "Joueurs",
+    "c": "kickid",
+    "a": "<numéro>",
+    "d": "Sort un joueur (numéro donné par status)."
+   },
+   {
+    "g": "Règles",
+    "c": "mp_timelimit",
+    "a": "<minutes>",
+    "d": "Durée de la carte."
+   },
+   {
+    "g": "Règles",
+    "c": "mp_friendlyfire",
+    "a": "<0 ou 1>",
+    "d": "Tirs sur les coéquipiers."
+   },
+   {
+    "g": "Joueurs",
+    "c": "bot_add",
+    "a": "",
+    "d": "Ajoute un bot."
+   },
+   {
+    "g": "Joueurs",
+    "c": "bot_kick",
+    "a": "",
+    "d": "Retire tous les bots."
+   },
+   {
+    "g": "Règles",
+    "c": "mp_maxrounds",
+    "a": "<nombre>",
+    "d": "Nombre de manches avant de changer de carte."
+   }
+  ]
  },
  {
   "id": "tf2",
@@ -509,7 +583,63 @@
   },
   "install": "Le dossier ou le zip du serveur dédié « Team Fortress 2 Dedicated Server » (outil Steam numéro 232250).",
   "level": "documented",
-  "net": "steam"
+  "net": "steam",
+  "cmdHelp": [
+   {
+    "g": "Infos",
+    "c": "status",
+    "a": "",
+    "d": "Liste les joueurs : numéro, nom, ping."
+   },
+   {
+    "g": "Infos",
+    "c": "find",
+    "a": "<mot>",
+    "d": "Cherche les réglages qui contiennent ce mot."
+   },
+   {
+    "g": "Partie",
+    "c": "changelevel",
+    "a": "<carte>",
+    "d": "Change de carte (ex. changelevel de_dust2)."
+   },
+   {
+    "g": "Partie",
+    "c": "mp_restartgame",
+    "a": "<secondes>",
+    "d": "Recommence la partie après ce délai."
+   },
+   {
+    "g": "Messages",
+    "c": "say",
+    "a": "<texte>",
+    "d": "Message à tous les joueurs."
+   },
+   {
+    "g": "Joueurs",
+    "c": "kick",
+    "a": "<nom>",
+    "d": "Sort un joueur par son nom."
+   },
+   {
+    "g": "Joueurs",
+    "c": "kickid",
+    "a": "<numéro>",
+    "d": "Sort un joueur (numéro donné par status)."
+   },
+   {
+    "g": "Règles",
+    "c": "mp_timelimit",
+    "a": "<minutes>",
+    "d": "Durée de la carte."
+   },
+   {
+    "g": "Règles",
+    "c": "mp_friendlyfire",
+    "a": "<0 ou 1>",
+    "d": "Tirs sur les coéquipiers."
+   }
+  ]
  },
  {
   "id": "dods",
@@ -707,7 +837,63 @@
   },
   "install": "Le dossier ou le zip du serveur dédié « Day of Defeat: Source Dedicated Server » (outil Steam numéro 232290).",
   "level": "documented",
-  "net": "steam"
+  "net": "steam",
+  "cmdHelp": [
+   {
+    "g": "Infos",
+    "c": "status",
+    "a": "",
+    "d": "Liste les joueurs : numéro, nom, ping."
+   },
+   {
+    "g": "Infos",
+    "c": "find",
+    "a": "<mot>",
+    "d": "Cherche les réglages qui contiennent ce mot."
+   },
+   {
+    "g": "Partie",
+    "c": "changelevel",
+    "a": "<carte>",
+    "d": "Change de carte (ex. changelevel de_dust2)."
+   },
+   {
+    "g": "Partie",
+    "c": "mp_restartgame",
+    "a": "<secondes>",
+    "d": "Recommence la partie après ce délai."
+   },
+   {
+    "g": "Messages",
+    "c": "say",
+    "a": "<texte>",
+    "d": "Message à tous les joueurs."
+   },
+   {
+    "g": "Joueurs",
+    "c": "kick",
+    "a": "<nom>",
+    "d": "Sort un joueur par son nom."
+   },
+   {
+    "g": "Joueurs",
+    "c": "kickid",
+    "a": "<numéro>",
+    "d": "Sort un joueur (numéro donné par status)."
+   },
+   {
+    "g": "Règles",
+    "c": "mp_timelimit",
+    "a": "<minutes>",
+    "d": "Durée de la carte."
+   },
+   {
+    "g": "Règles",
+    "c": "mp_friendlyfire",
+    "a": "<0 ou 1>",
+    "d": "Tirs sur les coéquipiers."
+   }
+  ]
  },
  {
   "id": "gmod",
@@ -911,7 +1097,63 @@
   },
   "install": "Le dossier ou le zip du serveur dédié « Garry's Mod Dedicated Server » (outil Steam numéro 4020).",
   "level": "documented",
-  "net": "steam"
+  "net": "steam",
+  "cmdHelp": [
+   {
+    "g": "Infos",
+    "c": "status",
+    "a": "",
+    "d": "Liste les joueurs : numéro, nom, ping."
+   },
+   {
+    "g": "Infos",
+    "c": "find",
+    "a": "<mot>",
+    "d": "Cherche les réglages qui contiennent ce mot."
+   },
+   {
+    "g": "Partie",
+    "c": "changelevel",
+    "a": "<carte>",
+    "d": "Change de carte (ex. changelevel de_dust2)."
+   },
+   {
+    "g": "Partie",
+    "c": "mp_restartgame",
+    "a": "<secondes>",
+    "d": "Recommence la partie après ce délai."
+   },
+   {
+    "g": "Messages",
+    "c": "say",
+    "a": "<texte>",
+    "d": "Message à tous les joueurs."
+   },
+   {
+    "g": "Joueurs",
+    "c": "kick",
+    "a": "<nom>",
+    "d": "Sort un joueur par son nom."
+   },
+   {
+    "g": "Joueurs",
+    "c": "kickid",
+    "a": "<numéro>",
+    "d": "Sort un joueur (numéro donné par status)."
+   },
+   {
+    "g": "Règles",
+    "c": "mp_timelimit",
+    "a": "<minutes>",
+    "d": "Durée de la carte."
+   },
+   {
+    "g": "Règles",
+    "c": "mp_friendlyfire",
+    "a": "<0 ou 1>",
+    "d": "Tirs sur les coéquipiers."
+   }
+  ]
  },
  {
   "id": "l4d2",
@@ -1163,7 +1405,63 @@
   },
   "install": "Le dossier ou le zip du serveur dédié « Left 4 Dead 2 Dedicated Server » (outil Steam numéro 222860).",
   "level": "documented",
-  "net": "steam"
+  "net": "steam",
+  "cmdHelp": [
+   {
+    "g": "Infos",
+    "c": "status",
+    "a": "",
+    "d": "Liste les joueurs : numéro, nom, ping."
+   },
+   {
+    "g": "Infos",
+    "c": "find",
+    "a": "<mot>",
+    "d": "Cherche les réglages qui contiennent ce mot."
+   },
+   {
+    "g": "Partie",
+    "c": "changelevel",
+    "a": "<carte>",
+    "d": "Change de carte (ex. changelevel de_dust2)."
+   },
+   {
+    "g": "Partie",
+    "c": "mp_restartgame",
+    "a": "<secondes>",
+    "d": "Recommence la partie après ce délai."
+   },
+   {
+    "g": "Messages",
+    "c": "say",
+    "a": "<texte>",
+    "d": "Message à tous les joueurs."
+   },
+   {
+    "g": "Joueurs",
+    "c": "kick",
+    "a": "<nom>",
+    "d": "Sort un joueur par son nom."
+   },
+   {
+    "g": "Joueurs",
+    "c": "kickid",
+    "a": "<numéro>",
+    "d": "Sort un joueur (numéro donné par status)."
+   },
+   {
+    "g": "Règles",
+    "c": "mp_timelimit",
+    "a": "<minutes>",
+    "d": "Durée de la carte."
+   },
+   {
+    "g": "Règles",
+    "c": "mp_friendlyfire",
+    "a": "<0 ou 1>",
+    "d": "Tirs sur les coéquipiers."
+   }
+  ]
  },
  {
   "id": "reactivedrop",
@@ -1377,7 +1675,63 @@
   "notes": [
    "Garde « lobby » comme première carte : les joueurs choisissent la mission dans le salon."
   ],
-  "net": "steam"
+  "net": "steam",
+  "cmdHelp": [
+   {
+    "g": "Infos",
+    "c": "status",
+    "a": "",
+    "d": "Liste les joueurs : numéro, nom, ping."
+   },
+   {
+    "g": "Infos",
+    "c": "find",
+    "a": "<mot>",
+    "d": "Cherche les réglages qui contiennent ce mot."
+   },
+   {
+    "g": "Partie",
+    "c": "changelevel",
+    "a": "<carte>",
+    "d": "Change de carte (ex. changelevel de_dust2)."
+   },
+   {
+    "g": "Partie",
+    "c": "mp_restartgame",
+    "a": "<secondes>",
+    "d": "Recommence la partie après ce délai."
+   },
+   {
+    "g": "Messages",
+    "c": "say",
+    "a": "<texte>",
+    "d": "Message à tous les joueurs."
+   },
+   {
+    "g": "Joueurs",
+    "c": "kick",
+    "a": "<nom>",
+    "d": "Sort un joueur par son nom."
+   },
+   {
+    "g": "Joueurs",
+    "c": "kickid",
+    "a": "<numéro>",
+    "d": "Sort un joueur (numéro donné par status)."
+   },
+   {
+    "g": "Règles",
+    "c": "mp_timelimit",
+    "a": "<minutes>",
+    "d": "Durée de la carte."
+   },
+   {
+    "g": "Règles",
+    "c": "mp_friendlyfire",
+    "a": "<0 ou 1>",
+    "d": "Tirs sur les coéquipiers."
+   }
+  ]
  },
  {
   "id": "theship",
@@ -1568,7 +1922,63 @@
   },
   "install": "Le dossier ou le zip du serveur dédié « The Ship Dedicated Server » (outil Steam numéro 2403, il faut posséder le jeu).",
   "level": "documented",
-  "net": "steam"
+  "net": "steam",
+  "cmdHelp": [
+   {
+    "g": "Infos",
+    "c": "status",
+    "a": "",
+    "d": "Liste les joueurs : numéro, nom, ping."
+   },
+   {
+    "g": "Infos",
+    "c": "find",
+    "a": "<mot>",
+    "d": "Cherche les réglages qui contiennent ce mot."
+   },
+   {
+    "g": "Partie",
+    "c": "changelevel",
+    "a": "<carte>",
+    "d": "Change de carte (ex. changelevel de_dust2)."
+   },
+   {
+    "g": "Partie",
+    "c": "mp_restartgame",
+    "a": "<secondes>",
+    "d": "Recommence la partie après ce délai."
+   },
+   {
+    "g": "Messages",
+    "c": "say",
+    "a": "<texte>",
+    "d": "Message à tous les joueurs."
+   },
+   {
+    "g": "Joueurs",
+    "c": "kick",
+    "a": "<nom>",
+    "d": "Sort un joueur par son nom."
+   },
+   {
+    "g": "Joueurs",
+    "c": "kickid",
+    "a": "<numéro>",
+    "d": "Sort un joueur (numéro donné par status)."
+   },
+   {
+    "g": "Règles",
+    "c": "mp_timelimit",
+    "a": "<minutes>",
+    "d": "Durée de la carte."
+   },
+   {
+    "g": "Règles",
+    "c": "mp_friendlyfire",
+    "a": "<0 ou 1>",
+    "d": "Tirs sur les coéquipiers."
+   }
+  ]
  },
  {
   "id": "quake3",
@@ -1821,7 +2231,87 @@
     "bot": "bot"
    }
   },
-  "net": "yes"
+  "net": "yes",
+  "cmdHelp": [
+   {
+    "g": "Infos",
+    "c": "status",
+    "a": "",
+    "d": "Liste les joueurs : numéro, nom, ping."
+   },
+   {
+    "g": "Infos",
+    "c": "cmdlist",
+    "a": "",
+    "d": "Toutes les commandes du serveur."
+   },
+   {
+    "g": "Partie",
+    "c": "map",
+    "a": "<carte>",
+    "d": "Charge une carte."
+   },
+   {
+    "g": "Partie",
+    "c": "map_restart",
+    "a": "",
+    "d": "Recommence la carte en cours."
+   },
+   {
+    "g": "Messages",
+    "c": "say",
+    "a": "<texte>",
+    "d": "Message à tous les joueurs."
+   },
+   {
+    "g": "Joueurs",
+    "c": "clientkick",
+    "a": "<numéro>",
+    "d": "Sort un joueur (numéro donné par status)."
+   },
+   {
+    "g": "Joueurs",
+    "c": "kick",
+    "a": "<nom>",
+    "d": "Sort un joueur par son nom."
+   },
+   {
+    "g": "Joueurs",
+    "c": "addbot",
+    "a": "<nom> [niveau 1 à 5]",
+    "d": "Ajoute un bot (ex. addbot sarge 3)."
+   },
+   {
+    "g": "Joueurs",
+    "c": "kick allbots",
+    "a": "",
+    "d": "Retire tous les bots."
+   },
+   {
+    "g": "Règles",
+    "c": "fraglimit",
+    "a": "<nombre>",
+    "d": "Nombre de frags pour gagner."
+   },
+   {
+    "g": "Règles",
+    "c": "timelimit",
+    "a": "<minutes>",
+    "d": "Durée de la carte."
+   },
+   {
+    "g": "Règles",
+    "c": "capturelimit",
+    "a": "<nombre>",
+    "d": "Drapeaux pour gagner (capture du drapeau)."
+   },
+   {
+    "g": "Règles",
+    "c": "g_gametype",
+    "a": "<mode>",
+    "d": "Mode : 0 chacun pour soi, 1 duel, 3 équipes, 4 drapeau ; puis map_restart."
+   }
+  ]
  },
  {
   "id": "openarena",
@@ -2061,7 +2551,87 @@
   },
   "about": "Le jeu libre et gratuit qui ressemble à Quake III : même moteur, mêmes armes.",
   "how": "Décompresse, puis lance openarena.exe.",
-  "net": "yes"
+  "net": "yes",
+  "cmdHelp": [
+   {
+    "g": "Infos",
+    "c": "status",
+    "a": "",
+    "d": "Liste les joueurs : numéro, nom, ping."
+   },
+   {
+    "g": "Infos",
+    "c": "cmdlist",
+    "a": "",
+    "d": "Toutes les commandes du serveur."
+   },
+   {
+    "g": "Partie",
+    "c": "map",
+    "a": "<carte>",
+    "d": "Charge une carte."
+   },
+   {
+    "g": "Partie",
+    "c": "map_restart",
+    "a": "",
+    "d": "Recommence la carte en cours."
+   },
+   {
+    "g": "Messages",
+    "c": "say",
+    "a": "<texte>",
+    "d": "Message à tous les joueurs."
+   },
+   {
+    "g": "Joueurs",
+    "c": "clientkick",
+    "a": "<numéro>",
+    "d": "Sort un joueur (numéro donné par status)."
+   },
+   {
+    "g": "Joueurs",
+    "c": "kick",
+    "a": "<nom>",
+    "d": "Sort un joueur par son nom."
+   },
+   {
+    "g": "Joueurs",
+    "c": "addbot",
+    "a": "<nom> [niveau 1 à 5]",
+    "d": "Ajoute un bot (ex. addbot sarge 3)."
+   },
+   {
+    "g": "Joueurs",
+    "c": "kick allbots",
+    "a": "",
+    "d": "Retire tous les bots."
+   },
+   {
+    "g": "Règles",
+    "c": "fraglimit",
+    "a": "<nombre>",
+    "d": "Nombre de frags pour gagner."
+   },
+   {
+    "g": "Règles",
+    "c": "timelimit",
+    "a": "<minutes>",
+    "d": "Durée de la carte."
+   },
+   {
+    "g": "Règles",
+    "c": "capturelimit",
+    "a": "<nombre>",
+    "d": "Drapeaux pour gagner (capture du drapeau)."
+   },
+   {
+    "g": "Règles",
+    "c": "g_gametype",
+    "a": "<mode>",
+    "d": "Mode : 0 chacun pour soi, 1 duel, 3 équipes, 4 drapeau ; puis map_restart."
+   }
+  ]
  },
  {
   "id": "cod2",
@@ -2230,7 +2800,63 @@
    }
   },
   "install": "Le dossier du jeu suffit.",
-  "net": "yes"
+  "net": "yes",
+  "cmdHelp": [
+   {
+    "g": "Infos",
+    "c": "status",
+    "a": "",
+    "d": "Liste les joueurs : numéro, nom, ping."
+   },
+   {
+    "g": "Partie",
+    "c": "map",
+    "a": "<carte>",
+    "d": "Charge une carte (ex. map mp_carentan)."
+   },
+   {
+    "g": "Partie",
+    "c": "map_rotate",
+    "a": "",
+    "d": "Passe à la carte suivante de la liste."
+   },
+   {
+    "g": "Partie",
+    "c": "map_restart",
+    "a": "",
+    "d": "Recommence la carte en cours."
+   },
+   {
+    "g": "Partie",
+    "c": "fast_restart",
+    "a": "",
+    "d": "Recommence la manche sans recharger."
+   },
+   {
+    "g": "Messages",
+    "c": "say",
+    "a": "<texte>",
+    "d": "Message à tous les joueurs."
+   },
+   {
+    "g": "Joueurs",
+    "c": "clientkick",
+    "a": "<numéro>",
+    "d": "Sort un joueur (numéro donné par status)."
+   },
+   {
+    "g": "Joueurs",
+    "c": "kick",
+    "a": "<nom>",
+    "d": "Sort un joueur par son nom."
+   },
+   {
+    "g": "Règles",
+    "c": "g_gametype",
+    "a": "<mode>",
+    "d": "Mode de jeu (ex. dm, tdm, sd), puis map_restart."
+   }
+  ]
  },
  {
   "id": "cod4",
@@ -2440,7 +3066,63 @@
    }
   },
   "install": "Le dossier du jeu suffit (version 1.7 conseillée, la même sur tous les PC).",
-  "net": "yes"
+  "net": "yes",
+  "cmdHelp": [
+   {
+    "g": "Infos",
+    "c": "status",
+    "a": "",
+    "d": "Liste les joueurs : numéro, nom, ping."
+   },
+   {
+    "g": "Partie",
+    "c": "map",
+    "a": "<carte>",
+    "d": "Charge une carte (ex. map mp_carentan)."
+   },
+   {
+    "g": "Partie",
+    "c": "map_rotate",
+    "a": "",
+    "d": "Passe à la carte suivante de la liste."
+   },
+   {
+    "g": "Partie",
+    "c": "map_restart",
+    "a": "",
+    "d": "Recommence la carte en cours."
+   },
+   {
+    "g": "Partie",
+    "c": "fast_restart",
+    "a": "",
+    "d": "Recommence la manche sans recharger."
+   },
+   {
+    "g": "Messages",
+    "c": "say",
+    "a": "<texte>",
+    "d": "Message à tous les joueurs."
+   },
+   {
+    "g": "Joueurs",
+    "c": "clientkick",
+    "a": "<numéro>",
+    "d": "Sort un joueur (numéro donné par status)."
+   },
+   {
+    "g": "Joueurs",
+    "c": "kick",
+    "a": "<nom>",
+    "d": "Sort un joueur par son nom."
+   },
+   {
+    "g": "Règles",
+    "c": "g_gametype",
+    "a": "<mode>",
+    "d": "Mode de jeu (ex. dm, tdm, sd), puis map_restart."
+   }
+  ]
  },
  {
   "id": "cod6",
@@ -2620,7 +3302,63 @@
   },
   "install": "Le jeu d'origine n'a pas de serveur dédié : il faut le mod gratuit IW4x, sur tous les PC. Sinon un joueur héberge la partie.",
   "net": "no",
-  "netNote": "Le multijoueur d'origine passe par les services de Steam : il faut internet."
+  "netNote": "Le multijoueur d'origine passe par les services de Steam : il faut internet.",
+  "cmdHelp": [
+   {
+    "g": "Infos",
+    "c": "status",
+    "a": "",
+    "d": "Liste les joueurs : numéro, nom, ping."
+   },
+   {
+    "g": "Partie",
+    "c": "map",
+    "a": "<carte>",
+    "d": "Charge une carte (ex. map mp_carentan)."
+   },
+   {
+    "g": "Partie",
+    "c": "map_rotate",
+    "a": "",
+    "d": "Passe à la carte suivante de la liste."
+   },
+   {
+    "g": "Partie",
+    "c": "map_restart",
+    "a": "",
+    "d": "Recommence la carte en cours."
+   },
+   {
+    "g": "Partie",
+    "c": "fast_restart",
+    "a": "",
+    "d": "Recommence la manche sans recharger."
+   },
+   {
+    "g": "Messages",
+    "c": "say",
+    "a": "<texte>",
+    "d": "Message à tous les joueurs."
+   },
+   {
+    "g": "Joueurs",
+    "c": "clientkick",
+    "a": "<numéro>",
+    "d": "Sort un joueur (numéro donné par status)."
+   },
+   {
+    "g": "Joueurs",
+    "c": "kick",
+    "a": "<nom>",
+    "d": "Sort un joueur par son nom."
+   },
+   {
+    "g": "Règles",
+    "c": "g_gametype",
+    "a": "<mode>",
+    "d": "Mode de jeu (ex. dm, tdm, sd), puis map_restart."
+   }
+  ]
  },
  {
   "id": "cod8",
@@ -4458,7 +5196,8 @@
     "ctf7",
     "ctf8",
     "lms1"
-   ]
+   ],
+   "preview": "teeworlds"
   },
   "args": [
    "-f",
@@ -4483,7 +5222,123 @@
   "install": "Le zip « Teeworlds AnnoeuLan » décompressé.",
   "about": "Le mod à six classes.",
   "how": "Décompresse, puis lance teeworlds.exe.",
-  "net": "yes"
+  "net": "yes",
+  "cmdHelp": [
+   {
+    "g": "Infos",
+    "c": "status",
+    "a": "",
+    "d": "Liste les joueurs : numéro, nom, score."
+   },
+   {
+    "g": "Partie",
+    "c": "change_map",
+    "a": "<carte>",
+    "d": "Change de carte tout de suite."
+   },
+   {
+    "g": "Partie",
+    "c": "restart",
+    "a": "[secondes]",
+    "d": "Recommence la manche (après un compte à rebours)."
+   },
+   {
+    "g": "Partie",
+    "c": "pause",
+    "a": "",
+    "d": "Met la partie en pause, ou la reprend."
+   },
+   {
+    "g": "Messages",
+    "c": "say",
+    "a": "<texte>",
+    "d": "Message dans le chat de la partie."
+   },
+   {
+    "g": "Messages",
+    "c": "broadcast",
+    "a": "<texte>",
+    "d": "Message en grand au milieu de l'écran."
+   },
+   {
+    "g": "Joueurs",
+    "c": "kick",
+    "a": "<numéro> [raison]",
+    "d": "Sort un joueur (numéro donné par status)."
+   },
+   {
+    "g": "Joueurs",
+    "c": "ban",
+    "a": "<numéro> [minutes] [raison]",
+    "d": "Bannit un joueur pour la durée choisie."
+   },
+   {
+    "g": "Joueurs",
+    "c": "unban",
+    "a": "<adresse>",
+    "d": "Lève un bannissement."
+   },
+   {
+    "g": "Joueurs",
+    "c": "bans",
+    "a": "",
+    "d": "Liste les bannissements."
+   },
+   {
+    "g": "Équipes",
+    "c": "set_team",
+    "a": "<numéro> <équipe>",
+    "d": "Change l'équipe d'un joueur : -1 spectateur, 0 rouge, 1 bleu."
+   },
+   {
+    "g": "Équipes",
+    "c": "set_team_all",
+    "a": "<équipe>",
+    "d": "Met tout le monde dans la même équipe."
+   },
+   {
+    "g": "Équipes",
+    "c": "swap_teams",
+    "a": "",
+    "d": "Échange les deux équipes."
+   },
+   {
+    "g": "Équipes",
+    "c": "shuffle_teams",
+    "a": "",
+    "d": "Mélange les équipes."
+   },
+   {
+    "g": "Équipes",
+    "c": "lock_teams",
+    "a": "",
+    "d": "Bloque ou débloque les changements d'équipe."
+   },
+   {
+    "g": "Règles",
+    "c": "sv_scorelimit",
+    "a": "<nombre>",
+    "d": "Score pour gagner (0 : sans limite)."
+   },
+   {
+    "g": "Règles",
+    "c": "sv_timelimit",
+    "a": "<minutes>",
+    "d": "Durée de la manche (0 : sans limite)."
+   },
+   {
+    "g": "Règles",
+    "c": "sv_player_slots",
+    "a": "<nombre>",
+    "d": "Places pour jouer (les autres regardent)."
+   },
+   {
+    "g": "Règles",
+    "c": "password",
+    "a": "\"<texte>\"",
+    "d": "Mot de passe de la partie (\"\" pour l'enlever)."
+   }
+  ]
  },
  {
   "id": "teeworlds",
@@ -4660,7 +5515,8 @@
     "ctf7",
     "ctf8",
     "lms1"
-   ]
+   ],
+   "preview": "teeworlds"
   },
   "args": [
    "-f",
@@ -4687,7 +5543,123 @@
    "data/ui/gametypes/zone.png"
   ],
   "how": "Décompresse, puis lance teeworlds.exe.",
-  "net": "yes"
+  "net": "yes",
+  "cmdHelp": [
+   {
+    "g": "Infos",
+    "c": "status",
+    "a": "",
+    "d": "Liste les joueurs : numéro, nom, score."
+   },
+   {
+    "g": "Partie",
+    "c": "change_map",
+    "a": "<carte>",
+    "d": "Change de carte tout de suite."
+   },
+   {
+    "g": "Partie",
+    "c": "restart",
+    "a": "[secondes]",
+    "d": "Recommence la manche (après un compte à rebours)."
+   },
+   {
+    "g": "Partie",
+    "c": "pause",
+    "a": "",
+    "d": "Met la partie en pause, ou la reprend."
+   },
+   {
+    "g": "Messages",
+    "c": "say",
+    "a": "<texte>",
+    "d": "Message dans le chat de la partie."
+   },
+   {
+    "g": "Messages",
+    "c": "broadcast",
+    "a": "<texte>",
+    "d": "Message en grand au milieu de l'écran."
+   },
+   {
+    "g": "Joueurs",
+    "c": "kick",
+    "a": "<numéro> [raison]",
+    "d": "Sort un joueur (numéro donné par status)."
+   },
+   {
+    "g": "Joueurs",
+    "c": "ban",
+    "a": "<numéro> [minutes] [raison]",
+    "d": "Bannit un joueur pour la durée choisie."
+   },
+   {
+    "g": "Joueurs",
+    "c": "unban",
+    "a": "<adresse>",
+    "d": "Lève un bannissement."
+   },
+   {
+    "g": "Joueurs",
+    "c": "bans",
+    "a": "",
+    "d": "Liste les bannissements."
+   },
+   {
+    "g": "Équipes",
+    "c": "set_team",
+    "a": "<numéro> <équipe>",
+    "d": "Change l'équipe d'un joueur : -1 spectateur, 0 rouge, 1 bleu."
+   },
+   {
+    "g": "Équipes",
+    "c": "set_team_all",
+    "a": "<équipe>",
+    "d": "Met tout le monde dans la même équipe."
+   },
+   {
+    "g": "Équipes",
+    "c": "swap_teams",
+    "a": "",
+    "d": "Échange les deux équipes."
+   },
+   {
+    "g": "Équipes",
+    "c": "shuffle_teams",
+    "a": "",
+    "d": "Mélange les équipes."
+   },
+   {
+    "g": "Équipes",
+    "c": "lock_teams",
+    "a": "",
+    "d": "Bloque ou débloque les changements d'équipe."
+   },
+   {
+    "g": "Règles",
+    "c": "sv_scorelimit",
+    "a": "<nombre>",
+    "d": "Score pour gagner (0 : sans limite)."
+   },
+   {
+    "g": "Règles",
+    "c": "sv_timelimit",
+    "a": "<minutes>",
+    "d": "Durée de la manche (0 : sans limite)."
+   },
+   {
+    "g": "Règles",
+    "c": "sv_player_slots",
+    "a": "<nombre>",
+    "d": "Places pour jouer (les autres regardent)."
+   },
+   {
+    "g": "Règles",
+    "c": "password",
+    "a": "\"<texte>\"",
+    "d": "Mot de passe de la partie (\"\" pour l'enlever)."
+   }
+  ]
  },
  {
   "id": "minecraft",
@@ -4874,7 +5846,93 @@
    "kick": "kick {{.v}}"
   },
   "net": "yes",
-  "netNote": "Le serveur ne vérifie pas les comptes sur internet. Chaque joueur lance le jeu une fois avec internet avant la LAN."
+  "netNote": "Le serveur ne vérifie pas les comptes sur internet. Chaque joueur lance le jeu une fois avec internet avant la LAN.",
+  "cmdHelp": [
+   {
+    "g": "Infos",
+    "c": "list",
+    "a": "",
+    "d": "Liste les joueurs connectés."
+   },
+   {
+    "g": "Infos",
+    "c": "help",
+    "a": "",
+    "d": "Toutes les commandes du serveur."
+   },
+   {
+    "g": "Messages",
+    "c": "say",
+    "a": "<texte>",
+    "d": "Message à tous les joueurs."
+   },
+   {
+    "g": "Joueurs",
+    "c": "kick",
+    "a": "<joueur>",
+    "d": "Sort un joueur."
+   },
+   {
+    "g": "Joueurs",
+    "c": "ban",
+    "a": "<joueur>",
+    "d": "Bannit un joueur."
+   },
+   {
+    "g": "Joueurs",
+    "c": "pardon",
+    "a": "<joueur>",
+    "d": "Lève un bannissement."
+   },
+   {
+    "g": "Joueurs",
+    "c": "op",
+    "a": "<joueur>",
+    "d": "Donne les droits d'organisateur dans le jeu."
+   },
+   {
+    "g": "Joueurs",
+    "c": "deop",
+    "a": "<joueur>",
+    "d": "Retire ces droits."
+   },
+   {
+    "g": "Joueurs",
+    "c": "tp",
+    "a": "<joueur> <autre joueur>",
+    "d": "Téléporte un joueur vers un autre."
+   },
+   {
+    "g": "Monde",
+    "c": "time set",
+    "a": "<day|night>",
+    "d": "Met le jour ou la nuit."
+   },
+   {
+    "g": "Monde",
+    "c": "weather",
+    "a": "<clear|rain>",
+    "d": "Change la météo."
+   },
+   {
+    "g": "Monde",
+    "c": "gamemode",
+    "a": "<survival|creative> <joueur>",
+    "d": "Change le mode d'un joueur."
+   },
+   {
+    "g": "Monde",
+    "c": "difficulty",
+    "a": "<peaceful|easy|normal|hard>",
+    "d": "Change la difficulté."
+   },
+   {
+    "g": "Monde",
+    "c": "save-all",
+    "a": "",
+    "d": "Enregistre le monde tout de suite."
+   }
+  ]
  },
  {
   "id": "tmnf",

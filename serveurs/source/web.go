@@ -174,6 +174,7 @@ func (a *App) routes() http.Handler {
 	})
 	a.localRoutes(api)
 	mux.HandleFunc("GET /telecharger/{name}", a.serveShare)
+	mux.HandleFunc("GET /api/mapimg", a.serveMapImg)
 	mux.HandleFunc("GET /", serveWeb)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()

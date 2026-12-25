@@ -72,6 +72,7 @@ type MapScan struct {
 	Keep    string   `json:"keep,omitempty"`
 	Exclude string   `json:"exclude,omitempty"`
 	Default []string `json:"default,omitempty"`
+	Preview string   `json:"preview,omitempty"` // « teeworlds » : aperçu dessiné depuis le fichier de la carte
 }
 type File struct {
 	Path   string   `json:"path"`
@@ -139,10 +140,16 @@ type Game struct {
 	} `json:"control,omitempty"`
 	Settings []Setting `json:"settings,omitempty"`
 	Maps     *MapScan  `json:"maps,omitempty"`
-	Args     []string  `json:"args,omitempty"`
-	Files    []File    `json:"files,omitempty"`
-	Cmd      Commands  `json:"cmd"`
-	Links    []struct {
+	CmdHelp  []struct {
+		G string `json:"g"` // groupe
+		C string `json:"c"` // commande
+		A string `json:"a"` // arguments
+		D string `json:"d"` // explication
+	} `json:"cmdHelp,omitempty"`
+	Args  []string `json:"args,omitempty"`
+	Files []File   `json:"files,omitempty"`
+	Cmd   Commands `json:"cmd"`
+	Links []struct {
 		Label string `json:"label"`
 		Port  string `json:"port"`
 	} `json:"links,omitempty"`

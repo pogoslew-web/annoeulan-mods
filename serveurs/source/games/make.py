@@ -301,7 +301,7 @@ def tw(id,name,marker,exe,modes,maps,dmap,extra,cfg,**k):
    settings=[NAME(name,live='sv_name "{{.v}}"'),s('mode','Mode de jeu','select','dm',options=modes),MAP(dmap),MAPS(),MAX(16,64,live='sv_player_slots {{.v}}'),PW(live='password "{{.v}}"'),
      s('scorelimit','Score pour gagner','int',20,min=0,max=1000,live='sv_scorelimit {{.v}}',help='0 : sans limite. CTF : compte 200 points ou plus.'),s('timelimit','Durée (minutes)','int',0,min=0,max=1000,live='sv_timelimit {{.v}}'),s('warmup','Échauffement (secondes)','int',0,min=0,max=600)]+extra+[
      s('perip','Joueurs par adresse IP','int',4,min=1,max=64,advanced=True),CFG],
-   maps=dict(files=['data/maps/*.map'],default=maps),args=['-f','annoeulan_{{.id}}.cfg'],
+   maps=dict(files=['data/maps/*.map'],default=maps,preview='teeworlds'),args=['-f','annoeulan_{{.id}}.cfg'],
    files=[dict(path='annoeulan_{{.id}}.cfg',text='''sv_name "{{.name}}"
 sv_port {{.port}}
 sv_register 0
@@ -460,5 +460,41 @@ for k,v in NET.items():
     for i in v.split(): next(d for d in D if d['id']==i)['net']=k
 for k,v in NOTE.items(): next(d for d in D if d['id']==k)['netNote']=v
 assert all('net' in d for d in D),[d['id'] for d in D if 'net' not in d]
+# ------------------------------------------------------------------ aide de la console : commandes utiles, par famille de jeux
+def H(g,c,a,d): return dict(g=g,c=c,a=a,d=d)
+TW_HELP=[H('Infos','status','','Liste les joueurs : numéro, nom, score.'),
+ H('Partie','change_map','<carte>','Change de carte tout de suite.'),H('Partie','restart','[secondes]','Recommence la manche (après un compte à rebours).'),H('Partie','pause','','Met la partie en pause, ou la reprend.'),
+ H('Messages','say','<texte>','Message dans le chat de la partie.'),H('Messages','broadcast','<texte>','Message en grand au milieu de l\'écran.'),
+ H('Joueurs','kick','<numéro> [raison]','Sort un joueur (numéro donné par status).'),H('Joueurs','ban','<numéro> [minutes] [raison]','Bannit un joueur pour la durée choisie.'),H('Joueurs','unban','<adresse>','Lève un bannissement.'),H('Joueurs','bans','','Liste les bannissements.'),
+ H('Équipes','set_team','<numéro> <équipe>','Change l\'équipe d\'un joueur : -1 spectateur, 0 rouge, 1 bleu.'),H('Équipes','set_team_all','<équipe>','Met tout le monde dans la même équipe.'),H('Équipes','swap_teams','','Échange les deux équipes.'),H('Équipes','shuffle_teams','','Mélange les équipes.'),H('Équipes','lock_teams','','Bloque ou débloque les changements d\'équipe.'),
+ H('Règles','sv_scorelimit','<nombre>','Score pour gagner (0 : sans limite).'),H('Règles','sv_timelimit','<minutes>','Durée de la manche (0 : sans limite).'),H('Règles','sv_player_slots','<nombre>','Places pour jouer (les autres regardent).'),H('Règles','password','"<texte>"','Mot de passe de la partie ("" pour l\'enlever).')]
+Q3_HELP=[H('Infos','status','','Liste les joueurs : numéro, nom, ping.'),H('Infos','cmdlist','','Toutes les commandes du serveur.'),
+ H('Partie','map','<carte>','Charge une carte.'),H('Partie','map_restart','','Recommence la carte en cours.'),
+ H('Messages','say','<texte>','Message à tous les joueurs.'),
+ H('Joueurs','clientkick','<numéro>','Sort un joueur (numéro donné par status).'),H('Joueurs','kick','<nom>','Sort un joueur par son nom.'),H('Joueurs','addbot','<nom> [niveau 1 à 5]','Ajoute un bot (ex. addbot sarge 3).'),H('Joueurs','kick allbots','','Retire tous les bots.'),
+ H('Règles','fraglimit','<nombre>','Nombre de frags pour gagner.'),H('Règles','timelimit','<minutes>','Durée de la carte.'),H('Règles','capturelimit','<nombre>','Drapeaux pour gagner (capture du drapeau).'),H('Règles','g_gametype','<mode>','Mode : 0 chacun pour soi, 1 duel, 3 équipes, 4 drapeau ; puis map_restart.')]
+COD_HELP=[H('Infos','status','','Liste les joueurs : numéro, nom, ping.'),
+ H('Partie','map','<carte>','Charge une carte (ex. map mp_carentan).'),H('Partie','map_rotate','','Passe à la carte suivante de la liste.'),H('Partie','map_restart','','Recommence la carte en cours.'),H('Partie','fast_restart','','Recommence la manche sans recharger.'),
+ H('Messages','say','<texte>','Message à tous les joueurs.'),
+ H('Joueurs','clientkick','<numéro>','Sort un joueur (numéro donné par status).'),H('Joueurs','kick','<nom>','Sort un joueur par son nom.'),
+ H('Règles','g_gametype','<mode>','Mode de jeu (ex. dm, tdm, sd), puis map_restart.')]
+SRC_HELP=[H('Infos','status','','Liste les joueurs : numéro, nom, ping.'),H('Infos','find','<mot>','Cherche les réglages qui contiennent ce mot.'),
+ H('Partie','changelevel','<carte>','Change de carte (ex. changelevel de_dust2).'),H('Partie','mp_restartgame','<secondes>','Recommence la partie après ce délai.'),
+ H('Messages','say','<texte>','Message à tous les joueurs.'),
+ H('Joueurs','kick','<nom>','Sort un joueur par son nom.'),H('Joueurs','kickid','<numéro>','Sort un joueur (numéro donné par status).'),
+ H('Règles','mp_timelimit','<minutes>','Durée de la carte.'),H('Règles','mp_friendlyfire','<0 ou 1>','Tirs sur les coéquipiers.')]
+CSS_HELP=[H('Joueurs','bot_add','','Ajoute un bot.'),H('Joueurs','bot_kick','','Retire tous les bots.'),H('Règles','mp_maxrounds','<nombre>','Nombre de manches avant de changer de carte.')]
+MC_HELP=[H('Infos','list','','Liste les joueurs connectés.'),H('Infos','help','','Toutes les commandes du serveur.'),
+ H('Messages','say','<texte>','Message à tous les joueurs.'),
+ H('Joueurs','kick','<joueur>','Sort un joueur.'),H('Joueurs','ban','<joueur>','Bannit un joueur.'),H('Joueurs','pardon','<joueur>','Lève un bannissement.'),H('Joueurs','op','<joueur>','Donne les droits d\'organisateur dans le jeu.'),H('Joueurs','deop','<joueur>','Retire ces droits.'),H('Joueurs','tp','<joueur> <autre joueur>','Téléporte un joueur vers un autre.'),
+ H('Monde','time set','<day|night>','Met le jour ou la nuit.'),H('Monde','weather','<clear|rain>','Change la météo.'),H('Monde','gamemode','<survival|creative> <joueur>','Change le mode d\'un joueur.'),H('Monde','difficulty','<peaceful|easy|normal|hard>','Change la difficulté.'),H('Monde','save-all','','Enregistre le monde tout de suite.')]
+for d in D:
+  i=d['id']
+  if i.startswith('teeworlds'): d['cmdHelp']=TW_HELP
+  elif i in('quake3','openarena'): d['cmdHelp']=Q3_HELP
+  elif i in('cod2','cod4','cod6'): d['cmdHelp']=COD_HELP
+  elif (d.get('control') or {}).get('type')=='rcon': d['cmdHelp']=SRC_HELP+(CSS_HELP if i=='css' else [])
+  elif i=='minecraft': d['cmdHelp']=MC_HELP
+
 json.dump(D,open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'jeux.json'),'w'),ensure_ascii=False,indent=1)
 print(len(D),'jeux,',sum(d['kind']=='dedicated' for d in D),'avec serveur dédié')

@@ -181,9 +181,9 @@ function route() {
   const m = $('#main'); if (!m) return;
   if (view && view.end) view.end();
   m.textContent = '';
-  const top = p[0] === 'serveur' ? '' : p[0];
+  const top = p[0] === 'serveur' ? '' : p[0] === 'nouveau' ? 'jeux' : p[0];
   document.querySelectorAll('.nav').forEach(a => { const on = a.dataset.h === top; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
-  const pages = { '': homeView, serveur: serverView, jeux: gamesView, fichiers: filesView, mesures: metricsView, journal: eventsView, reglages: settingsView };
+  const pages = { '': homeView, serveur: serverView, nouveau: newServerView, jeux: gamesView, fichiers: filesView, mesures: metricsView, journal: eventsView, reglages: settingsView };
   view = (pages[p[0]] || homeView)(m, p[1], p[2]) || {};
   scrollTo(0, 0); update();
 }
@@ -280,7 +280,7 @@ function playTab(box, s0, id) {
     g.cmd.say && el('form.row', { onsubmit: act(async () => { if (!say.value.trim()) return; await api(`servers/${id}/say`, { value: say.value }); say.value = ''; toast('Message envoyé'); }) }, el('div.grow', {}, say), el('button.btn', { type: 'submit' }, 'Envoyer')),
     g.actions && el('div.row', { style: 'margin-top:10px' }, g.actions.map(a => el('button.btn', { onclick: act(async () => { await api(`servers/${id}/command`, { value: a.cmd }); toast(a.label); }) }, a.label))),
     g.links && el('div.row', { style: 'margin-top:10px' }, g.links.map(l => el('button.btn', { onclick: act(async () => { const c = await api('servers/' + id); window.open(`http://${S.ip}:${c.ports[l.port]}/`, '_blank', 'noopener'); }) }, l.label))));
-  box.append(el('div.two', {}, el('div', {}, quick.childNodes.length ? el('section.panel', {}, el('h2', {}, 'Actions'), quick) : null, el('section.panel', {}, el('h2', {}, 'Console'), con, form, !g.control && el('p.small.muted', {}, 'Ce jeu n\'accepte pas de commandes depuis le panneau.'))), right));
+  box.append(el('div.two', {}, el('div', {}, quick.childNodes.length ? el('section.panel', {}, el('h2', {}, 'Actions'), quick) : null, el('section.panel', {}, el('h2', {}, 'Console'), con, form, g.control && cmdHelp(g, inp), !g.control && el('p.small.muted', {}, 'Ce jeu n\'accepte pas de commandes depuis le panneau.'))), right));
   if (mapSet) api(`options?game=${g.id}&install=${encodeURIComponent(s0.admin.install)}`).then(o => { for (const x of o.maps) mapSel.append(el('option', { value: x, selected: x === byId(id).map }, x)); }).catch(() => {});
   let pos = '', key = '', t;
   (async function loop() {
@@ -316,51 +316,162 @@ function playTab(box, s0, id) {
     const f = facts(s); const add = (a, b) => f.append(el('dt', {}, a), el('dd', {}, b));
     if (isOn(s)) { add('Lancé depuis', ago(S.now - s.since)); add('Processeur', nf(s.admin.cpu, 1) + ' %'); add('Mémoire', bytes(s.admin.mem)); }
     if (s.admin.restarts) add('Relances', String(s.admin.restarts));
-    info.append(el('div', { style: 'display:grid;gap:12px' }, f, isOn(s) && s.known ? playersLine(s) : null, address(s), s.joinText && el('div.small.muted', {}, s.joinText)));
+    const src = mapImg(g, s.admin.install, s.map);
+    info.append(el('div', { style: 'display:grid;gap:12px' }, src && el('img.curmap', { src, alt: 'Carte ' + s.map, onerror: e => e.target.remove() }), f, isOn(s) && s.known ? playersLine(s) : null, address(s), s.joinText && el('div.small.muted', {}, s.joinText)));
   } };
 }
 
-// Formulaire commun : création et réglages
-function mapsField(st, all, val) {
-  let chosen = [...val]; const left = el('ul'), right = el('ul'), q = el('input', { placeholder: 'Chercher une carte', 'aria-label': 'Chercher une carte' });
+// aide de la console : les commandes utiles du jeu, un clic les met dans la ligne de commande
+function cmdHelp(g, inp) {
+  const l = g.cmdHelp || []; if (!l.length) return el('p.small.muted', { style: 'margin-top:10px' }, 'Flèches haut et bas : reprendre une commande déjà envoyée.');
+  const groups = [...new Set(l.map(x => x.g))]; let cur = 'Tout'; const tabs = el('div.tabs'), body = el('tbody'), q = el('input', { type: 'search', placeholder: 'Chercher une commande', 'aria-label': 'Chercher une commande', style: 'margin-bottom:8px' });
   const draw = () => {
-    left.textContent = right.textContent = ''; const f = q.value.toLowerCase();
-    for (const x of all.filter(x => !chosen.includes(x) && x.toLowerCase().includes(f)).slice(0, 400)) left.append(el('li', {}, el('button.grow', { type: 'button', title: 'Ajouter', onclick: () => { chosen.push(x); draw(); } }, '+ ' + x)));
-    chosen.forEach((x, i) => right.append(el('li', {}, el('span.grow', {}, `${i + 1}. ${x}`), el('button', { type: 'button', 'aria-label': 'Monter ' + x, disabled: !i, onclick: () => { chosen.splice(i - 1, 0, chosen.splice(i, 1)[0]); draw(); } }, '↑'), el('button', { type: 'button', 'aria-label': 'Retirer ' + x, onclick: () => { chosen.splice(i, 1); draw(); } }, '✕'))));
+    tabs.textContent = ''; for (const t of ['Tout', ...groups]) tabs.append(el('button.btn.mini', { type: 'button', 'aria-pressed': String(t === cur), onclick: () => { cur = t; draw(); } }, t));
+    body.textContent = ''; const f = q.value.toLowerCase();
+    for (const x of l.filter(x => (cur === 'Tout' || x.g === cur) && (x.c + ' ' + x.d).toLowerCase().includes(f)))
+      body.append(el('tr', { tabindex: '0', title: 'Mettre dans la ligne de commande', onclick: () => put(x), onkeydown: e => { if (e.key === 'Enter') put(x); } }, el('td', {}, el('code', {}, x.c, x.a && el('i', {}, ' ' + x.a))), el('td', {}, x.d)));
+  };
+  const put = x => { inp.value = x.c + (x.a ? ' ' : ''); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); };
+  q.addEventListener('input', draw); draw();
+  return el('details.cmdhelp', {}, el('summary', {}, '❔ Commandes possibles (' + l.length + ')'), el('div.in', {}, tabs, q, el('table', {}, body), el('p.hint', {}, 'Clique une commande pour la mettre dans la ligne, complète ce qui est entre < > puis Entrée. [ ] : facultatif. Flèches haut et bas : reprendre une commande déjà envoyée.')));
+}
+// Formulaire commun : création et réglages, en sections claires avec un résumé à côté
+const mapImg = (g, install, name) => g.maps && g.maps.preview && install && name ? `/api/mapimg?game=${encodeURIComponent(g.id)}&install=${encodeURIComponent(install)}&map=${encodeURIComponent(name)}` : '';
+// aperçu en grand au survol d'un nom de carte
+let tipBox;
+function mapTip(target, src, name) {
+  if (!src) return;
+  target.addEventListener('mouseenter', () => {
+    if (!tipBox) { tipBox = el('div.maptip', { 'aria-hidden': 'true' }, el('img', { alt: '' }), el('b')); document.body.append(tipBox); tipBox.firstChild.onerror = () => tipBox.classList.add('noimg'); tipBox.firstChild.onload = () => tipBox.classList.remove('noimg'); }
+    const host = target.closest('dialog') || document.body; if (tipBox.parentNode !== host) host.append(tipBox);   // devant les fenêtres
+    tipBox.classList.remove('noimg'); tipBox.firstChild.src = src; tipBox.lastChild.textContent = name; tipBox.classList.add('on');
+    const r = target.getBoundingClientRect(), w = 420, right = r.right + 14 + w < innerWidth;
+    tipBox.style.left = (right ? r.right + 14 : Math.max(8, r.left - w - 14)) + 'px'; tipBox.style.top = Math.max(8, Math.min(innerHeight - 300, r.top - 40)) + 'px';
+  });
+  target.addEventListener('mouseleave', () => tipBox && tipBox.classList.remove('on'));
+}
+function mapPick(g, install, all, val, onchange) {   // une carte : vignettes (avec aperçu) ou boutons
+  let cur = val; const q = el('input.search', { type: 'search', placeholder: `Chercher parmi ${all.length} cartes`, 'aria-label': 'Chercher une carte' }), grid = el('div.mapgrid', { role: 'radiogroup', 'aria-label': 'Carte' });
+  const pics = !!(g.maps && g.maps.preview);
+  const draw = () => {
+    grid.textContent = ''; const f = q.value.toLowerCase();
+    for (const x of all.filter(x => x.toLowerCase().includes(f)).slice(0, 300)) {
+      const src = mapImg(g, install, x);
+      const b = el('button.mapc', { type: 'button', role: 'radio', 'aria-checked': String(x === cur), class: pics ? 'pic' : '', onclick: () => { cur = x; draw(); onchange(); } }, pics && el('span.th', {}, el('img', { src, alt: '', loading: 'lazy', onerror: e => e.target.remove() })), el('span.n', {}, x));
+      if (pics) mapTip(b, src, x); grid.append(b);
+    }
+    if (!grid.children.length) grid.append(el('p.muted', {}, 'Aucune carte ne correspond.'));
   };
   q.addEventListener('input', draw); draw();
-  return { node: el('div.field.wide', {}, el('div.lab', {}, st.label), el('div.maps', {}, el('div', {}, q, el('div', { style: 'height:6px' }), left), el('div', {}, el('div.cap', {}, 'Ordre de passage'), right)), st.help && el('small', {}, st.help)), get: () => chosen };
+  return { node: el('div', {}, all.length > 12 && el('div', { style: 'margin-bottom:10px' }, q), grid), get: () => cur };
 }
+function mapsField(g, install, st, all, val, onchange) {   // suite de cartes, dans l'ordre
+  let chosen = [...val]; const left = el('ul'), right = el('ul'), q = el('input', { type: 'search', placeholder: 'Chercher une carte', 'aria-label': 'Chercher une carte' });
+  const draw = () => {
+    left.textContent = right.textContent = ''; const f = q.value.toLowerCase();
+    for (const x of all.filter(x => !chosen.includes(x) && x.toLowerCase().includes(f)).slice(0, 400)) { const b = el('button.grow', { type: 'button', title: 'Ajouter à la suite', onclick: () => { chosen.push(x); draw(); onchange(); } }, el('span.plus', {}, '+'), x); mapTip(b, mapImg(g, install, x), x); left.append(el('li', {}, b)); }
+    chosen.forEach((x, i) => { const n = el('span.grow', {}, el('span.num', {}, i + 1), x); mapTip(n, mapImg(g, install, x), x); right.append(el('li', {}, n, el('button', { type: 'button', 'aria-label': 'Monter ' + x, disabled: !i, onclick: () => { chosen.splice(i - 1, 0, chosen.splice(i, 1)[0]); draw(); onchange(); } }, '↑'), el('button', { type: 'button', 'aria-label': 'Retirer ' + x, onclick: () => { chosen.splice(i, 1); draw(); onchange(); } }, '✕'))); });
+    if (!chosen.length) right.append(el('li.muted.small', { style: 'padding:10px' }, 'Aucune : la même carte recommence. Clique une carte à gauche pour l\'ajouter.'));
+  };
+  q.addEventListener('input', draw); draw();
+  return { node: el('div.maps', {}, el('div', {}, el('div.cap', {}, 'Cartes du jeu'), q, el('div', { style: 'height:6px' }), left), el('div', {}, el('div.cap', {}, 'Ordre de passage après la première'), right)), get: () => chosen };
+}
+const CFG_GROUPS = [
+  ['partie', 'Partie', 'Ce que les joueurs voient dans la liste : le nom, le mode de jeu et le nombre de places.'],
+  ['cartes', 'Cartes', 'La carte du début, puis celles qui suivent.'],
+  ['regles', 'Règles', 'Comment on gagne et combien de temps dure une manche.'],
+  ['bots', 'Bots', 'Des joueurs gérés par l\'ordinateur pour compléter les équipes.'],
+  ['options', 'Options du jeu', 'À activer ou non selon l\'ambiance de la LAN.'],
+  ['reseau', 'Serveur et démarrage', 'Le port du jeu et ce que fait le serveur tout seul.'],
+  ['avance', 'Avancé', 'Rarement utile : les valeurs proposées conviennent.']];
+const groupOf = st => st.advanced ? 'avance' : st.key === 'ram' ? 'reseau' : st.key.startsWith('bot') ? 'bots' : ['name', 'password', 'max', 'mode', 'world', 'seed', 'eula'].includes(st.key) ? 'partie' : st.type === 'map' || st.type === 'maps' ? 'cartes' : st.type === 'bool' ? 'options' : 'regles';
 async function serverForm(g, cur, install, onsave, label) {
-  const o = await api(`options?game=${g.id}&install=${encodeURIComponent(install.value)}`), get = {}, simple = el('div.form'), adv = el('div.form'), loc = SES.local;
-  const lab = (st, i) => el('label.field', {}, el('span', {}, st.label), i, st.help && el('small', {}, st.help));
+  const o = await api(`options?game=${g.id}&install=${encodeURIComponent(install.value)}`), get = {}, loc = SES.local, inst = install.value;
+  const sec = {}; for (const [k] of CFG_GROUPS) sec[k] = el('div.cfg-body');
+  let sum = () => {}; const changed = () => sum();
+  const field = (st, input, wide) => el('div.cfg-f', { class: wide ? 'wide' : '' }, el('label.cfg-l', {}, st.label), input, st.help && el('small', {}, st.help));
+  const labels = {};   // valeur -> texte, pour le résumé
   for (const st of g.settings || []) {
     const v = cur.settings && st.key in cur.settings ? cur.settings[st.key] : st.default, off = st.local && !loc; let n, i;
-    if (st.type === 'bool') { i = el('input', { type: 'checkbox', checked: !!v, disabled: off }); n = el('label.field.check', {}, i, el('span', { style: 'margin:0' }, st.label, st.help && el('small', {}, st.help))); get[st.key] = () => i.checked; }
-    else if (st.type === 'maps') { const f = mapsField(st, o.maps, v || []); n = f.node; get[st.key] = f.get; }
-    else if (st.type === 'select' || st.type === 'map') {
-      const l = st.type === 'map' ? o.maps.map(x => ({ v: x, label: x })) : [...st.options, ...(o.scan[st.key] || [])];
-      let val = String(v); if (!l.some(x => x.v === val)) { const same = l.find(x => x.v.toLowerCase() === val.toLowerCase()); if (same) val = same.v; else if (cur.id && st.type === 'map') l.unshift({ v: val, label: val }); }
-      i = el('select', { disabled: off }, l.map(x => el('option', { value: x.v, selected: x.v === val }, x.label))); n = lab(st, i); get[st.key] = () => i.value;
-    }
-    else if (st.type === 'int') { i = el('input', { type: 'number', value: v, min: st.min, max: st.max || null, required: true, disabled: off }); n = lab(st, i); get[st.key] = () => +i.value; }
-    else if (st.type === 'area') { i = el('textarea', { value: v || '', disabled: off, spellcheck: 'false' }); n = lab(st, i); n.classList.add('wide'); get[st.key] = () => i.value; }
-    else { i = el('input', { type: 'text', value: v || '', maxlength: st.type === 'password' ? 30 : st.max || 300, disabled: off, autocomplete: 'off' }); n = lab(st, i); get[st.key] = () => i.value; }
+    if (st.type === 'bool') {
+      i = el('input', { type: 'checkbox', checked: !!v, disabled: off, onchange: changed });
+      n = el('label.cfg-sw', {}, el('span', {}, el('b', {}, st.label), st.help && el('small', {}, st.help)), i); get[st.key] = () => i.checked;
+    } else if (st.type === 'maps') { const f = mapsField(g, inst, st, o.maps, v || [], changed); n = el('div.cfg-f.wide', {}, el('label.cfg-l', {}, st.label), f.node, st.help && el('small', {}, st.help)); get[st.key] = f.get; }
+    else if (st.type === 'map') {
+      let val = String(v); const l = [...o.maps]; if (!l.includes(val)) { const same = l.find(x => x.toLowerCase() === val.toLowerCase()); if (same) val = same; else if (cur.id || !l.length) l.unshift(val); else val = l[0]; }
+      const f = mapPick(g, inst, l, val, changed); n = el('div.cfg-f.wide', {}, el('label.cfg-l', {}, st.label), f.node, st.help && el('small', {}, st.help)); get[st.key] = f.get;
+    } else if (st.type === 'select') {
+      const l = [...st.options, ...(o.scan[st.key] || [])]; let val = String(v); if (!l.some(x => x.v === val)) val = (l[0] || {}).v;
+      labels[st.key] = Object.fromEntries(l.map(x => [x.v, x.label]));
+      if (l.length <= 6 && !off) {   // peu de choix : des boutons, tout est visible d'un coup
+        let curv = val; const seg = el('div.seg', { role: 'radiogroup', 'aria-label': st.label });
+        const draw = () => { seg.textContent = ''; for (const x of l) seg.append(el('button', { type: 'button', role: 'radio', 'aria-checked': String(x.v === curv), onclick: () => { curv = x.v; draw(); changed(); } }, x.label)); };
+        draw(); n = field(st, seg, true); get[st.key] = () => curv;
+      } else { i = el('select', { disabled: off, onchange: changed }, l.map(x => el('option', { value: x.v, selected: x.v === val }, x.label))); n = field(st, i); get[st.key] = () => i.value; }
+    } else if (st.type === 'int') {
+      i = el('input', { type: 'number', value: v, min: st.min, max: st.max || null, required: true, disabled: off, oninput: changed });
+      const bump = d => () => { const x = Math.max(st.min ?? -1e9, Math.min(st.max ?? 1e9, (+i.value || 0) + d)); i.value = x; changed(); };
+      n = field({ ...st, help: [st.help, st.max != null ? `De ${nf(st.min ?? 0)} à ${nf(st.max)}.` : ''].filter(Boolean).join(' ') }, el('div.step', {}, el('button', { type: 'button', 'aria-label': 'Moins', disabled: off, onclick: bump(-1) }, '−'), i, el('button', { type: 'button', 'aria-label': 'Plus', disabled: off, onclick: bump(1) }, '+')));
+      get[st.key] = () => +i.value;
+    } else if (st.type === 'area') { i = el('textarea', { value: v || '', disabled: off, spellcheck: 'false' }); n = field(st, i, true); get[st.key] = () => i.value; }
+    else if (st.type === 'password') {
+      i = el('input', { type: 'password', value: v || '', maxlength: 30, disabled: off, autocomplete: 'off', placeholder: 'Aucun', oninput: changed });
+      n = field(st, el('div.pw', {}, i, el('button', { type: 'button', 'aria-label': 'Montrer le mot de passe', onclick: () => { i.type = i.type === 'password' ? 'text' : 'password'; } }, '👁')));
+      get[st.key] = () => i.value;
+    } else { i = el('input', { type: 'text', value: v || '', maxlength: st.max || 300, disabled: off, autocomplete: 'off', oninput: changed, class: st.key === 'name' ? 'big' : '' }); n = field(st, i, st.key === 'name'); get[st.key] = () => i.value; }
     if (off) n.append(el('small', {}, 'Modifiable sur le PC serveur seulement.'));
-    (st.advanced ? adv : simple).append(n);
+    sec[groupOf(st)].append(n);
   }
   const ports = {}; const pv = cur.id ? cur.ports : o.ports;
-  for (const p of g.ports) { if (p.offset || p.fixed) continue; const i = el('input', { type: 'number', value: pv[p.key], min: 1024, max: 65500, required: true }); ports[p.key] = i; (p.advanced ? adv : simple).append(lab({ label: p.label, help: p.default === pv[p.key] ? '' : `Habituel : ${p.default}` }, i)); }
-  const chk = (t, h, v) => { const i = el('input', { type: 'checkbox', checked: v }); return [i, el('label.field.check', {}, i, el('span', { style: 'margin:0' }, t, el('small', {}, h)))]; };
-  const [pub, n1] = chk('Visible par les joueurs', 'Sur la page d\'accueil, quand il est lancé.', cur.public ?? true), [ar, n2] = chk('Relancer après une panne', 'Il s\'arrête d\'insister après 5 pannes en 10 minutes.', cur.autoRestart ?? true), [as, n3] = chk('Démarrer avec le panneau', 'Se lance tout seul à l\'ouverture.', cur.autoStart ?? false), [win, n4] = chk('Montrer la fenêtre du serveur', 'Sur le PC serveur. Utile pour comprendre une panne.', cur.window ?? false);
+  for (const p of g.ports) {
+    if (p.offset || p.fixed) continue;
+    const i = el('input', { type: 'number', value: pv[p.key], min: 1024, max: 65500, required: true, oninput: changed }); ports[p.key] = i;
+    const help = [p.lan ? `Le jeu cherche ses parties en réseau local entre ${p.default} et ${p.lan} : reste dans cette plage.` : '', p.default === pv[p.key] ? '' : `Habituel : ${p.default}.`].filter(Boolean).join(' ');
+    sec[p.advanced ? 'avance' : 'reseau'].append(field({ label: p.label + ' (' + p.proto.toUpperCase() + ')', help }, i));
+  }
+  const sw = (t, h, v) => { const i = el('input', { type: 'checkbox', checked: v, onchange: changed }); return [i, el('label.cfg-sw', {}, el('span', {}, el('b', {}, t), el('small', {}, h)), i)]; };
+  const [pub, n1] = sw('Visible par les joueurs', 'Affiché sur la page des parties quand il est lancé.', cur.public ?? true), [ar, n2] = sw('Relancer après une panne', 'Il s\'arrête d\'insister après 5 pannes en 10 minutes.', cur.autoRestart ?? true), [as, n3] = sw('Démarrer avec le panneau', 'Se lance tout seul quand le PC serveur démarre le panneau.', cur.autoStart ?? false), [win, n4] = sw('Montrer la fenêtre du serveur', 'Sur le PC serveur. Utile pour comprendre une panne.', cur.window ?? false);
+  sec.reseau.append(el('div.cfg-sws', {}, n1, n2, n3));
   const args = el('input', { value: cur.args || '', disabled: !loc, autocomplete: 'off', spellcheck: 'false' });
-  if (g.console && !g.visible) adv.append(n4); const an = lab({ label: 'Options de lancement en plus', help: loc ? 'Ajoutées à la fin de la ligne de commande.' : 'Modifiable sur le PC serveur seulement.' }, args); an.classList.add('wide'); adv.append(an);
-  const form = el('form', { onsubmit: act(async () => {
+  if (g.console && !g.visible) sec.avance.append(el('div.cfg-sws', {}, n4));
+  sec.avance.append(field({ label: 'Options de lancement en plus', help: loc ? 'Ajoutées à la fin de la ligne de commande.' : 'Modifiable sur le PC serveur seulement.' }, args, true));
+  // les interrupteurs côte à côte dans une même liste
+  const opts = [...sec.options.children]; if (opts.length) { sec.options.textContent = ''; sec.options.append(el('div.cfg-sws', {}, opts)); }
+  const used = CFG_GROUPS.filter(([k]) => sec[k].children.length), id = 'cfg' + Math.random().toString(36).slice(2, 7);
+  const nav = el('nav.cfg-nav', { 'aria-label': 'Étapes' }, used.map(([k, t], n) => el('a', { href: `#${id}-${k}`, onclick: e => { e.preventDefault(); const t2 = document.getElementById(`${id}-${k}`); if (k === 'avance') t2.open = true; t2.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, el('span', {}, n + 1), t)));
+  const sections = used.map(([k, t, h], n) => {
+    const head = [el('span.cfg-n', {}, n + 1), el('div', {}, el('h3', {}, t), el('p', {}, h))];
+    return k === 'avance' ? el('details.cfg-sec', { id: `${id}-${k}` }, el('summary.cfg-h', {}, head), sec[k]) : el('section.cfg-sec', { id: `${id}-${k}` }, el('div.cfg-h', {}, head), sec[k]);
+  });
+  // résumé en direct
+  const sumBox = el('div.cfg-sumlist'), pic = el('div.cfg-pic');
+  sum = () => {
+    const v = {}; for (const k in get) v[k] = get[k](); sumBox.textContent = '';
+    const line = (a, b) => b !== '' && b != null && sumBox.append(el('div', {}, el('span', {}, a), el('b', {}, b)));
+    line('Nom', v.name); if ('mode' in v) line('Mode', (labels.mode || {})[v.mode] || v.mode); if ('max' in v) line('Places', plural(v.max, 'joueur'));
+    if ('map' in v) line('Carte', v.map); if (v.maps && v.maps.length) line('Ensuite', plural(v.maps.length, 'carte')); if ('password' in v) line('Mot de passe', v.password ? 'Oui' : 'Non');
+    for (const p of g.ports) if (ports[p.key] && !p.advanced) line('Port', ports[p.key].value);
+    line('Visible', pub.checked ? 'Oui' : 'Non');
+    const src = mapImg(g, inst, v.map); pic.textContent = ''; if (src) pic.append(el('img', { src, alt: 'Aperçu de ' + v.map, onerror: e => e.target.remove() }));
+  };
+  const form = el('form.cfg', { onsubmit: act(async () => {
     const st = {}; for (const k in get) st[k] = get[k](); const pp = {}; for (const k in ports) pp[k] = +ports[k].value;
     await onsave({ game: g.id, install: install.value, settings: st, ports: pp, public: pub.checked, autoRestart: ar.checked, autoStart: as.checked, window: win.checked, args: args.value });
-  }) }, simple, el('div.form', { style: 'margin-top:20px' }, n1, n2, n3), el('details', {}, el('summary', {}, 'Réglages avancés'), adv), el('div.foot', {}, el('button.btn.main', { type: 'submit' }, label)));
+  }) }, nav, el('div.cfg-main', {}, sections), el('aside.cfg-sum', {}, el('div.cfg-sumc', {}, el('div.cfg-sumt', {}, g.img && el('img', { src: `/img/${g.id}.jpg`, alt: '' }), el('div', {}, el('small', {}, cur.id ? 'Réglages du serveur' : 'Nouveau serveur'), el('b', {}, g.name))), pic, sumBox, el('button.btn.main.wide', { type: 'submit' }, label), el('p.small.muted', {}, cur.id ? 'Certains réglages demandent de redémarrer le serveur.' : 'Le serveur est créé arrêté : démarre-le ensuite.'))));
   form.addEventListener('invalid', e => { const d = e.target.closest('details'); if (d) d.open = true; }, true);
+  sum();
   return form;
+}
+// page « nouveau serveur » : plus de place qu'une fenêtre pour bien régler la partie
+function newServerView(m, gid, dir) {
+  const g = game(gid);
+  if (!g || !g.installs.length) { m.append(el('div.panel.empty', {}, el('h2', {}, 'Ce jeu n\'est pas prêt sur ce PC'), el('a.btn', { href: '#/jeux' }, 'Retour aux jeux'))); return; }
+  dir = dir ? decodeURIComponent(dir) : ''; if (!g.installs.includes(dir)) dir = g.installs[0];
+  const install = el('select', { 'aria-label': 'Dossier du jeu', onchange: () => load() }, g.installs.map(x => el('option', { value: x, selected: x === dir }, x))), fb = el('div');
+  const load = async () => { fb.textContent = ''; try { fb.append(await serverForm(g, {}, install, async v => { const r = await api('servers', v); clearTimeout(timer); await tick(gen); location.hash = '#/serveur/' + r.id; toast('Serveur créé : démarre-le avec « Démarrer »'); }, 'Créer le serveur')); } catch (e) { toast(e.message, 'bad'); } };
+  m.append(el('div.head', {}, el('div', {}, el('a.small.muted', { href: '#/jeux/' + g.id }, '← ' + g.name), el('h1', {}, 'Nouveau serveur ' + g.name))), notes(g),
+    g.installs.length > 1 ? el('label.field', { style: 'margin-bottom:16px;max-width:640px' }, el('span', {}, 'Dossier du jeu'), install) : '', fb);
+  load();
 }
 function settingsTab(box, s, id) {
   const g = game(s.game);
@@ -372,7 +483,7 @@ function settingsTab(box, s, id) {
       const r = await api('servers/' + id, v); clearTimeout(timer); tick(gen);
       if (r.restart) { if (await confirmBox('Enregistré', 'Certains réglages demandent un redémarrage du serveur. Redémarrer maintenant ?', 'Redémarrer')) await doAct({ id }, 'restart'); } else toast('Enregistré');
     }, 'Enregistrer');
-    box.append(notes(g), el('section.panel', {}, form), el('section.panel', {}, el('h2', {}, 'Dossier du jeu'), el('div.row', {}, el('div.grow', {}, install), SES.local && el('button.btn', { onclick: act(() => api('local/open', { id })) }, 'Ouvrir')), el('div.foot', {}, el('button.btn.danger', { onclick: act(async () => { if (await confirmBox('Supprimer ce serveur ?', 'Il disparaît du panneau. Le jeu et ses fichiers restent sur le disque.', 'Supprimer', true)) { await api('servers/' + id, undefined, 'DELETE'); location.hash = '#/'; clearTimeout(timer); tick(gen); toast('Serveur supprimé'); } }) }, 'Supprimer ce serveur'))));
+    box.append(notes(g), form, el('section.panel', { style: 'margin-top:20px' }, el('h2', {}, 'Dossier du jeu'), el('div.row', {}, el('div.grow', {}, install), SES.local && el('button.btn', { onclick: act(() => api('local/open', { id })) }, 'Ouvrir')), el('div.foot', {}, el('button.btn.danger', { onclick: act(async () => { if (await confirmBox('Supprimer ce serveur ?', 'Il disparaît du panneau. Le jeu et ses fichiers restent sur le disque.', 'Supprimer', true)) { await api('servers/' + id, undefined, 'DELETE'); location.hash = '#/'; clearTimeout(timer); tick(gen); toast('Serveur supprimé'); } }) }, 'Supprimer ce serveur'))));
   })().catch(e => toast(e.message, 'bad'));
 }
 function notes(g) {
@@ -423,11 +534,10 @@ async function gameDialog(g) {
     const add = async dir => { await api('local/install', { game: g.id, dir }); await refreshGames(); toast('Dossier ajouté'); draw(); };
     const tools = SES.local && el('div.row', {}, el('button.btn', { class: g.installs.length ? '' : 'main', onclick: () => folderDialog('Dossier de ' + g.name, add) }, 'Choisir le dossier'), el('button.btn', { onclick: () => folderDialog('Zip de ' + g.name, async zip => { await api('local/prepare', { game: g.id, zip }); prepDialog(g, draw); }, true) }, 'Choisir un zip'));
     if (!g.installs.length) { box.append(g.avail === 'absent' ? el('div.warnbox', {}, el('b', {}, 'Indisponible : '), 'ce jeu n\'a pas été trouvé sur les disques du PC serveur. Copie son dossier ou son zip sur un disque de ce PC : il sera trouvé tout seul (ou choisis-le ci-dessous).') : '', el('h3', {}, 'Où est le jeu ?'), el('p', {}, g.install), el('p.small.muted', {}, 'Fichier recherché : ' + g.exe.slice(0, 3).join(' ou ')), zips.map(z => el('div.row', { style: 'margin:12px 0' }, el('div.grow', { style: 'overflow-wrap:anywhere' }, el('b', {}, 'Trouvé : ' + z.name), el('div.small.muted', {}, z.path)), el('button.btn.main', { onclick: act(async () => { await api('local/prepare', { game: g.id, zip: z.path }); prepDialog(g, draw); }) }, 'Préparer le serveur'))), tools || el('p', {}, 'Ajoute son dossier ou son zip depuis le PC serveur.')); return; }
-    const install = el('select', { onchange: () => load() }, g.installs.map(x => el('option', { value: x }, x))), fb = el('div');
-    const load = async () => { fb.textContent = ''; try { fb.append(await serverForm(g, {}, install, async v => { const r = await api('servers', v); d.close(); clearTimeout(timer); await tick(gen); location.hash = '#/serveur/' + r.id; toast('Serveur créé'); }, 'Créer le serveur')); } catch (e) { toast(e.message, 'bad'); } };
-    box.append(el('label.field', { style: 'margin-bottom:18px' }, el('span', {}, 'Dossier du jeu'), install), fb);
+    const install = el('select', {}, g.installs.map(x => el('option', { value: x }, x)));
+    box.append(el('label.field', { style: 'margin-bottom:18px' }, el('span', {}, 'Dossier du jeu'), install),
+      el('div.foot', { style: 'justify-content:flex-start;margin-top:0' }, el('button.btn.main', { onclick: () => { d.close(); location.hash = '#/nouveau/' + g.id + '/' + encodeURIComponent(install.value); } }, 'Configurer un serveur →')));
     if (tools) { tools.append(el('button.btn.ghost', { onclick: act(async () => { await api('local/install', { game: g.id, dir: install.value }, 'DELETE'); await refreshGames(); draw(); }) }, 'Oublier ce dossier')); box.append(el('details', {}, el('summary', {}, 'Autres dossiers'), tools)); }
-    await load();
   };
   draw();
 }

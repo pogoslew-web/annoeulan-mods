@@ -38,7 +38,7 @@
   function forgetPrev() { try { for (var i = localStorage.length - 1; i >= 0; i--) { var k = localStorage.key(i); if (/^al:.*:dev$/.test(k)) localStorage.removeItem(k); } } catch (e) {} prev = []; }
   // ancien pseudo (avant la gestion par site) : proposé dans la fenêtre, jamais pris d'office
   var legacy = '';
-  try { legacy = JSON.parse(localStorage.getItem('annoeulan-vote:name') || '""') || ''; } catch (e) {}
+  try { legacy = JSON.parse(localStorage.getItem('annoeulan-vote:name') || '""') || localStorage.getItem('al:pseudo') || ''; } catch (e) {}
 
   var esc = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); };
   var fold = function (s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
@@ -78,16 +78,37 @@
   function setState(d) {
     if (!d || d.api !== 'annoeulan-pseudo') return;
     state = { name: d.name || '', protected: d.protected === undefined ? state.protected : !!d.protected, banned: +d.banned || 0, muted: +d.muted || 0, reason: d.reason || '' };
+    keepName();
     listeners.forEach(function (f) { try { f(state); } catch (e) {} });
+  }
+  /* pseudo donné aux jeux du navigateur (page /teeworlds) : celui du site. Changé dans le jeu, il y reste, jusqu'au
+     prochain changement sur le site. */
+  function keepName() {
+    if (!state.name) return;
+    try { if (localStorage.getItem('al:pseudo-site') !== state.name) { localStorage.setItem('al:pseudo-site', state.name); localStorage.setItem('al:pseudo', state.name); } } catch (e) {}
   }
   var lan = ONLINE_SITE ? Promise.resolve(false) : api('pseudo.php', null).then(function (d) { if (d.api === 'annoeulan-pseudo') forgetPrev(); setState(d); nudge(); return d.api === 'annoeulan-pseudo'; }, function () { return false; });
   /* pseudo créé avant les codes secrets : la fenêtre s'ouvre (une fois par visite) pour ajouter le code, obligatoire pour écrire */
   function nudge() {
+    firstName();
     if (!state.name || state.protected || window.top !== window) return;
     try { if (sessionStorage.getItem('al-nudge')) return; sessionStorage.setItem('al-nudge', '1'); } catch (e) {}
     askName('Chaque pseudo est maintenant protégé par un code secret : ajoute le tien pour garder « ' + state.name + ' » d’une LAN à l’autre.');
   }
 
+
+  /* première visite de la liste des jeux : le pseudo est demandé une seule fois, il sert ensuite partout (jeux du navigateur compris) */
+  function firstName() {
+    var v = document.getElementById('view-games');
+    if (state.name || !v || window.top !== window) return;
+    var ask = function () {
+      if (state.name || !v.classList.contains('active')) return;
+      try { if (sessionStorage.getItem('al-first')) return; sessionStorage.setItem('al-first', '1'); } catch (e) { return; }
+      askName('Il servira aussi dans les jeux qui se jouent dans le navigateur, sans te le redemander.');
+    };
+    ask();
+    if (window.MutationObserver) new MutationObserver(ask).observe(v, { attributes: true, attributeFilter: ['class'] });
+  }
 
   /* ---------- fenêtre « Choisis ton pseudo » ---------- */
   var modal = null, pending = null;

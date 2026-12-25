@@ -170,7 +170,7 @@ func (a *App) firewallExes() []string {
 	})
 	for id, dirs := range inst {
 		g := a.games[id]
-		if g == nil || id == twGame { // Teeworlds web : c'est le panneau qui parle au réseau
+		if g == nil || g.Retired || id == twGame { // Teeworlds web : c'est le panneau qui parle au réseau
 			continue
 		}
 		for _, d := range dirs {
@@ -238,13 +238,6 @@ func (a *App) localRoutes(api func(string, int, func(*http.Request) (any, error)
 	api("POST /api/local/match/end", local, a.apiMatchEnd)
 	api("GET /api/local/match/results", local, a.apiMatchResults)
 	api("GET /api/local/playing", local, a.apiPlaying)
-	api("POST /api/local/playerhost", local, func(r *http.Request) (any, error) {
-		var in struct{ Allow bool }
-		if err := body(r, &in); err != nil {
-			return nil, err
-		}
-		return map[string]bool{"playerHost": in.Allow}, a.store.edit(func(c *Config) error { c.PlayerHost = in.Allow; return nil })
-	})
 	api("GET /api/local/folders", local, func(r *http.Request) (any, error) {
 		p := r.URL.Query().Get("path")
 		dirs, zips := []string{}, []string{}

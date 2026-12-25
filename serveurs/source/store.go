@@ -53,27 +53,24 @@ type Hosted struct {
 	Since    int64  `json:"since"`
 }
 type Config struct {
-	Title    string              `json:"title"`
-	Message  string              `json:"message"`
-	Port     int                 `json:"port"`
-	IP       string              `json:"ip"` // adresse affichée ; vide : choix automatique
-	Java     string              `json:"java"`
-	Salt     string              `json:"salt"`
-	Hash     string              `json:"hash"`
-	Sessions map[string]int64    `json:"sessions"` // empreinte → fin de validité
-	Installs map[string][]string `json:"installs"`
-	Zips     []string            `json:"zips"` // zips de jeux trouvés sur les disques
-	Servers  []*Server           `json:"servers"`
-	Hosted   []*Hosted           `json:"hosted"`
-	Firewall []string            `json:"firewall"`
-	WWW      string              `json:"www"`   // dossier www de WAMP, quand le panneau LAN y est installé
-	Share    string              `json:"share"` // dossier des téléchargements ; vide : à côté des réglages
-	// PlayerHost : les joueurs peuvent héberger une partie depuis leur PC (Teeworlds AnnoeuLan).
-	// Non par défaut : les serveurs se lancent depuis le PC serveur.
-	PlayerHost bool        `json:"playerHost"`
-	TWWeb      bool        `json:"twWeb"` // le serveur Teeworlds web a déjà été créé une fois
-	Templates  []*Template `json:"templates"`
-	Alerts     struct {
+	Title     string              `json:"title"`
+	Message   string              `json:"message"`
+	Port      int                 `json:"port"`
+	IP        string              `json:"ip"` // adresse affichée ; vide : choix automatique
+	Java      string              `json:"java"`
+	Salt      string              `json:"salt"`
+	Hash      string              `json:"hash"`
+	Sessions  map[string]int64    `json:"sessions"` // empreinte → fin de validité
+	Installs  map[string][]string `json:"installs"`
+	Zips      []string            `json:"zips"` // zips de jeux trouvés sur les disques
+	Servers   []*Server           `json:"servers"`
+	Hosted    []*Hosted           `json:"hosted"`
+	Firewall  []string            `json:"firewall"`
+	WWW       string              `json:"www"`   // dossier www de WAMP, quand le panneau LAN y est installé
+	Share     string              `json:"share"` // dossier des téléchargements ; vide : à côté des réglages
+	TWWeb     bool                `json:"twWeb"` // le serveur Teeworlds web a déjà été créé une fois
+	Templates []*Template         `json:"templates"`
+	Alerts    struct {
 		CPU  int `json:"cpu"`
 		RAM  int `json:"ram"`
 		Disk int `json:"disk"` // Go libres

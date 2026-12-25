@@ -20,9 +20,11 @@ function serveurs_lire() {
         if (!is_array($s)) continue;
         $join = (string)($s['join'] ?? '');
         $ip = (string)($s['ip'] ?? '');
+        $web = !empty($s['play']);   // Teeworlds web : IP/teeworlds, jamais IP:port
         $out[] = [
             'name' => al_text($s['name'] ?? '', 60), 'game' => al_text($s['gameName'] ?? '', 60),
-            'addr' => $ip === '' ? '' : $ip . (empty($s['port']) ? '' : ':' . (int)$s['port']),
+            'addr' => $ip === '' ? '' : $ip . ($web ? '/teeworlds' : (empty($s['port']) ? '' : ':' . (int)$s['port'])),
+            'play' => $web ? (int)$s['port'] : 0,
             'players' => (int)($s['players'] ?? 0), 'max' => (int)($s['max'] ?? 0), 'known' => !empty($s['known']),
             'host' => al_text($s['host'] ?? '', 40), 'password' => !empty($s['password']), 'join' => strpos($join, 'steam://') === 0 ? $join : '', 'how' => al_text($s['joinText'] ?? '', 200),
         ];

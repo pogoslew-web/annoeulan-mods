@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -31,6 +32,7 @@ var twTypes = map[string]string{
 // twSetup : au démarrage, le jeu livré avec le panneau est prêt, avec un serveur à démarrer. Ce serveur n'est
 // créé qu'une fois : supprimé par l'organisateur, il ne revient pas.
 func (a *App) twSetup(dir string) {
+	a.dropRetired()
 	g := a.games[twGame]
 	if g == nil || g.findExe(dir) == "" {
 		return
@@ -51,6 +53,52 @@ func (a *App) twSetup(dir string) {
 	in := Server{Game: twGame, Install: dir, Public: true, AutoRestart: true, Settings: map[string]any{}, Ports: a.freePorts(g, "")}
 	if _, err := a.saveServer(in, "", true); err != nil {
 		a.mon.event("warn", "", "Teeworlds web : "+err.Error())
+	}
+}
+
+// dropRetired retire du panneau les Teeworlds en .exe. Leurs dossiers et leurs zips restent sur le disque, et
+// les modèles faits avec le mod (mêmes réglages) servent maintenant à Teeworlds web.
+func (a *App) dropRetired() {
+	gone := func(id string) bool { g := a.games[id]; return g != nil && g.Retired }
+	running := map[string]bool{}
+	a.mu.Lock()
+	for id, l := range a.live {
+		running[id] = l.Run != nil
+	}
+	a.mu.Unlock()
+	var names []string
+	find := false
+	a.store.read(func(c *Config) {
+		for _, s := range c.Servers {
+			if gone(s.Game) && !running[s.ID] {
+				names = append(names, a.name(s))
+			}
+		}
+		for id := range c.Installs {
+			find = find || gone(id)
+		}
+		find = find || len(names) > 0 || slices.ContainsFunc(c.Templates, func(t *Template) bool { return gone(t.Game) })
+	})
+	if !find {
+		return
+	}
+	a.store.edit(func(c *Config) error {
+		c.Servers = slices.DeleteFunc(c.Servers, func(s *Server) bool { return gone(s.Game) && !running[s.ID] })
+		for id := range c.Installs {
+			if gone(id) && !slices.ContainsFunc(c.Servers, func(s *Server) bool { return s.Game == id }) {
+				delete(c.Installs, id)
+			}
+		}
+		for _, t := range c.Templates {
+			if t.Game == "teeworldsae" {
+				t.Game = twGame
+			}
+		}
+		c.Templates = slices.DeleteFunc(c.Templates, func(t *Template) bool { return gone(t.Game) })
+		return nil
+	})
+	if len(names) > 0 {
+		a.mon.event("info", "", "Teeworlds se joue maintenant dans le navigateur. Retiré du panneau (les dossiers restent) : "+strings.Join(names, ", "))
 	}
 }
 
@@ -193,4 +241,28 @@ func onLAN(a netip.Addr) bool {
 		n, ok := x.(*net.IPNet)
 		return ok && n.Contains(a.AsSlice())
 	})
+}
+
+// twLink : la page http://<PC serveur>/teeworlds est installée et WAMP répond. Regardé toutes les 10 secondes au plus.
+func (a *App) twLink() bool {
+	d := a.siteDir()
+	if d == "" || !exists(filepath.Join(d, "teeworlds", "index.php")) {
+		return false
+	}
+	twSite.Lock()
+	defer twSite.Unlock()
+	if time.Since(twSite.at) > 10*time.Second {
+		c, err := net.DialTimeout("tcp4", "127.0.0.1:80", 200*time.Millisecond)
+		if err == nil {
+			c.Close()
+		}
+		twSite.at, twSite.on = time.Now(), err == nil
+	}
+	return twSite.on
+}
+
+var twSite struct {
+	sync.Mutex
+	at time.Time
+	on bool
 }

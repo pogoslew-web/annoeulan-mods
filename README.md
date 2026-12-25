@@ -65,16 +65,17 @@ Astuce : donner une adresse IP fixe au PC serveur dans la box (bail DHCP réserv
 ### Serveurs de jeux (programme « Serveurs AnnoeuLan »)
 
 L'installateur le copie dans `C:\wamp64\serveurs-annoeulan` (à côté de `www`, jamais servi par Apache) avec le raccourci « Panneau LAN » sur le Bureau : il lance ce programme en arrière-plan et ouvre le Panneau LAN, où les serveurs de jeux ont leur onglet (pas de code à taper sur le PC serveur). Les jeux présents sur les disques du PC serveur sont cherchés tout seuls (au lancement puis toutes les 2 h) ; les autres sont marqués « Indisponible ».
-- **Fournir un jeu** : poser son zip sur un disque, puis page *Fichiers* > **Chercher sur les disques** > **Préparer**. Le jeu est reconnu à son contenu et décompressé sur place. Un dossier de jeu déjà décompressé est reconnu aussi.
-- La liste **Jeux à fournir** dit ce qui manque, et quel fichier il faut.
-- **Les serveurs se créent et se lancent depuis le PC serveur** (depuis un autre PC, avec le code : arrêter, console, messages). Dans **Teeworlds AnnoeuLan**, les joueurs ne peuvent pas héberger de partie tant que l'organisateur ne l'a pas autorisé (page *Serveurs*, interrupteur « Les joueurs peuvent héberger une partie ») ; le jeu le demande au panneau sur le réseau local (UDP 8302). Le panneau lui donne aussi le numéro du zip décompressé sur le PC serveur : un joueur qui a un zip plus ancien voit « Ta version est ancienne : télécharge la nouvelle sur le site de la LAN ».
-- **Message dans les jeux** (page *Serveurs*) : un message envoyé d'un coup dans toutes les parties en cours (Teeworlds l'affiche en grand au milieu de l'écran, les autres jeux dans le chat).
-- **Joueurs** : dans l'onglet *Jouer* d'un serveur Teeworlds, le menu « Équipe… » passe un joueur dans l'équipe rouge ou bleue, ou en spectateur, sans taper de commande.
-- **Tuer un joueur** (Teeworlds AnnoeuLan, Edition 4 et plus) : bouton « Tuer » à côté de chaque joueur dans l'onglet *Jouer*, et dans le jeu lui-même sur le PC serveur (Échap > Players). Le joueur réapparaît aussitôt, sans perdre de point.
-- **Tir allié** (Teeworlds et Teeworlds AnnoeuLan) : case à cocher à la création du serveur, modifiable pendant la partie ; les tirs touchent aussi les coéquipiers dans les modes par équipes.
+- **Fournir un jeu** : poser son zip sur un disque, puis page *Jeux* > **Chercher maintenant** > **Préparer**. Le jeu est reconnu à son contenu et décompressé sur place. Un dossier de jeu déjà décompressé est reconnu aussi.
+- Le filtre **Indisponibles** de la page *Jeux* dit ce qui manque, et quel fichier il faut.
+- **Les serveurs se créent et se lancent depuis le PC serveur** (depuis un autre PC, avec le code : arrêter, console, messages).
+- **Message aux joueurs** (page *Serveurs*) : envoyé d'un coup dans toutes les parties en cours, ou affiché en haut de la page des joueurs (Teeworlds l'affiche en grand au milieu de l'écran, les autres jeux dans le chat).
+- **Joueurs** : dans l'onglet *Partie en cours* d'un serveur Teeworlds, le menu « Équipe… » passe un joueur dans l'équipe rouge ou bleue, ou en spectateur, sans taper de commande.
+- **Changer de mode ou de carte** (Teeworlds) : onglet *Partie en cours* > mode, « Six classes » ou « Jeu de base », carte > **Lancer**. Rien ne redémarre : les joueurs restent dans la partie. La capture du drapeau ne propose que les cartes qui ont des drapeaux.
+- **Tuer un joueur** (Teeworlds) : bouton « Tuer » à côté de chaque joueur dans l'onglet *Partie en cours*, et dans le jeu lui-même sur le PC serveur (Échap > Players). Le joueur réapparaît aussitôt, sans perdre de point.
+- **Tir allié** (Teeworlds) : case à cocher à la création du serveur, modifiable pendant la partie ; les tirs touchent aussi les coéquipiers dans les modes par équipes.
 - **Modèles** (PC serveur) : *Réglages* d'un serveur > « Enregistrer comme modèle » (par exemple « CTF 8 joueurs »). Les modèles sont proposés à la création d'un serveur.
 - **Tournois** : dans l'administration du site, l'arbre d'un tournoi propose un modèle pour les matchs ; « ▶ Serveur » sur un match crée et lance son serveur, nommé « Coupe · Demi-finale : A contre B ». Son adresse s'affiche dans l'arbre du site, et il s'arrête tout seul quand le gagnant est désigné.
-- **Score lu tout seul** : pendant le match, l'arbre de l'administration se met à jour toutes les 10 s et affiche le score du serveur. À la fin d'une partie de Teeworlds AnnoeuLan, il propose « Fin de partie : 3 – 1 » avec un bouton **Valider** (score des équipes en CTF ou par équipes, sinon score des joueurs). Les pseudos du jeu doivent ressembler à ceux de l'arbre ; sinon, la saisie reste à la main.
+- **Score lu tout seul** : pendant le match, l'arbre de l'administration se met à jour toutes les 10 s et affiche le score du serveur. À la fin d'une partie de Teeworlds, il propose « Fin de partie : 3 – 1 » avec un bouton **Valider** (score des équipes en CTF ou par équipes, sinon score des joueurs). Les pseudos du jeu doivent ressembler à ceux de l'arbre ; sinon, la saisie reste à la main.
 - **File d'attente des téléchargements** : administration > *Réglages*, « Téléchargements de jeux en même temps » (3 par défaut, 0 : sans limite). Au-delà, le joueur voit « tu es 2e » et son téléchargement part tout seul quand une place se libère ; le switch ne sature pas.
 - **Durée estimée** : la carte de téléchargement indique la taille et le temps prévu, calculé avec la vitesse réelle des derniers téléchargements de la LAN. Au-delà de 10 Go, le joueur confirme d'abord (place nécessaire sur son disque).
 - **Catalogue** : en plus de la recherche, des genres et des modes, filtres par **taille** (moins de 2 Go, 2 à 10 Go, plus de 10 Go) et **Sur le serveur** (jeux prêts à télécharger pendant la LAN).
@@ -122,6 +123,10 @@ Le bouton « Télécharger » n'est actif que si le jeu a été **trouvé sur le
 Il ouvre `/teeworlds/`, le jeu dans le navigateur ouvert par le panneau. Il n'apparaît que si Teeworlds web est installé sur le PC serveur (`www/teeworlds`), jamais sur le site en ligne.
 
 Teeworlds se joue seulement dans le navigateur : la carte et la fiche affichent « Jouer », et aucun zip Teeworlds n'est proposé aux joueurs, ni par le site (`al_web_games()` dans `lib/annoeulan.php`), ni par le panneau (`webOnly()` dans `serveurs/source/partage.go`).
+
+**Adresse et ports** : les joueurs ouvrent `http://<adresse du serveur>/teeworlds`, à ne pas confondre avec l'adresse seule, qui est celle du site. Chaque partie prend un port entre 8304 et 8310 ; un ancien serveur réglé sur un autre port est déplacé tout seul au démarrage.
+
+**Pseudo** : demandé une fois, au choix des jeux, puis donné tout seul aux jeux du navigateur (`js/core.js`, `serveurs/lien-teeworlds/index.php`). C'est la seule chose gardée dans le navigateur du joueur.
 
 **Teeworlds web** : Panneau LAN > Serveurs de jeux > carte « Teeworlds » > Démarrer. Le panneau ouvre lui-même la page du jeu (`serveurs/source/twweb.go`, `pont.go`), les joueurs n'installent rien. Le jeu est dans le dossier `serveurs/teeworlds-web/`, fabriqué par le dépôt `teeworlds-annoeulan-version-web` (`telechargement/Teeworlds-Web-PanneauLAN.zip`) et absent de ce dépôt : décompresse ce zip dans `serveurs/` avant de lancer `installer-wamp.bat`. Sans lui, tout le reste marche comme avant.
 

@@ -16,24 +16,23 @@ INSTALLER
    Choisis quand même le code organisateur (Réglages) : il sert à gérer depuis un autre PC
    (arrêter un serveur, console, messages). Créer et lancer un serveur : PC serveur seulement.
 4. Réglages > Autoriser dans le pare-feu. À refaire quand tu ajoutes un jeu.
-5. Teeworlds AnnoeuLan : par défaut, seul le PC serveur lance les parties (chez les joueurs,
-   « Héberger une partie » disparaît). Pour les autoriser : page Serveurs, interrupteur
-   « Les joueurs peuvent héberger une partie ». Le jeu le demande au panneau (UDP 8302).
-   Le panneau donne aussi aux jeux le numéro du zip Teeworlds AnnoeuLan décompressé sur le
-   PC serveur : un joueur qui a un zip plus ancien est prévenu de télécharger le nouveau.
 
 TEEWORLDS WEB (DANS LE NAVIGATEUR)
 Serveurs > carte « Teeworlds » > Démarrer. Les joueurs ouvrent http://<PC serveur>/teeworlds
 ou le bouton « Teeworlds » du site : rien à installer ni à télécharger chez eux.
 Le panneau doit rester ouvert pendant la partie. Le dossier « teeworlds-web » vient avec le
 programme : rien à y ouvrir. Sur le PC serveur, joue avec http://localhost/teeworlds pour
-avoir le bouton « Tuer ». teeworlds.exe ne voit pas ces parties.
+avoir le bouton « Tuer ».
+L'adresse seule, sans « /teeworlds », est celle du site. Ports des parties : 8304 à 8310.
+Le pseudo est demandé une seule fois, puis gardé par le navigateur du joueur.
+Changer de mode : Gérer > choisis le mode, les classes et la carte > Lancer. Les joueurs
+restent dans la partie. Si le serveur redémarre, ils reviennent tout seuls.
 
 FOURNIR LES JEUX
 1. Copie tes zips ou tes dossiers de jeux sur un disque du PC serveur.
-2. Fichiers > Chercher sur les disques. Le jeu est reconnu à son contenu, pas à son nom.
-3. Fichiers > Préparer. Le zip est décompressé et le serveur est prêt.
-Fichiers > Jeux à fournir : ce qui manque, avec le fichier attendu.
+2. Jeux > Chercher maintenant. Le jeu est reconnu à son contenu, pas à son nom.
+3. Jeux > Préparer. Le zip est décompressé et le serveur est prêt.
+Jeux > Indisponibles : ce qui manque, avec le fichier attendu.
 Fichiers > Changer de dossier : pour décompresser sur ton deuxième disque.
 Formats rar, 7z, iso ou programme d'installation : décompresse ou installe toi-même,
 puis Jeux > le jeu > Choisir le dossier.
@@ -42,7 +41,7 @@ CRÉER UN SERVEUR
 Jeux > clique sur le jeu > règle > Créer le serveur > Démarrer.
 
 LES JOUEURS
-Ils ouvrent l'adresse indiquée dans Réglages, par exemple http://169.254.1.10:8090
+Page des parties : l'adresse indiquée dans Réglages, par exemple http://169.254.1.10:8090
 Ils voient les parties ouvertes, leur adresse et les fichiers à télécharger.
 
 FICHIERS POUR LES JOUEURS
@@ -65,7 +64,7 @@ AVANT LA LAN
 - Lance une fois chaque jeu prévu. « À essayer » et « À confirmer » : pas encore vérifié
   avec le vrai jeu.
 - Les jeux « Hébergé par un joueur » n'ont pas de serveur dédié : utilise
-  « Annoncer une partie ».
+  « Annoncer la partie d'un joueur ».
 
 FERMER
 Icône près de l'horloge, clic droit > Tout arrêter et quitter.

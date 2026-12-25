@@ -96,23 +96,6 @@ func TestBroadcastAndTeam(t *testing.T) {
 	}
 }
 
-func TestBeaconVersion(t *testing.T) {
-	if r := beaconAnswer([]byte("AELAN?"), false, 7); string(r) != "AELAN1 host=0 tw=7" {
-		t.Errorf("%q", r)
-	}
-	a := testApp(t)
-	d1, d2 := t.TempDir(), t.TempDir()
-	for i, d := range []string{d1, d2} {
-		os.MkdirAll(filepath.Join(d, "data"), 0o755)
-		os.WriteFile(filepath.Join(d, "data", "annoeulan-version.txt"), []byte([]string{"3\r\n", "\ufeff12"}[i]), 0o644)
-	}
-	a.store.edit(func(c *Config) error { c.Installs = map[string][]string{"teeworldsae": {d1, d2}}; return nil })
-	twCache.at = twCache.at.AddDate(-1, 0, 0)
-	if v := a.twBuild(); v != 12 {
-		t.Error("version", v)
-	}
-}
-
 func TestScanResult(t *testing.T) {
 	a := testApp(t)
 	log := filepath.Join(t.TempDir(), "x.log")

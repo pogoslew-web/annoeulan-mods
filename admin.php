@@ -823,7 +823,7 @@ case 'tournaments':
                     . $form('tour_tpl', $hid . '<div class="row"><select name="tpl" class="grow" aria-label="Modèle de serveur des matchs">' . opts($o, $tplOk ? $cur : $guess) . '</select><button class="btn ghost">' . ($tplOk ? 'Changer' : 'Utiliser ce modèle') . '</button></div>');
             }
             $body .= '</div>';
-            // scores lus sur les serveurs des matchs (fin de partie annoncée par Teeworlds AnnoeuLan, sinon scores du moment)
+            // scores lus sur les serveurs des matchs (fin de partie annoncée par Teeworlds, sinon scores du moment)
             $scores = [];
             if ($tpls !== null) { $x = al_serveurs_api('/api/local/match/results?prefix=' . rawurlencode(al_match_tag($e['id'])), null, 2); if ($x['ok'] && is_array($x['data'])) $scores = $x['data']; }
             $body .= bracket_admin($e, $form, $tplOk, $scores);

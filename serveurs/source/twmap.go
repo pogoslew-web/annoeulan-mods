@@ -417,3 +417,49 @@ func (a *App) serveMapImg(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, max-age=86400")
 	w.Write(b)
 }
+
+// flagMaps : les cartes qui ont les deux drapeaux, les seules où la capture du drapeau se joue.
+func (g *Game) flagMaps(root string) []string {
+	out := []string{}
+	if g.Maps == nil || g.Maps.Preview != "teeworlds" || root == "" {
+		return out
+	}
+	for _, m := range g.maps(root) {
+		p := filepath.Join(root, "data", "maps", m+".map")
+		st, err := os.Stat(p)
+		if err != nil {
+			continue
+		}
+		k := fmt.Sprint(p, st.Size(), st.ModTime().UnixNano())
+		v, ok := twFlags.Load(k)
+		if !ok {
+			v = twHasFlags(p)
+			twFlags.Store(k, v)
+		}
+		if v.(bool) {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+var twFlags sync.Map
+
+func twHasFlags(p string) bool {
+	f, err := readTwFile(p)
+	if err != nil {
+		return false
+	}
+	for _, l := range f.items[5] {
+		if len(l) < 15 || l[1] != 2 || l[6]&1 == 0 { // calque du jeu
+			continue
+		}
+		red, blue := false, false
+		d := f.data(l[14], 64<<20)
+		for i := 0; i+3 < len(d); i += 4 {
+			red, blue = red || d[i] == 194, blue || d[i] == 195
+		}
+		return red && blue
+	}
+	return false
+}

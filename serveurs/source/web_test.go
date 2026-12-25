@@ -281,34 +281,9 @@ func TestOwnPollHidden(t *testing.T) {
 }
 
 func TestBeaconAnswer(t *testing.T) {
-	if r := beaconAnswer([]byte("AELAN?"), false, 0); string(r) != "AELAN1 host=0" {
-		t.Errorf("%q", r)
-	}
-	if r := beaconAnswer([]byte("AELAN? 1"), true, 0); string(r) != "AELAN1 host=1" {
-		t.Errorf("%q", r)
-	}
-	for _, q := range []string{"", "AELAN", "\xff\xff\xff\xffgie3", "AELAN1 host=1"} {
-		if r := beaconAnswer([]byte(q), true, 3); r != nil {
-			t.Errorf("%q : réponse inattendue %q", q, r)
+	for q, want := range map[string]string{"AELAN?": "AELAN1 host=0", "AELAN? 1": "AELAN1 host=0", "": "", "AELAN": "", "AELAN1 host=1": ""} {
+		if r := string(beaconAnswer([]byte(q))); r != want {
+			t.Errorf("%q : %q", q, r)
 		}
-	}
-}
-
-// L'option se règle sur le PC serveur seulement, et la balise la donne aux jeux.
-func TestPlayerHost(t *testing.T) {
-	a := testApp(t)
-	h := a.routes()
-	_, _, me := do(h, call{method: "POST", path: "/api/setup", body: `{"code":"bon-code"}`})
-	if a.playerHost() {
-		t.Fatal("autorisé par défaut")
-	}
-	if c, _, _ := do(h, call{method: "POST", path: "/api/local/playerhost", ip: "192.168.1.50", cookie: me, body: `{"allow":true}`}); c == 200 || a.playerHost() {
-		t.Fatal("réglé depuis un autre PC")
-	}
-	if c, b, _ := do(h, call{method: "POST", path: "/api/local/playerhost", cookie: me, body: `{"allow":true}`}); c != 200 || !a.playerHost() {
-		t.Fatal(c, b)
-	}
-	if _, b, _ := do(h, call{method: "GET", path: "/api/state", cookie: me}); !strings.Contains(b, `"playerHost":true`) {
-		t.Error("état sans playerHost")
 	}
 }

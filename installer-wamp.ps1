@@ -363,6 +363,7 @@ try {
   Write-Host '  ------------------------------------------------------' -ForegroundColor Green
   Write-Host '    C''est pret ! Adresses a donner aux joueurs :' -ForegroundColor Green
   foreach ($ip in $ips) { foreach ($s in $sources) { Write-Host "      http://$ip/$($s.Dossier)/" -ForegroundColor White } }
+  if (Test-Path -LiteralPath (Join-Path $www 'teeworlds\index.php')) { foreach ($ip in $ips) { Write-Host "      http://$ip/teeworlds  (Teeworlds, dans le navigateur)" -ForegroundColor White } }
   if ($ips.Count -gt 1) { Write-Host "    (la premiere est en general la bonne : celle du reseau du switch / DHCP)" -ForegroundColor DarkGray }
   $nomPc = ($env:COMPUTERNAME -replace '[^A-Za-z0-9-]', '').ToLower()
   if ($nomPc) {

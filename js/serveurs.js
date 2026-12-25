@@ -12,7 +12,8 @@
     var n = s.known ? s.players + (s.max ? ' / ' + s.max : '') + ' joueur' + ((s.max || s.players) > 1 ? 's' : '') : '';
     return '<li class="gs-item"><div class="gs-main"><strong>' + esc(s.name) + '</strong><span class="gs-game">' + esc(s.game) + (s.host ? ' · chez ' + esc(s.host) : '') + (s.password ? ' · mot de passe' : '') + '</span></div>' +
       (n ? '<span class="gs-n">' + n + '</span>' : '') + (s.addr ? '<code>' + esc(s.addr) + '</code>' : '') +
-      (s.join ? '<a class="gs-btn" href="' + esc(s.join) + '">Rejoindre</a>' : '') + (s.how ? '<small>' + esc(s.how) + '</small>' : '') + '</li>';
+      (s.play ? '<a class="gs-btn" target="_blank" rel="noopener" href="../teeworlds/?partie=' + Number(s.play) + '">Jouer</a>' : '') +
+      (s.join ? '<a class="gs-btn" href="' + esc(s.join) + '">Rejoindre</a>' : '') + (s.how && !s.play ? '<small>' + esc(s.how) + '</small>' : '') + '</li>';
   }
   function draw(d) {
     var key = JSON.stringify(d); if (key === last) return; last = key;

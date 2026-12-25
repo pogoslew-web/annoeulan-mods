@@ -261,7 +261,7 @@ function game_panel_html(array $p): string {
     if (!$p['servers']) return '<p class="muted">Aucune partie ouverte.</p>';
     $o = '<div class="devs">';
     foreach ($p['servers'] as $s) {
-        $o .= '<div class="dev"><span class="dot"></span><div class="devwho"><b>' . h($s['name'] ?? '') . '</b><code>' . h(($s['ip'] ?? '') . (!empty($s['port']) ? ':' . $s['port'] : '')) . '</code></div>'
+        $o .= '<div class="dev"><span class="dot"></span><div class="devwho"><b>' . h($s['name'] ?? '') . '</b><code>' . h(($s['ip'] ?? '') . (!empty($s['play']) ? '/teeworlds' : (!empty($s['port']) ? ':' . $s['port'] : ''))) . '</code></div>'
             . '<span class="tag">' . h($s['gameName'] ?? '') . '</span>' . (!empty($s['known']) ? '<span class="muted">' . (int)($s['players'] ?? 0) . (!empty($s['max']) ? ' / ' . (int)$s['max'] : '') . ' joueurs</span>' : '') . '</div>';
     }
     return $o . '</div>';
@@ -1077,13 +1077,17 @@ dl.info{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0;font-s
 
   <h2 id="acces">Accès des joueurs</h2>
   <p class="lead">Adresses à donner aux joueurs (PC reliés au switch). Avec un site par défaut, l’adresse seule suffit.</p>
+  <?php if ($ips && is_file($WWW . '/teeworlds/index.php')): $u = 'http://' . ($lanIp ?: $ips[0]) . '/teeworlds'; ?>
+  <div class="card" style="margin-bottom:16px"><b>Teeworlds</b><p class="muted small" style="margin:4px 0 8px">Pour jouer dans le navigateur, sans passer par le site.</p>
+    <div class="addr"><code><?= h($u) ?></code><button class="btn ghost sm" type="button" data-copy="<?= h($u) ?>">Copier</button></div></div>
+  <?php endif; ?>
   <div class="grid2">
     <div class="card">
       <?php if (!$ips): ?><p class="muted">Aucune adresse réseau détectée : vérifie le câble du switch.</p><?php endif; ?>
       <?php $pcName = strtolower((string)preg_replace('/[^A-Za-z0-9-]/', '', (string)@gethostname())); ?>
       <?php foreach (array_merge($ips, $pcName !== '' && $ips ? [$pcName] : []) as $ip): ?>
         <?php if ($ip === $pcName): ?><p class="muted small" style="margin:10px 0 4px">Par le nom du PC (marche aussi si le DHCP change l’adresse) :</p><?php endif; ?>
-        <?php foreach ($conf['default_site'] !== '' ? [''] : array_slice($sites, 0, 3) as $s): $u = 'http://' . $ip . '/' . ($s !== '' ? $s . '/' : ''); ?>
+        <?php foreach ($conf['default_site'] !== '' ? [''] : array_slice(array_values(array_diff($sites, ['teeworlds'])), 0, 3) as $s): $u = 'http://' . $ip . '/' . ($s !== '' ? $s . '/' : ''); ?>
         <div class="addr"><code><?= h($u) ?></code><button class="btn ghost sm" type="button" data-copy="<?= h($u) ?>">Copier</button></div>
         <?php endforeach; ?>
       <?php endforeach; ?>

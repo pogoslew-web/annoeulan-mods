@@ -5232,7 +5232,7 @@
   },
   "install": "Le zip « Teeworlds AnnoeuLan » décompressé.",
   "about": "Le mod à six classes.",
-  "how": "Décompresse, puis lance teeworlds.exe.",
+  "retired": true,
   "net": "yes",
   "cmdHelp": [
    {
@@ -5377,8 +5377,9 @@
    {
     "key": "port",
     "label": "Port du jeu et de la page",
-    "default": 8303,
-    "proto": "udp+tcp"
+    "default": 8304,
+    "proto": "udp+tcp",
+    "lan": 8310
    },
    {
     "key": "econport",
@@ -5396,7 +5397,7 @@
    "type": "econ",
    "port": "econport"
   },
-  "joinText": "Rien à installer : ouvre http://{ip}/teeworlds dans ton navigateur (ou http://{addr}/).",
+  "joinText": "Rien à installer : ouvre cette adresse dans ton navigateur.",
   "settings": [
    {
     "key": "name",
@@ -5436,20 +5437,24 @@
       "v": "lts",
       "label": "Dernière équipe"
      }
-    ]
+    ],
+    "live": "sv_gametype {{.v}}",
+    "reload": true
    },
    {
     "key": "map",
     "label": "Première carte",
     "type": "map",
-    "default": "Givrefolie"
+    "default": "Givrefolie",
+    "live": "sv_map \"{{.v}}\""
    },
    {
     "key": "maps",
     "label": "Cartes suivantes",
     "type": "maps",
     "default": [],
-    "help": "Dans l'ordre choisi. Aucune : la même carte recommence."
+    "help": "Dans l'ordre choisi. Aucune : la même carte recommence.",
+    "live": "sv_maprotation \"{{if .maps}}{{range rotation .map .maps}}{{.}} {{end}}{{end}}\""
    },
    {
     "key": "max",
@@ -5493,7 +5498,8 @@
     "type": "int",
     "default": 0,
     "min": 0,
-    "max": 600
+    "max": 600,
+    "live": "sv_warmup {{.v}}"
    },
    {
     "key": "teamdamage",
@@ -5507,14 +5513,18 @@
     "key": "classes",
     "label": "Les six classes",
     "type": "bool",
-    "default": true
+    "default": true,
+    "live": "sv_ae_classes {{if .v}}1{{else}}0{{end}}",
+    "reload": true,
+    "help": "Sniper, Médecin, Ingénieur, Soutien, Chimiste, Assaut. Sans : le Teeworlds de base, avec ses armes à ramasser."
    },
    {
     "key": "instant",
     "label": "Changer de classe tout de suite",
     "type": "bool",
     "default": false,
-    "live": "sv_ae_instant_class {{if .v}}1{{else}}0{{end}}"
+    "live": "sv_ae_instant_class {{if .v}}1{{else}}0{{end}}",
+    "help": "Sinon, la nouvelle classe arrive à la prochaine vie."
    },
    {
     "key": "bots",
@@ -5523,7 +5533,8 @@
     "default": 0,
     "min": 0,
     "max": 16,
-    "live": "sv_ae_bots {{.v}}"
+    "live": "sv_ae_bots {{.v}}",
+    "help": "0 : aucun bot."
    },
    {
     "key": "botlevel",
@@ -5553,7 +5564,8 @@
     "default": 4,
     "min": 1,
     "max": 16,
-    "advanced": true
+    "advanced": true,
+    "live": "sv_max_clients_per_ip {{.v}}"
    },
    {
     "key": "cfg",
@@ -5590,7 +5602,25 @@
     "ctf8",
     "lms1"
    ],
-   "preview": "teeworlds"
+   "preview": "teeworlds",
+   "names": {
+    "ctf1": "Herbeval",
+    "ctf2": "Glacefort",
+    "ctf3": "Sablenuit",
+    "ctf4": "Ravinelle",
+    "ctf5": "Nuagîles",
+    "ctf6": "Piranhia",
+    "ctf7": "Prairivale",
+    "ctf8": "Lunaliane",
+    "dm1": "Verdurette",
+    "dm2": "Taupinia",
+    "dm3": "Frimabourg",
+    "dm6": "Sablopuits",
+    "dm7": "Luciolia",
+    "dm8": "Crevaglace",
+    "dm9": "Mygalia",
+    "lms1": "Survival"
+   }
   },
   "args": [
    "-f",
@@ -5604,7 +5634,7 @@
   ],
   "cmd": {
    "stop": "shutdown",
-   "map": "change_map {{.v}}",
+   "map": "sv_map \"{{.v}}\"",
    "say": "say {{.v}}",
    "kick": "kick {{.v}}",
    "broadcast": "broadcast {{.v}}",
@@ -5613,7 +5643,8 @@
     "cmd": "status",
     "re": "id=(?P<id>\\d+) addr=\\S+ (?:.* )?name='(?P<name>.*)' score=(?P<score>-?\\d+)"
    },
-   "slay": "ae_kill {{.v}}"
+   "slay": "ae_kill {{.v}}",
+   "reload": "reload"
   },
   "install": "Livré avec le panneau, dans le dossier « teeworlds-web ».",
   "about": "Le mod à six classes, joué dans une page web. Rien à installer chez les joueurs.",
@@ -5953,7 +5984,7 @@
   "reject": [
    "data/ui/gametypes/zone.png"
   ],
-  "how": "Décompresse, puis lance teeworlds.exe.",
+  "retired": true,
   "net": "yes",
   "cmdHelp": [
    {

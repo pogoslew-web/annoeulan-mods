@@ -20,7 +20,7 @@ import (
 	"serveurs-annoeulan/query"
 )
 
-const version = "2.10.1"
+const version = "2.11.0"
 const title = "Serveurs AnnoeuLan"
 
 var quitOnce sync.Once
@@ -98,7 +98,7 @@ func main() {
 		var ids []string
 		st.read(func(c *Config) {
 			for _, s := range c.Servers {
-				if s.AutoStart {
+				if g := a.games[s.Game]; s.AutoStart && (g == nil || !g.Retired) {
 					ids = append(ids, s.ID)
 				}
 			}

@@ -245,6 +245,36 @@ func portFree(port int, proto, ip string) bool {
 	return true
 }
 
+// freeConsole : la console interne ne sert qu'au panneau. Si son port est encore pris (relance rapide, autre
+// programme), la partie démarre avec un autre, sans rien demander à l'organisateur.
+func (a *App) freeConsole(s *Server, g *Game, ip string) {
+	if g.Control == nil {
+		return
+	}
+	for _, p := range g.Ports {
+		n := g.ports(s)[p.Key]
+		if p.Key != g.Control.Port || !p.Advanced || p.Fixed || p.Offset != "" || portFree(n, p.Proto, ip) {
+			continue
+		}
+		used := map[int]bool{a.port: true}
+		a.store.read(func(c *Config) {
+			for _, x := range c.Servers {
+				if o := a.games[x.Game]; o != nil {
+					for _, q := range o.ports(x) {
+						used[q] = true
+					}
+				}
+			}
+		})
+		for q := n + 1; q < min(n+200, 65500); q++ {
+			if !used[q] && portFree(q, p.Proto, ip) {
+				s.Ports[p.Key] = q // pour cette fois : s est une copie
+				return
+			}
+		}
+	}
+}
+
 // ---- démarrage et arrêt
 
 func (a *App) name(s *Server) string {
@@ -286,6 +316,9 @@ func (a *App) launch(id string, l *Live, auto bool) error {
 	if g == nil || g.Kind != "dedicated" {
 		return errors.New("la fiche de ce jeu n'existe plus")
 	}
+	if g.Retired {
+		return errors.New("Teeworlds se joue maintenant dans le navigateur : lance « Teeworlds web »")
+	}
 	a.mu.Lock()
 	running := l.Run != nil
 	a.mu.Unlock()
@@ -322,6 +355,7 @@ func (a *App) launch(id string, l *Live, auto bool) error {
 		}
 	}
 	ip := a.lanIP()
+	a.freeConsole(s, g, ip)
 	v := g.vars(s, s.Install, exe, a.store.dir, ip)
 	ports := g.ports(s)
 	for _, p := range g.Ports {
@@ -892,13 +926,25 @@ func descendantsIn(t map[int]int, pid int) []int {
 	return out
 }
 
-// lanPorts remet dans la plage que le jeu regarde (« Réseau local ») un serveur créé ailleurs,
-// par exemple Teeworlds sur 8313 : sinon la partie n'apparaît pas dans la liste des joueurs.
+// lanPorts remet dans la plage du jeu un serveur créé ailleurs, par exemple Teeworlds sur 8313 au lieu de 8304 à 8310, et donne un autre
+// port à celui dont le port sert déjà à une partie en cours.
 func (a *App) lanPorts(s *Server, g *Game) *Server {
 	cur := g.ports(s)
+	busy := map[int]bool{} // ports des autres parties en cours
+	a.store.read(func(c *Config) {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		for _, x := range c.Servers {
+			if o := a.games[x.Game]; o != nil && x.ID != s.ID && a.lv(x.ID).Run != nil {
+				for _, n := range o.ports(x) {
+					busy[n] = true
+				}
+			}
+		}
+	})
 	bad := false
 	for _, p := range g.Ports {
-		if p.Lan > p.Default && (cur[p.Key] < p.Default || cur[p.Key] > p.Lan) {
+		if p.Lan > p.Default && (cur[p.Key] < p.Default || cur[p.Key] > p.Lan || busy[cur[p.Key]]) {
 			bad = true
 		}
 	}
@@ -923,7 +969,7 @@ func (a *App) lanPorts(s *Server, g *Game) *Server {
 	}
 	for _, p := range g.Ports {
 		if p.Lan > p.Default {
-			a.mon.event("info", s.ID, fmt.Sprintf("port changé de %d à %d pour apparaître dans « Réseau local »", cur[p.Key], np[p.Key]))
+			a.mon.event("info", s.ID, fmt.Sprintf("port changé de %d à %d (ports de ce jeu : %d à %d)", cur[p.Key], np[p.Key], p.Default, p.Lan))
 		}
 	}
 	return a.store.get(s.ID)

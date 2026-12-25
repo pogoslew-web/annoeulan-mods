@@ -126,6 +126,9 @@ function syncCards(box, list, seen, make) {
     if (box.children[i] !== c.node) box.insertBefore(c.node, box.children[i] || null);
   });
 }
+// le nom que le jeu montre (« Verdurette »), sinon celui du fichier (« dm1 »)
+const mapName = (g, x) => (g && g.maps && g.maps.names || {})[x] || x;
+const byName = (g, l) => [...l].sort((a, b) => mapName(g, a).localeCompare(mapName(g, b), 'fr'));
 const hasImg = id => !G || (game(id) || {}).img;
 function art(s, href) {
   const a = el(href ? 'a.art' : 'div.art', href ? { href, tabindex: '-1', 'aria-hidden': 'true' } : {});
@@ -135,7 +138,7 @@ function art(s, href) {
 }
 function facts(s) {
   const f = el('dl.facts'); const add = (k, v) => v && f.append(el('dt', {}, k), el('dd', {}, v));
-  add('Jeu', s.gameName); add('Carte', s.map); add('Mode', s.mode); add('Mot de passe', s.password && (SES.admin ? 'Oui' : 'Oui, demande à l\'organisateur')); add('Note', s.note);
+  add('Jeu', s.gameName); add('Carte', s.mapName || s.map); add('Mode', s.mode); add('Mot de passe', s.password && (SES.admin ? 'Oui' : 'Oui, demande à l\'organisateur')); add('Note', s.note);
   return f;
 }
 function playersLine(s) {
@@ -144,8 +147,14 @@ function playersLine(s) {
   return el('div', {}, el('div.small.num', { style: 'margin-bottom:4px;font-weight:800' }, t + (s.bots ? ` + ${plural(s.bots, 'bot')}` : '')), el('div.fill', {}, el('i', { style: `width:${Math.min(100, 100 * s.players / (s.max || 1))}%` })));
 }
 const addrOf = s => s.ip ? s.ip + (s.port ? ':' + s.port : '') : '';
-function address(s) { const a = addrOf(s); return a && el('div.addr.num', {}, el('span', {}, a), el('button.btn.mini', { 'data-k': 'copy', onclick: () => copy(a) }, 'Copier')); }
-const playWeb = s => s.web && el('a.btn.main', { 'data-k': 'play', href: `http://${location.hostname}:${s.port}/`, target: '_blank', rel: 'noopener' }, 'Jouer');
+// Teeworlds web : l'adresse à donner est IP/teeworlds (page du site, elle garde le pseudo), jamais l'IP seule, qui est celle du site
+const webAddr = s => s.play ? s.ip + '/teeworlds' : `http://${s.ip}:${s.port}`;
+function address(s) {
+  if (SES.admin && !s.host && !isOn(s)) return null;
+  if (s.web) { const a = webAddr(s), full = a.startsWith('http') ? a : 'http://' + a; return el('div', {}, el('div.addr.num', {}, el('span', {}, a), el('button.btn.mini', { 'data-k': 'copy', onclick: () => copy(full) }, 'Copier')), SES.local && !s.play && el('div.small.muted', { style: 'margin-top:4px' }, 'L\'adresse courte « IP/teeworlds » revient quand WAMP est lancé.')); }
+  const a = addrOf(s); return a && el('div.addr.num', {}, el('span', {}, a), el('button.btn.mini', { 'data-k': 'copy', onclick: () => copy(a) }, 'Copier'));
+}
+const playWeb = s => s.web && el('a.btn.main', { 'data-k': 'play', href: s.play ? `http://${location.hostname}/teeworlds/?partie=${s.port}` : `http://${location.hostname}:${s.port}/`, target: '_blank', rel: 'noopener' }, 'Jouer');
 const fileUrl = n => '/telecharger/' + encodeURIComponent(n);
 const fileList = l => el('ul.list', {}, l.map(f => el('li', {}, el('div.grow', { style: 'overflow-wrap:anywhere' }, el('b', {}, f.name), el('div.small.muted', {}, bytes(f.size) + (f.how ? '. ' + f.how : ''))), !f.kept && el('a.btn.mini', { href: fileUrl(f.name), download: f.name }, 'Télécharger'))));
 function publicCard(s) {
@@ -168,7 +177,7 @@ function setup() {
 }
 
 // ---- cadre organisateur
-const NAV = [['', 'Serveurs', 'home'], ['jeux', 'Jeux', 'games'], ['fichiers', 'Fichiers', 'down'], ['mesures', 'Mesures', 'chart'], ['journal', 'Journal', 'log'], ['reglages', 'Réglages', 'gear']];
+const NAV = [['', 'Serveurs', 'home'], ['jeux', 'Jeux', 'games'], ['fichiers', 'Fichiers', 'down'], ['mesures', 'État du PC', 'chart'], ['journal', 'Journal', 'log'], ['reglages', 'Réglages', 'gear']];
 let seenSeq = +(localStorage.getItem('vu') || 0);
 function shell() {
   const app = $('#app'); app.textContent = '';
@@ -203,17 +212,13 @@ function update() {
 // ---- accueil
 function homeView(m) {
   const cards = el('div.cards'), seen = new Map(), ports = el('div.ports'), alerts = el('div'), plate = el('small');
-  // hébergement par les joueurs : non par défaut, les parties se lancent depuis le PC serveur
-  const hostIn = el('input', { type: 'checkbox', disabled: !SES.local, 'aria-label': 'Les joueurs peuvent héberger une partie', onchange: act(async () => { const r = await api('local/playerhost', { allow: hostIn.checked }); S.playerHost = r.playerHost; drawHost(); toast(r.playerHost ? 'Les joueurs peuvent héberger une partie' : 'Parties réservées au PC serveur'); }) });
-  const hostTxt = el('div.grow'), hostBox = el('label.hostbox', {}, el('span.hb-ico', { 'aria-hidden': 'true' }), hostTxt, hostIn);
-  const drawHost = () => { const on = !!S.playerHost; hostIn.checked = on; hostBox.classList.toggle('on', on); hostTxt.textContent = ''; hostTxt.append(el('b', {}, on ? 'Les joueurs peuvent héberger une partie' : 'Parties lancées depuis le PC serveur seulement'), el('small', {}, (on ? 'Dans Teeworlds AnnoeuLan, chaque joueur a le bouton « Héberger une partie ».' : 'Dans Teeworlds AnnoeuLan, le bouton « Héberger une partie » est retiré chez les joueurs et leurs serveurs refusent de démarrer.') + (SES.local ? '' : ' Modifiable sur le PC serveur.'))); };
   const sw = el('div.switch', { role: 'group', 'aria-label': 'Vue rapide des serveurs' }, el('div.plate', {}, 'ANNOEULAN', plate), ports);
   const empty = el('div.panel.empty', { hidden: true }, el('h2', {}, 'Aucun serveur pour l\'instant'), el('p', {}, 'Cherche les jeux installés sur ce PC, puis crée ton premier serveur.'), el('a.btn.main', { href: '#/jeux' }, 'Choisir un jeu'));
-  m.append(el('div.head', {}, el('h1', {}, 'Serveurs'), el('button.btn', { onclick: messageDialog }, 'Message aux joueurs'), el('button.btn', { onclick: broadcastDialog }, 'Message dans les jeux'), el('button.btn', { onclick: () => hostedDialog() }, 'Annoncer une partie'), SES.local && el('a.btn.main', { href: '#/jeux' }, 'Nouveau serveur')), alerts, hostBox, sw, cards, empty);
+  m.append(el('div.head', {}, el('h1', {}, 'Serveurs'), el('button.btn', { onclick: messageDialog }, 'Message aux joueurs'), el('button.btn', { title: 'Une partie créée par un joueur depuis son jeu', onclick: () => hostedDialog() }, 'Annoncer la partie d\'un joueur'), SES.local && el('a.btn.main', { href: '#/jeux' }, 'Nouveau serveur')), alerts, sw, cards, empty);
   let pk = '';
   return { update() {
-    const l = S.servers; if (hostIn.checked !== !!S.playerHost || !hostTxt.firstChild) drawHost();
-    syncCards(cards, l, seen, adminCard); empty.hidden = l.length > 0; sw.hidden = !l.length;
+    const l = S.servers;
+    syncCards(cards, l, seen, adminCard); empty.hidden = l.length > 0; sw.hidden = l.length < 5; // peu de serveurs : les cartes suffisent
     const on = l.filter(s => s.state === 'running').length;
     plate.textContent = `${on} en ligne · ${plural(l.reduce((n, s) => n + s.players, 0), 'joueur')}`;
     const k = JSON.stringify([l.map(s => [s.id, s.state, s.name, s.players > 0]), S.alerts, S.firewall]);
@@ -226,36 +231,40 @@ function homeView(m) {
 }
 const isOn = s => ['running', 'starting', 'silent'].includes(s.state);
 async function doAct(s, a, value) { const r = await api(`servers/${s.id}/${a}`, { value }); clearTimeout(timer); tick(gen); return r; }
-function actions(s) {
+// full : la page du serveur ; sur les cartes, « Gérer » mène à cette page
+function actions(s, full) {
   const n = s.players; const sure = async (t, y) => !n || await confirmBox(t, `${plural(n, 'joueur')} en train de jouer sur « ${s.name} ».`, y, true);
   if (s.state === 'stopping') return [el('button.btn', { disabled: true }, 'Arrêt…'), el('button.btn.danger', { 'data-k': 'kill', onclick: act(() => doAct(s, 'kill')) }, 'Forcer')];
   if (!SES.local) return isOn(s) ? [el('button.btn.danger', { 'data-k': 'stop', onclick: act(async () => { if (await sure('Arrêter ?', 'Arrêter')) await doAct(s, 'stop'); }) }, 'Arrêter')] : [el('span.small.muted', { 'data-k': 'here' }, 'Se lance depuis le PC serveur')];
-  if (isOn(s)) return [el('button.btn', { 'data-k': 'restart', onclick: act(async () => { if (await sure('Redémarrer ?', 'Redémarrer')) await doAct(s, 'restart'); }) }, 'Redémarrer'), el('button.btn.danger', { 'data-k': 'stop', onclick: act(async () => { if (await sure('Arrêter ?', 'Arrêter')) await doAct(s, 'stop'); }) }, 'Arrêter')];
+  if (isOn(s)) return [full && el('button.btn', { 'data-k': 'restart', onclick: act(async () => { if (await sure('Redémarrer ?', 'Redémarrer')) await doAct(s, 'restart'); }) }, 'Redémarrer'), el('button.btn.danger', { 'data-k': 'stop', onclick: act(async () => { if (await sure('Arrêter ?', 'Arrêter')) await doAct(s, 'stop'); }) }, 'Arrêter')];
   return [el('button.btn.main', { 'data-k': 'start', onclick: act(() => doAct(s, 'start')) }, 'Démarrer')];
 }
 function adminCard(s) {
   if (s.host) return el('article.card', {}, art(s), el('div.in', {}, el('h3', {}, s.name), facts(s), s.known ? playersLine(s) : null, address(s), el('div.acts', {}, el('button.btn', { onclick: () => hostedDialog(s) }, 'Modifier'), el('button.btn.danger', { onclick: act(async () => { await api('hosted/' + s.id, undefined, 'DELETE'); clearTimeout(timer); tick(gen); }) }, 'Retirer'))));
   const href = '#/serveur/' + s.id;
   return el('article.card', {}, art(s, href), el('div.in', {}, el('h3', {}, el('a', { href, 'data-k': 'name' }, s.name)), s.error && el('div.err', {}, s.error), facts(s), isOn(s) && s.known ? playersLine(s) : null,
-    isOn(s) && el('div.use.num', {}, el('span', {}, 'Processeur ', el('b', {}, nf(s.admin.cpu, 1) + ' %')), el('span', {}, 'Mémoire ', el('b', {}, bytes(s.admin.mem)))), address(s), el('div.acts', {}, playWeb(s), actions(s))));
+    isOn(s) && el('div.use.num', {}, el('span', {}, 'Processeur ', el('b', {}, nf(s.admin.cpu, 1) + ' %')), el('span', {}, 'Mémoire ', el('b', {}, bytes(s.admin.mem)))), address(s), el('div.acts', {}, playWeb(s), !isOn(s) && s.state !== 'stopping' && actions(s), el('a.btn', { href, 'data-k': 'manage' }, 'Gérer'), (isOn(s) || s.state === 'stopping') && actions(s))));
 }
+// un seul endroit pour écrire aux joueurs : dans les parties en cours, ou en haut de leur page
 function messageDialog() {
-  const i = el('input', { value: S.message || '', maxlength: 200, placeholder: 'Tournoi à 21 h sur Teeworlds !' });
-  const d = dialog('Message aux joueurs', el('form', { onsubmit: act(async () => { await api('message', { message: i.value }); d.close(); toast(i.value ? 'Message affiché' : 'Message retiré'); }) }, el('label.field', {}, el('span', {}, 'Message'), i, el('small', {}, 'Affiché en haut de la page des joueurs. Vide : rien.')), el('div.foot', {}, el('button.btn', { type: 'button', onclick: () => d.close() }, 'Annuler'), el('button.btn.main', { type: 'submit' }, 'Afficher'))));
-}
-// un message dans toutes les parties en cours (au milieu de l'écran quand le jeu le permet)
-function broadcastDialog() {
-  const on = S.servers.filter(s => s.state === 'running' && !s.host), i = el('input', { maxlength: 150, required: true, placeholder: 'Le tournoi commence dans 5 minutes !' });
-  const d = dialog('Message dans les jeux', el('form', { onsubmit: act(async () => { const r = await api('broadcast', { value: i.value }); d.close(); toast(r.sent ? `Envoyé dans ${plural(r.sent, 'partie')}` : 'Aucune partie en cours', r.sent ? '' : 'warn'); if (r.missed.length) toast('Pas reçu : ' + r.missed.join(', '), 'warn'); }) },
-    el('label.field', {}, el('span', {}, 'Message'), i, el('small', {}, on.length ? `Envoyé tout de suite dans ${plural(on.length, 'partie')} en cours : ${on.map(s => s.name).join(', ')}. Teeworlds l'affiche en grand au milieu de l'écran, les autres jeux dans le chat.` : 'Aucune partie en cours pour l\'instant.')),
-    el('div.foot', {}, el('button.btn', { type: 'button', onclick: () => d.close() }, 'Annuler'), el('button.btn.main', { type: 'submit', disabled: !on.length }, 'Envoyer'))));
-  i.focus();
+  const on = S.servers.filter(s => s.state === 'running' && !s.host); let where = on.length ? 'jeu' : 'page';
+  const i = el('input', { maxlength: 150, 'aria-label': 'Message' }), help = el('small'), go = el('button.btn.main', { type: 'submit' }), seg = el('div.seg', { role: 'radiogroup', 'aria-label': 'Où l\'afficher' });
+  const draw = () => {
+    seg.textContent = ''; for (const [k, t] of [['jeu', 'Dans les parties'], ['page', 'Sur la page des joueurs']]) seg.append(el('button', { type: 'button', role: 'radio', 'aria-checked': String(k === where), disabled: k === 'jeu' && !on.length, onclick: () => { where = k; if (k === 'page' && !i.value) i.value = S.message || ''; draw(); i.focus(); } }, t));
+    const j = where === 'jeu'; i.placeholder = j ? 'Le tournoi commence dans 5 minutes !' : 'Tournoi à 21 h sur Teeworlds !'; i.required = j; go.textContent = j ? 'Envoyer' : 'Afficher';
+    help.textContent = j ? `Envoyé tout de suite dans ${plural(on.length, 'partie')} : ${on.map(s => s.name).join(', ')}. Teeworlds l'affiche en grand au milieu de l'écran, les autres jeux dans le chat.` : 'Affiché en haut de la page des joueurs, jusqu\'à ce que tu l\'effaces.' + (on.length ? '' : ' Aucune partie en cours pour l\'instant.');
+  };
+  const d = dialog('Message aux joueurs', el('form', { onsubmit: act(async () => {
+    if (where === 'page') { await api('message', { message: i.value }); S.message = i.value; d.close(); toast(i.value ? 'Message affiché' : 'Message retiré'); return; }
+    const r = await api('broadcast', { value: i.value }); d.close(); toast(r.sent ? `Envoyé dans ${plural(r.sent, 'partie')}` : 'Aucune partie en cours', r.sent ? '' : 'warn'); if (r.missed.length) toast('Pas reçu : ' + r.missed.join(', '), 'warn');
+  }) }, seg, el('label.field', { style: 'margin-top:14px' }, el('span', {}, 'Message'), i, help), el('div.foot', {}, el('button.btn', { type: 'button', onclick: () => d.close() }, 'Annuler'), go)));
+  if (where === 'page') i.value = S.message || ''; draw(); i.focus();
 }
 function hostedDialog(s, gid) {
-  const sel = el('select', {}, G.games.map(g => el('option', { value: g.id, selected: g.id === (s ? s.game : gid) }, g.name)));
+  const sel = el('select', {}, G.games.filter(g => g.id !== 'teeworldsweb').map(g => el('option', { value: g.id, selected: g.id === (s ? s.game : gid) }, g.name)));
   const f = { host: el('input', { value: s ? s.host : '', required: true, maxlength: 40 }), name: el('input', { value: s ? s.name : '', maxlength: 60 }), addr: el('input', { value: s ? s.ip : '', placeholder: '192.168.1.20' }), port: el('input', { type: 'number', value: s && s.port || '', min: 1, max: 65535 }), note: el('input', { value: s && s.note || '', maxlength: 150 }) }, pw = el('input', { type: 'checkbox', checked: !!(s && s.password) });
   const fd = (l, i, h) => el('label.field', {}, el('span', {}, l), i, h && el('small', {}, h));
-  const d = dialog(s ? 'Modifier l\'annonce' : 'Annoncer une partie', el('form', { onsubmit: act(async () => { await api('hosted', { id: s ? s.id : '', game: sel.value, host: f.host.value, name: f.name.value, addr: f.addr.value, port: +f.port.value || 0, note: f.note.value, password: pw.checked }); d.close(); location.hash = '#/'; clearTimeout(timer); tick(gen); }) },
+  const d = dialog(s ? 'Modifier l\'annonce' : 'Annoncer la partie d\'un joueur', el('form', { onsubmit: act(async () => { await api('hosted', { id: s ? s.id : '', game: sel.value, host: f.host.value, name: f.name.value, addr: f.addr.value, port: +f.port.value || 0, note: f.note.value, password: pw.checked }); d.close(); location.hash = '#/'; clearTimeout(timer); tick(gen); }) },
     el('p.muted', {}, 'Pour une partie qu\'un joueur héberge depuis son jeu.'), el('div.form', {}, fd('Jeu', sel), fd('Hébergée par', f.host), fd('Nom de la partie', f.name, 'Vide : le nom du jeu'), fd('Adresse du PC', f.addr, 'Facultatif'), fd('Port', f.port, 'Facultatif'), fd('Note', f.note, 'Exemple : version 1.0, équipes de 4'), el('label.check', {}, pw, 'Mot de passe')),
     el('div.foot', {}, el('button.btn', { type: 'button', onclick: () => d.close() }, 'Annuler'), el('button.btn.main', { type: 'submit' }, s ? 'Enregistrer' : 'Annoncer'))), true);
 }
@@ -263,7 +272,7 @@ function hostedDialog(s, gid) {
 // ---- page d'un serveur
 function serverView(m, id, tab) {
   tab = tab || 'partie';
-  const tabs = [['partie', 'Partie'], ['reglages', 'Réglages'], ['mesures', 'Mesures']];
+  const tabs = [['partie', 'Partie en cours'], ['reglages', 'Réglages'], ['mesures', 'Mesures']];
   const title = el('h1'), pill = el('span.pill'), acts = el('div.row'), err = el('div'), box = el('div');
   m.append(el('div.head', {}, el('div', {}, el('a.small', { href: '#/' }, '← Serveurs'), el('div.row', {}, title, pill)), acts), err, el('div.tabs', {}, tabs.map(([k, t]) => el('a', { href: `#/serveur/${id}/${k}`, class: k === tab ? 'on' : '', 'aria-current': k === tab ? 'page' : null }, t))), box);
   let inner = null, key = '';
@@ -273,8 +282,8 @@ function serverView(m, id, tab) {
       const s = byId(id);
       if (!s) { m.textContent = ''; m.append(el('div.panel.empty', {}, el('h2', {}, 'Ce serveur n\'existe plus'), el('a.btn', { href: '#/' }, 'Retour'))); if (inner && inner.end) inner.end(); view = { update() { if (byId(id)) route(); } }; return; }
       title.textContent = s.name; pill.className = 'pill ' + s.state; pill.textContent = STATES[s.state];
-      const k = JSON.stringify([s.state, s.error, s.name, s.players]);
-      if (k !== key) { key = k; acts.textContent = ''; acts.append(...actions(s)); err.textContent = ''; if (s.error) err.append(el('div.warnbox', { role: 'alert' }, s.error)); }
+      const k = JSON.stringify([s.state, s.error, s.name, s.players, s.web, s.play, s.port]);
+      if (k !== key) { key = k; acts.textContent = ''; acts.append(...[playWeb(s), ...actions(s, true)].filter(Boolean)); err.textContent = ''; if (s.error) err.append(el('div.warnbox', { role: 'alert' }, s.error)); }
       if (!inner) inner = { partie: playTab, reglages: settingsTab, mesures: metricsTab }[tab](box, s, id) || {};
       if (inner.update) inner.update(s);
     }
@@ -288,14 +297,42 @@ function playTab(box, s0, id) {
   const put = (t, c) => { const bottom = con.scrollHeight - con.scrollTop - con.clientHeight < 40; con.append(c ? el('span', { class: c }, t) : t); while (con.childNodes.length > 600) con.firstChild.remove(); if (bottom) con.scrollTop = con.scrollHeight; };
   const form = g.control && el('form.row', { onsubmit: act(async () => { const v = inp.value.trim(); if (!v) return; hist.push(v); hi = hist.length; inp.value = ''; put('> ' + v + '\n', 'you'); const r = await api(`servers/${id}/command`, { value: v }); if (r.output) put(r.output.replace(/\n*$/, '\n')); con.scrollTop = con.scrollHeight; inp.focus(); }) }, el('div.grow', {}, inp), el('button.btn', { type: 'submit' }, 'Envoyer'));
   inp.addEventListener('keydown', e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); hi = Math.max(0, Math.min(hist.length, hi + (e.key === 'ArrowUp' ? -1 : 1))); inp.value = hist[hi] || ''; } });
-  const mapSet = (g.settings || []).find(x => x.key === 'map'), mapSel = el('select', { 'aria-label': 'Carte' });
-  const right = el('div', {}, el('section.panel', {}, el('h2', {}, 'En ce moment'), info), el('section.panel', {}, el('h2', {}, 'Joueurs'), plist));
-  const quick = el('div', {}, mapSet && el('div.row', { style: 'margin-bottom:10px' }, el('div.grow', {}, mapSel), el('button.btn', { onclick: act(async () => { const s = byId(id); if (!g.cmd.map && isOn(s) && !await confirmBox('Changer de carte ?', 'Ce jeu doit redémarrer pour changer de carte.', 'Redémarrer')) return; if (isOn(s)) { const r = await doAct(s, 'map', mapSel.value); toast(r.output && !g.cmd.map ? r.output : 'Carte : ' + mapSel.value); } else toast('Démarre d\'abord le serveur', 'warn'); }) }, 'Changer de carte')),
+  // le mode et la carte se choisissent ensemble : la capture du drapeau ne se joue que sur les cartes qui ont des drapeaux
+  const mapSet = (g.settings || []).find(x => x.key === 'map'), modeSet = (g.settings || []).find(x => x.key === 'mode' && x.live), mapSel = el('select', { 'aria-label': 'Carte', onchange: () => drawQuick() }), seg = el('div.seg', { role: 'radiogroup', 'aria-label': 'Mode de jeu' });
+  let opt = { maps: [], flags: [] }, mode = '', cls = true, touched = false; const now = { mode: '', map: '', classes: true }, clsSet = (g.settings || []).find(x => x.key === 'classes' && x.live), clsSeg = el('div.seg', { role: 'radiogroup', 'aria-label': 'Armes' }), go = el('button.btn.main'), qnote = el('p.small.muted', { style: 'margin:0' });
+  const drawQuick = () => {
+    const s = byId(id) || s0; seg.textContent = '';
+    if (modeSet) for (const o of modeSet.options) seg.append(el('button', { type: 'button', role: 'radio', 'aria-checked': String(o.v === mode), onclick: () => { mode = o.v; touched = true; fillMaps(); drawQuick(); } }, o.label));
+    clsSeg.textContent = ''; if (clsSet) for (const [v, t] of [[true, 'Six classes'], [false, 'Jeu de base']]) clsSeg.append(el('button', { type: 'button', role: 'radio', 'aria-checked': String(v === cls), title: v ? 'Sniper, Médecin, Ingénieur, Soutien, Chimiste, Assaut' : 'Le Teeworlds d\'origine, avec ses armes à ramasser', onclick: () => { cls = v; drawQuick(); } }, t));
+    const same = mode === now.mode && mapSel.value === now.map && cls === now.classes; touched = !same; go.disabled = same; go.textContent = isOn(s) ? 'Lancer' : 'Enregistrer';
+    qnote.textContent = same ? (isOn(s) ? 'C\'est la partie en cours.' : 'Sera utilisé au démarrage.') : !isOn(s) ? 'Sera utilisé au démarrage.' : g.cmd.reload || (!modeSet && g.cmd.map) ? 'Change tout de suite. Les joueurs restent dans la partie.' : 'Le serveur redémarre pour changer.';
+  };
+  const fillMaps = () => { const was = mapSel.value || now.map, only = mode === 'ctf' && opt.flags && opt.flags.length, l = only ? opt.flags : opt.maps; mapSel.textContent = ''; for (const x of byName(g, l)) mapSel.append(el('option', { value: x }, mapName(g, x))); const hit = l.find(x => x.toLowerCase() === was.toLowerCase()); if (hit) mapSel.value = hit; else if (!only && was) { mapSel.prepend(el('option', { value: was }, mapName(g, was))); mapSel.value = was; } };
+  const sync = s => { // ce qui se joue vraiment, y compris après un vote des joueurs
+    const m = modeSet ? ((modeSet.options.find(o => o.label === s.mode) || {}).v || now.mode) : '', p = s.map || now.map; if (m === now.mode && p === now.map && go.textContent) return drawQuick();
+    now.mode = m; now.map = p; if (!touched) { mode = m; mapSel.textContent = ''; fillMaps(); } drawQuick();
+  };
+  go.addEventListener('click', act(async () => {
+    const s = byId(id), hot = g.cmd.reload || (!modeSet && g.cmd.map);
+    if (isOn(s) && !hot && !await confirmBox('Changer la partie ?', 'Ce jeu doit redémarrer pour changer.', 'Redémarrer')) return;
+    const label = modeSet ? modeSet.options.find(o => o.v === mode).label + ', ' + mapName(g, mapSel.value) : mapSel.value;
+    if (cls !== now.classes) { // les réglages enregistrés, avec le mode et la carte choisis
+      const c = await api('servers/' + id), was = c.settings; await api('servers/' + id, { ...c, settings: { ...was, mode, map: mapSel.value, classes: cls } }); now.classes = cls;
+      if ((was.mode !== mode || now.mode === mode) && (was.map !== mapSel.value || now.map === mapSel.value)) { toast((isOn(s) ? 'Nouvelle partie : ' : 'Enregistré : ') + label); clearTimeout(timer); tick(gen); return; }
+    }
+    const r = await doAct(s, modeSet ? 'mode' : 'map', modeSet ? mode + ' ' + mapSel.value : mapSel.value); touched = false; toast(r && r.output && !hot ? r.output : (isOn(s) ? 'Nouvelle partie : ' : 'Enregistré : ') + label);
+  }));
+  go.addEventListener('click', () => setTimeout(drawQuick, 50));
+  const right = el('div', {}, el('section.panel', {}, el('h2', {}, 'En ce moment'), info));
+  const quick = el('div', { style: 'display:grid;gap:12px' }, mapSet && el('div', { style: 'display:grid;gap:10px' }, modeSet && seg, clsSet && clsSeg, el('div.row', {}, el('div.grow', {}, mapSel), go), qnote),
     g.cmd.say && el('form.row', { onsubmit: act(async () => { if (!say.value.trim()) return; await api(`servers/${id}/say`, { value: say.value }); say.value = ''; toast('Message envoyé'); }) }, el('div.grow', {}, say), el('button.btn', { type: 'submit' }, 'Envoyer')),
-    g.actions && el('div.row', { style: 'margin-top:10px' }, g.actions.map(a => el('button.btn', { onclick: act(async () => { await api(`servers/${id}/command`, { value: a.cmd }); toast(a.label); }) }, a.label))),
-    g.links && el('div.row', { style: 'margin-top:10px' }, g.links.map(l => el('button.btn', { onclick: act(async () => { const c = await api('servers/' + id); window.open(`http://${S.ip}:${c.ports[l.port]}/`, '_blank', 'noopener'); }) }, l.label))));
-  box.append(el('div.two', {}, el('div', {}, quick.childNodes.length ? el('section.panel', {}, el('h2', {}, 'Actions'), quick) : null, el('section.panel', {}, el('h2', {}, 'Console'), con, form, g.control && cmdHelp(g, inp), !g.control && el('p.small.muted', {}, 'Ce jeu n\'accepte pas de commandes depuis le panneau.'))), right));
-  if (mapSet) api(`options?game=${g.id}&install=${encodeURIComponent(s0.admin.install)}`).then(o => { for (const x of o.maps) mapSel.append(el('option', { value: x, selected: x === byId(id).map }, x)); }).catch(() => {});
+    g.actions && el('div.row', {}, g.actions.map(a => el('button.btn', { onclick: act(async () => { await api(`servers/${id}/command`, { value: a.cmd }); toast(a.label); }) }, a.label))),
+    g.links && el('div.row', {}, g.links.map(l => el('button.btn', { onclick: act(async () => { const c = await api('servers/' + id); window.open(`http://${S.ip}:${c.ports[l.port]}/`, '_blank', 'noopener'); }) }, l.label))));
+  // la console sert surtout aux pannes : repliée, ouverte toute seule quand le serveur a un problème
+  const conBox = el('details.panel', { open: ['crashed', 'silent'].includes(s0.state) || !quick.childNodes.length }, el('summary', {}, el('h2', { style: 'display:inline' }, 'Console')), el('div', { style: 'margin-top:12px' }, con, form, g.control && cmdHelp(g, inp), !g.control && el('p.small.muted', {}, 'Ce jeu n\'accepte pas de commandes depuis le panneau.')));
+  conBox.addEventListener('toggle', () => { con.scrollTop = con.scrollHeight; });
+  box.append(el('div.two', {}, el('div', {}, quick.childNodes.length ? el('section.panel', {}, el('h2', {}, modeSet ? 'Mode et carte' : 'Actions'), quick) : null, el('section.panel', {}, el('h2', {}, 'Joueurs'), plist), conBox), right));
+  if (mapSet) Promise.all([api(`options?game=${g.id}&install=${encodeURIComponent(s0.admin.install)}`), api('servers/' + id)]).then(([o, c]) => { opt = o; now.mode = String((c.settings || {}).mode || ''); if (clsSet) cls = now.classes = (c.settings || {}).classes !== false; now.map = ''; go.textContent = ''; const s = byId(id) || s0; sync({ ...s, map: s.map || (c.settings || {}).map || '' }); }).catch(() => {});
   let pos = '', key = '', t;
   (async function loop() {
     if (dead.v) return;
@@ -310,15 +347,15 @@ function playTab(box, s0, id) {
   })();
   let pt; const kickable = !!g.cmd.kick;
   // équipes (Teeworlds) : spectateur, rouge, bleu ; dans les modes sans équipes : joueur ou spectateur
-  let teamMode = false; if (g.cmd.team) api('servers/' + id).then(c => { teamMode = ['tdm', 'ctf', 'lts', 'zone'].includes(String((c.settings || {}).mode)); plist.dataset.k = ''; }).catch(() => {});
-  const teamSel = p => { const sel = el('select.mini', { 'aria-label': 'Équipe de ' + p.name, onchange: act(async () => { const r = await doAct({ id }, 'team', p.id + ' ' + sel.value); toast(`${p.name} : ${sel.selectedOptions[0].textContent.toLowerCase()}`); sel.value = ''; }) }, el('option', { value: '' }, 'Équipe…'), (teamMode ? [['0', 'Rouge'], ['1', 'Bleue']] : [['0', 'Joueur']]).map(([v, t]) => el('option', { value: v }, t)), el('option', { value: '-1' }, 'Spectateur')); return sel; };
+  const TEAMS = ['tdm', 'ctf', 'lts', 'zone'];
+  const teamSel = p => { const sel = el('select.mini', { 'aria-label': 'Équipe de ' + p.name, onchange: act(async () => { const r = await doAct({ id }, 'team', p.id + ' ' + sel.value); toast(`${p.name} : ${sel.selectedOptions[0].textContent.toLowerCase()}`); sel.value = ''; }) }, el('option', { value: '' }, 'Équipe…'), (TEAMS.includes(now.mode) ? [['0', 'Rouge'], ['1', 'Bleue']] : [['0', 'Joueur']]).map(([v, t]) => el('option', { value: v }, t)), el('option', { value: '-1' }, 'Spectateur')); return sel; };
   (async function loop() {
     if (dead.v) return;
     const s = byId(id);
     if (s && s.state === 'running' && s.known) {
       try {
         const l = await api(`servers/${id}/players`); if (dead.v) return;
-        const k = JSON.stringify(l); if (k !== plist.dataset.k) {
+        const k = JSON.stringify([l, now.mode]); if (k !== plist.dataset.k) {
           plist.dataset.k = k; plist.textContent = '';
           if (!l.length) plist.append(el('p.muted', {}, 'Personne pour l\'instant.'));
           else plist.append(el('div.scroll', {}, el('table', {}, el('tr', {}, el('th', {}, 'Nom'), el('th.num', {}, 'Score'), kickable && el('th')), l.map(p => el('tr', {}, el('td', {}, p.name || '(sans nom)', p.bot && el('span.muted', {}, ' (bot)')), el('td.num', {}, p.score ?? ''), kickable && el('td.num.pacts', {}, g.cmd.team && p.id !== undefined && p.id !== '' && teamSel(p), g.cmd.slay && p.kick && el('button.btn.mini', { title: 'Il réapparaît aussitôt, sans perdre de point', onclick: act(async () => { const r = await api(`servers/${id}/slay`, { value: p.id }); toast(/no living player/.test(r?.output || '') ? `${p.name} n'est pas en jeu en ce moment` : p.name + ' tué'); }) }, 'Tuer'), p.kick && el('button.btn.mini.danger', { onclick: act(async () => { if (await confirmBox('Exclure ?', `${p.name} va être sorti de la partie.`, 'Exclure', true)) { await api(`servers/${id}/kick`, { value: p.id }); toast(p.name + ' exclu'); } }) }, 'Exclure')))))));
@@ -329,12 +366,13 @@ function playTab(box, s0, id) {
   })();
   let ik = '';
   return { end() { dead.v = true; clearTimeout(t); clearTimeout(pt); }, update(s) {
+    if (mapSet && opt.maps.length) sync(s); if (s.state === 'crashed' && !ik.includes('"crashed"')) conBox.open = true;
     const k = JSON.stringify(s); if (k === ik) return; ik = k; info.textContent = '';
     const f = facts(s); const add = (a, b) => f.append(el('dt', {}, a), el('dd', {}, b));
     if (isOn(s)) { add('Lancé depuis', ago(S.now - s.since)); add('Processeur', nf(s.admin.cpu, 1) + ' %'); add('Mémoire', bytes(s.admin.mem)); }
     if (s.admin.restarts) add('Relances', String(s.admin.restarts));
     const src = mapImg(g, s.admin.install, s.map);
-    info.append(el('div', { style: 'display:grid;gap:12px' }, src && el('img.curmap', { src, alt: 'Carte ' + s.map, onerror: e => e.target.remove() }), f, isOn(s) && s.known ? playersLine(s) : null, address(s), s.joinText && el('div.small.muted', {}, s.joinText)));
+    info.append(el('div', { style: 'display:grid;gap:12px' }, src && el('img.curmap', { src, alt: 'Carte ' + (s.mapName || s.map), onerror: e => e.target.remove() }), f, isOn(s) && s.known ? playersLine(s) : null, address(s), s.joinText && el('div.small.muted', {}, s.joinText)));
   } };
 }
 
@@ -372,22 +410,22 @@ function mapPick(g, install, all, val, onchange) {   // une carte : vignettes (a
   const pics = !!(g.maps && g.maps.preview);
   const draw = () => {
     grid.textContent = ''; const f = q.value.toLowerCase();
-    for (const x of all.filter(x => x.toLowerCase().includes(f)).slice(0, 300)) {
+    for (const x of byName(g, all).filter(x => (x + ' ' + mapName(g, x)).toLowerCase().includes(f)).slice(0, 300)) {
       const src = mapImg(g, install, x);
-      const b = el('button.mapc', { type: 'button', role: 'radio', 'aria-checked': String(x === cur), class: pics ? 'pic' : '', onclick: () => { cur = x; draw(); onchange(); } }, pics && el('span.th', {}, el('img', { src, alt: '', loading: 'lazy', onerror: e => e.target.remove() })), el('span.n', {}, x));
-      if (pics) mapTip(b, src, x); grid.append(b);
+      const b = el('button.mapc', { type: 'button', role: 'radio', 'aria-checked': String(x === cur), class: pics ? 'pic' : '', onclick: () => { cur = x; draw(); onchange(); } }, pics && el('span.th', {}, el('img', { src, alt: '', loading: 'lazy', onerror: e => e.target.remove() })), el('span.n', {}, mapName(g, x)));
+      if (pics) mapTip(b, src, mapName(g, x)); grid.append(b);
     }
     if (!grid.children.length) grid.append(el('p.muted', {}, 'Aucune carte ne correspond.'));
   };
   q.addEventListener('input', draw); draw();
-  return { node: el('div', {}, all.length > 12 && el('div', { style: 'margin-bottom:10px' }, q), grid), get: () => cur };
+  return { node: el('div', {}, all.length > 12 && el('div', { style: 'margin-bottom:10px' }, q), grid), get: () => cur, set: x => { cur = x; draw(); } };
 }
 function mapsField(g, install, st, all, val, onchange) {   // suite de cartes, dans l'ordre
   let chosen = [...val]; const left = el('ul'), right = el('ul'), q = el('input', { type: 'search', placeholder: 'Chercher une carte', 'aria-label': 'Chercher une carte' });
   const draw = () => {
     left.textContent = right.textContent = ''; const f = q.value.toLowerCase();
-    for (const x of all.filter(x => !chosen.includes(x) && x.toLowerCase().includes(f)).slice(0, 400)) { const b = el('button.grow', { type: 'button', title: 'Ajouter à la suite', onclick: () => { chosen.push(x); draw(); onchange(); } }, el('span.plus', {}, '+'), x); mapTip(b, mapImg(g, install, x), x); left.append(el('li', {}, b)); }
-    chosen.forEach((x, i) => { const n = el('span.grow', {}, el('span.num', {}, i + 1), x); mapTip(n, mapImg(g, install, x), x); right.append(el('li', {}, n, el('button', { type: 'button', 'aria-label': 'Monter ' + x, disabled: !i, onclick: () => { chosen.splice(i - 1, 0, chosen.splice(i, 1)[0]); draw(); onchange(); } }, '↑'), el('button', { type: 'button', 'aria-label': 'Retirer ' + x, onclick: () => { chosen.splice(i, 1); draw(); onchange(); } }, '✕'))); });
+    for (const x of byName(g, all).filter(x => !chosen.includes(x) && (x + ' ' + mapName(g, x)).toLowerCase().includes(f)).slice(0, 400)) { const b = el('button.grow', { type: 'button', title: 'Ajouter à la suite', onclick: () => { chosen.push(x); draw(); onchange(); } }, el('span.plus', {}, '+'), mapName(g, x)); mapTip(b, mapImg(g, install, x), mapName(g, x)); left.append(el('li', {}, b)); }
+    chosen.forEach((x, i) => { const n = el('span.grow', {}, el('span.num', {}, i + 1), mapName(g, x)); mapTip(n, mapImg(g, install, x), mapName(g, x)); right.append(el('li', {}, n, el('button', { type: 'button', 'aria-label': 'Monter ' + mapName(g, x), disabled: !i, onclick: () => { chosen.splice(i - 1, 0, chosen.splice(i, 1)[0]); draw(); onchange(); } }, '↑'), el('button', { type: 'button', 'aria-label': 'Retirer ' + mapName(g, x), onclick: () => { chosen.splice(i, 1); draw(); onchange(); } }, '✕'))); });
     if (!chosen.length) right.append(el('li.muted.small', { style: 'padding:10px' }, 'Aucune : la même carte recommence. Clique une carte à gauche pour l\'ajouter.'));
   };
   q.addEventListener('input', draw); draw();
@@ -405,7 +443,11 @@ const groupOf = st => st.advanced ? 'avance' : st.key === 'ram' ? 'reseau' : st.
 async function serverForm(g, cur, install, onsave, label) {
   const o = await api(`options?game=${g.id}&install=${encodeURIComponent(install.value)}`), get = {}, loc = SES.local, inst = install.value;
   const sec = {}; for (const [k] of CFG_GROUPS) sec[k] = el('div.cfg-body');
-  let sum = () => {}; const changed = () => sum();
+  let sum = () => {}, setMap = null;
+  const changed = () => { // capture du drapeau : il faut une carte avec des drapeaux
+    if (setMap && get.mode && get.map && get.mode() === 'ctf' && (o.flags || []).length && !o.flags.includes(get.map())) { const was = get.map(); setMap(o.flags[0]); toast(`« ${mapName(g, was)} » n'a pas de drapeaux : carte ${mapName(g, o.flags[0])} choisie`, 'warn'); }
+    sum();
+  };
   const field = (st, input, wide) => el('div.cfg-f', { class: wide ? 'wide' : '' }, el('label.cfg-l', {}, st.label), input, st.help && el('small', {}, st.help));
   const labels = {};   // valeur -> texte, pour le résumé
   for (const st of g.settings || []) {
@@ -416,7 +458,7 @@ async function serverForm(g, cur, install, onsave, label) {
     } else if (st.type === 'maps') { const f = mapsField(g, inst, st, o.maps, v || [], changed); n = el('div.cfg-f.wide', {}, el('label.cfg-l', {}, st.label), f.node, st.help && el('small', {}, st.help)); get[st.key] = f.get; }
     else if (st.type === 'map') {
       let val = String(v); const l = [...o.maps]; if (!l.includes(val)) { const same = l.find(x => x.toLowerCase() === val.toLowerCase()); if (same) val = same; else if (cur.id || !l.length) l.unshift(val); else val = l[0]; }
-      const f = mapPick(g, inst, l, val, changed); n = el('div.cfg-f.wide', {}, el('label.cfg-l', {}, st.label), f.node, st.help && el('small', {}, st.help)); get[st.key] = f.get;
+      const f = mapPick(g, inst, l, val, changed); n = el('div.cfg-f.wide', {}, el('label.cfg-l', {}, st.label), f.node, st.help && el('small', {}, st.help)); get[st.key] = f.get; setMap = f.set;
     } else if (st.type === 'select') {
       const l = [...st.options, ...(o.scan[st.key] || [])]; let val = String(v); if (!l.some(x => x.v === val)) val = (l[0] || {}).v;
       labels[st.key] = Object.fromEntries(l.map(x => [x.v, x.label]));
@@ -442,8 +484,8 @@ async function serverForm(g, cur, install, onsave, label) {
   const ports = {}; const pv = cur.id ? cur.ports : o.ports;
   for (const p of g.ports) {
     if (p.offset || p.fixed) continue;
-    const i = el('input', { type: 'number', value: pv[p.key], min: 1024, max: 65500, required: true, oninput: changed }); ports[p.key] = i;
-    const help = [p.lan ? `Le jeu cherche ses parties en réseau local entre ${p.default} et ${p.lan} : reste dans cette plage.` : '', p.default === pv[p.key] ? '' : `Habituel : ${p.default}.`].filter(Boolean).join(' ');
+    const i = el('input', { type: 'number', value: pv[p.key], min: p.lan ? p.default : 1024, max: p.lan || 65500, required: true, oninput: changed }); ports[p.key] = i;
+    const help = [p.lan ? `De ${p.default} à ${p.lan}, un port par partie.` : '', p.lan || p.default === pv[p.key] ? '' : `Habituel : ${p.default}.`].filter(Boolean).join(' ');
     sec[p.advanced ? 'avance' : 'reseau'].append(field({ label: p.label + ' (' + p.proto.toUpperCase() + ')', help }, i));
   }
   const sw = (t, h, v) => { const i = el('input', { type: 'checkbox', checked: v, onchange: changed }); return [i, el('label.cfg-sw', {}, el('span', {}, el('b', {}, t), el('small', {}, h)), i)]; };
@@ -461,20 +503,23 @@ async function serverForm(g, cur, install, onsave, label) {
     return k === 'avance' ? el('details.cfg-sec', { id: `${id}-${k}` }, el('summary.cfg-h', {}, head), sec[k]) : el('section.cfg-sec', { id: `${id}-${k}` }, el('div.cfg-h', {}, head), sec[k]);
   });
   // résumé en direct
-  const sumBox = el('div.cfg-sumlist'), pic = el('div.cfg-pic');
+  const sumBox = el('div.cfg-sumlist'), pic = el('div.cfg-pic'), dirty = el('p.small.cfg-dirty', { role: 'status', hidden: true }, 'Modifications pas encore enregistrées'); let base = null;
+  const values = () => { const st = {}; for (const k in get) st[k] = get[k](); const pp = {}; for (const k in ports) pp[k] = +ports[k].value; return { game: g.id, install: install.value, settings: st, ports: pp, public: pub.checked, autoRestart: ar.checked, autoStart: as.checked, window: win.checked, args: args.value }; };
+  install.addEventListener('change', () => sum());
   sum = () => {
     const v = {}; for (const k in get) v[k] = get[k](); sumBox.textContent = '';
     const line = (a, b) => b !== '' && b != null && sumBox.append(el('div', {}, el('span', {}, a), el('b', {}, b)));
     line('Nom', v.name); if ('mode' in v) line('Mode', (labels.mode || {})[v.mode] || v.mode); if ('max' in v) line('Places', plural(v.max, 'joueur'));
-    if ('map' in v) line('Carte', v.map); if (v.maps && v.maps.length) line('Ensuite', plural(v.maps.length, 'carte')); if ('password' in v) line('Mot de passe', v.password ? 'Oui' : 'Non');
+    if ('map' in v) line('Carte', mapName(g, v.map)); if (v.maps && v.maps.length) line('Ensuite', plural(v.maps.length, 'carte')); if ('password' in v) line('Mot de passe', v.password ? 'Oui' : 'Non');
     for (const p of g.ports) if (ports[p.key] && !p.advanced) line('Port', ports[p.key].value);
     line('Visible', pub.checked ? 'Oui' : 'Non');
+    const noFlag = v.mode === 'ctf' && (o.flags || []).length ? (v.maps || []).filter(x => !o.flags.includes(x)) : []; if (noFlag.length) sumBox.append(el('p.small', { style: 'color:#ffd27a;margin:8px 0' }, 'Sans drapeaux, à retirer de la suite : ' + noFlag.map(x => mapName(g, x)).join(', ')));
+    const cs = JSON.stringify(values()); if (base === null) base = cs; dirty.hidden = !cur.id || cs === base;
     const src = mapImg(g, inst, v.map); pic.textContent = ''; if (src) pic.append(el('img', { src, alt: 'Aperçu de ' + v.map, onerror: e => e.target.remove() }));
   };
   const form = el('form.cfg', { onsubmit: act(async () => {
-    const st = {}; for (const k in get) st[k] = get[k](); const pp = {}; for (const k in ports) pp[k] = +ports[k].value;
-    await onsave({ game: g.id, install: install.value, settings: st, ports: pp, public: pub.checked, autoRestart: ar.checked, autoStart: as.checked, window: win.checked, args: args.value });
-  }) }, nav, el('div.cfg-main', {}, sections), el('aside.cfg-sum', {}, el('div.cfg-sumc', {}, el('div.cfg-sumt', {}, g.img && el('img', { src: `/img/${g.id}.jpg`, alt: '' }), el('div', {}, el('small', {}, cur.id ? 'Réglages du serveur' : 'Nouveau serveur'), el('b', {}, g.name))), pic, sumBox, el('button.btn.main.wide', { type: 'submit' }, label), el('p.small.muted', {}, cur.id ? 'Certains réglages demandent de redémarrer le serveur.' : 'Le serveur est créé arrêté : démarre-le ensuite.'))));
+    const v = values(); await onsave(v); base = JSON.stringify(v); sum();
+  }) }, nav, el('div.cfg-main', {}, sections), el('aside.cfg-sum', {}, el('div.cfg-sumc', {}, el('div.cfg-sumt', {}, g.img && el('img', { src: `/img/${g.id}.jpg`, alt: '' }), el('div', {}, el('small', {}, cur.id ? 'Réglages du serveur' : 'Nouveau serveur'), el('b', {}, g.name))), pic, sumBox, dirty, el('button.btn.main.wide', { type: 'submit' }, label), el('p.small.muted', {}, !cur.id ? 'Le serveur est créé arrêté : démarre-le ensuite.' : (g.settings || []).some(x => x.reload) ? 'Appliqué tout de suite dans la partie en cours. Le port, le dossier et les options de lancement demandent un redémarrage.' : 'Certains réglages demandent de redémarrer le serveur.'))));
   form.addEventListener('invalid', e => { const d = e.target.closest('details'); if (d) d.open = true; }, true);
   sum();
   return form;
@@ -499,11 +544,11 @@ function templatesPanel(g, cur) {
   const draw = async () => {
     const l = (await api('templates')).filter(t => t.game === g.id); list.textContent = '';
     if (!l.length) list.append(el('p.small.muted', {}, 'Aucun modèle pour ' + g.name + '.'));
-    for (const t of l) list.append(el('div.tpl', {}, el('b', {}, t.name), el('span.small.muted', {}, [t.settings.mode && (g.settings.find(x => x.key === 'mode') || { options: [] }).options.find(o => o.v === String(t.settings.mode))?.label, t.settings.map, t.settings.max && plural(t.settings.max, 'joueur')].filter(Boolean).join(' · ')),
+    for (const t of l) list.append(el('div.tpl', {}, el('b', {}, t.name), el('span.small.muted', {}, [t.settings.mode && (g.settings.find(x => x.key === 'mode') || { options: [] }).options.find(o => o.v === String(t.settings.mode))?.label, mapName(g, t.settings.map), t.settings.max && plural(t.settings.max, 'joueur')].filter(Boolean).join(' · ')),
       el('button.btn.mini.ghost', { 'aria-label': 'Supprimer le modèle ' + t.name, onclick: act(async () => { if (await confirmBox('Supprimer ce modèle ?', `« ${t.name} » ne sera plus proposé. Les serveurs déjà créés restent.`, 'Supprimer', true)) { await api('local/templates/' + t.id, undefined, 'DELETE'); draw(); } }) }, 'Supprimer')));
   };
   draw().catch(e => toast(e.message, 'bad'));
-  return el('section.panel', { style: 'margin-top:20px' }, el('h2', {}, 'Modèles'), el('p.small.muted', {}, 'Garde les réglages enregistrés de ce serveur sous un nom (par exemple « CTF 8 joueurs »). Ils sont proposés à la création d\'un serveur, et pour lancer les matchs d\'un tournoi (administration du site > Tournois).'),
+  return el('details.panel', { style: 'margin-top:20px' }, el('summary', {}, el('h2', { style: 'display:inline' }, 'Modèles')), el('p.small.muted', { style: 'margin-top:10px' }, 'Garde les réglages enregistrés de ce serveur sous un nom (par exemple « CTF 8 joueurs »). Ils sont proposés à la création d\'un serveur, et pour lancer les matchs d\'un tournoi (administration du site > Tournois).'),
     el('form.row', { onsubmit: act(async () => { const t = await api('local/templates', { name: name.value, server: cur.id }); toast('Modèle « ' + t.name + ' » enregistré'); draw(); }) }, el('div.grow', {}, name), el('button.btn', { type: 'submit' }, 'Enregistrer comme modèle')), list);
 }
 function settingsTab(box, s, id) {
@@ -514,9 +559,9 @@ function settingsTab(box, s, id) {
     const install = el('select', { 'aria-label': 'Dossier du jeu' }, [...new Set([cur.install, ...g.installs])].map(d => el('option', { value: d, selected: d === cur.install }, d)));
     const form = await serverForm(g, cur, install, async v => {
       const r = await api('servers/' + id, v); clearTimeout(timer); tick(gen);
-      if (r.restart) { if (await confirmBox('Enregistré', 'Certains réglages demandent un redémarrage du serveur. Redémarrer maintenant ?', 'Redémarrer')) await doAct({ id }, 'restart'); } else toast('Enregistré');
+      if (r.restart) { if (await confirmBox('Enregistré', `À appliquer au prochain démarrage : ${r.need.join(', ').toLowerCase()}. Redémarrer maintenant ?`, 'Redémarrer')) await doAct({ id }, 'restart'); } else toast(r.live ? 'Enregistré et appliqué dans la partie en cours' : 'Enregistré');
     }, 'Enregistrer');
-    box.append(notes(g), form, SES.local && templatesPanel(g, cur), el('section.panel', { style: 'margin-top:20px' }, el('h2', {}, 'Dossier du jeu'), el('div.row', {}, el('div.grow', {}, install), SES.local && el('button.btn', { onclick: act(() => api('local/open', { id })) }, 'Ouvrir')), SES.local && el('div.foot', {}, el('button.btn.danger', { onclick: act(async () => { if (await confirmBox('Supprimer ce serveur ?', 'Il disparaît du panneau. Le jeu et ses fichiers restent sur le disque.', 'Supprimer', true)) { await api('servers/' + id, undefined, 'DELETE'); location.hash = '#/'; clearTimeout(timer); tick(gen); toast('Serveur supprimé'); } }) }, 'Supprimer ce serveur'))));
+    box.append(notes(g), form, SES.local && templatesPanel(g, cur), el('details.panel', { style: 'margin-top:20px' }, el('summary', {}, el('h2', { style: 'display:inline' }, 'Dossier du jeu, suppression')), el('div.row', { style: 'margin-top:12px' }, el('div.grow', {}, install), SES.local && el('button.btn', { onclick: act(() => api('local/open', { id })) }, 'Ouvrir')), SES.local && el('div.foot', {}, el('button.btn.danger', { onclick: act(async () => { if (await confirmBox('Supprimer ce serveur ?', 'Il disparaît du panneau. Le jeu et ses fichiers restent sur le disque.', 'Supprimer', true)) { await api('servers/' + id, undefined, 'DELETE'); location.hash = '#/'; clearTimeout(timer); tick(gen); toast('Serveur supprimé'); } }) }, 'Supprimer ce serveur'))));
   })().catch(e => toast(e.message, 'bad'));
 }
 function notes(g) {
@@ -532,10 +577,12 @@ function gamesView(m, gid) {
   // Disponibles : le jeu est sur ce PC (prêt, ou son zip à préparer). Indisponibles : pas trouvé sur les disques du PC serveur.
   const F = [['dispo', 'Disponibles sur ce PC'], ['absent', 'Indisponibles'], ['host', 'Hébergés par un joueur'], ['all', 'Tous']];
   const pass = g => filter === 'all' || (filter === 'dispo' ? g.avail === 'ready' || g.avail === 'zip' : g.avail === filter);
+  const prepAll = el('button.btn.main', { hidden: true, onclick: act(async () => { await api('local/prepare', {}); prepDialog(null, () => refreshGames()); }) });
   const scanTxt = () => {
+    const z = G.games.filter(g => g.avail === 'zip').length; prepAll.hidden = !SES.local || !z; prepAll.textContent = `Préparer ${plural(z, 'serveur')}`;
     const sc = G.scan || {}; info.textContent = ''; info.className = 'scaninfo' + (sc.running ? ' run' : '');
     info.append(el('i'), el('span', {}, sc.running ? 'Recherche des jeux sur les disques de ce PC en cours… (' + nf(sc.seen || 0) + ' dossiers vus)' : sc.last ? 'Jeux cherchés tout seuls sur les disques de ce PC, il y a ' + ago(Date.now() / 1000 - sc.last) + '. Prochaine recherche automatique dans 2 h au plus.' : 'La recherche automatique des jeux démarre quelques secondes après le lancement.'),
-      SES.local && !sc.running && el('button.btn.mini', { onclick: act(async () => { await api('local/scan', {}); await refreshGames(); }) }, 'Chercher maintenant'));
+      SES.local && !sc.running && el('button.btn.mini', { onclick: scanDialog }, 'Chercher maintenant'));
   };
   const draw = () => {
     chips.textContent = ''; for (const [k, t] of F) { const f = filter; filter = k; const n = G.games.filter(pass).length; filter = f; chips.append(el('button.btn', { 'aria-pressed': String(k === filter), onclick: () => { filter = k; draw(); } }, `${t} (${n})`)); }
@@ -546,7 +593,7 @@ function gamesView(m, gid) {
     scanTxt();
   };
   q.addEventListener('input', draw);
-  m.append(el('div.head', {}, el('h1', {}, 'Jeux')), SES.local ? '' : el('div.warnbox', {}, 'Pour ajouter un dossier de jeu à la main, ouvre le panneau sur le PC serveur.'), G.errors.length ? el('div.warnbox', {}, G.errors.map(x => el('div', {}, x))) : '', info, el('div.row', { style: 'margin-bottom:16px' }, el('div.grow', {}, chips), q), grid);
+  m.append(el('div.head', {}, el('div', {}, el('h1', {}, 'Jeux'), el('p.muted', { style: 'margin:4px 0 0' }, SES.local ? 'Clique un jeu « Prêt » pour créer son serveur.' : 'Les serveurs se créent sur le PC serveur.')), prepAll), SES.local ? '' : el('div.warnbox', {}, 'Pour ajouter un dossier de jeu à la main, ouvre le panneau sur le PC serveur.'), G.errors.length ? el('div.warnbox', {}, G.errors.map(x => el('div', {}, x))) : '', info, el('div.row.gfilter', { style: 'margin-bottom:16px' }, el('div.grow', {}, chips), q), grid);
   draw(); refreshGames = async () => { await loadGames(); draw(); };
   // pendant une recherche, la liste se met à jour toute seule
   const poll = setInterval(async () => { if (G.scan && G.scan.running && !document.hidden) { try { await refreshGames(); } catch (e) {} } }, 4000);
@@ -569,7 +616,7 @@ async function gameDialog(g) {
     if (!g.installs.length) { box.append(g.avail === 'absent' ? el('div.warnbox', {}, el('b', {}, 'Indisponible : '), 'ce jeu n\'a pas été trouvé sur les disques du PC serveur. Copie son dossier ou son zip sur un disque de ce PC : il sera trouvé tout seul (ou choisis-le ci-dessous).') : '', el('h3', {}, 'Où est le jeu ?'), el('p', {}, g.install), el('p.small.muted', {}, 'Fichier recherché : ' + g.exe.slice(0, 3).join(' ou ')), zips.map(z => el('div.row', { style: 'margin:12px 0' }, el('div.grow', { style: 'overflow-wrap:anywhere' }, el('b', {}, 'Trouvé : ' + z.name), el('div.small.muted', {}, z.path)), el('button.btn.main', { onclick: act(async () => { await api('local/prepare', { game: g.id, zip: z.path }); prepDialog(g, draw); }) }, 'Préparer le serveur'))), tools || el('p', {}, 'Ajoute son dossier ou son zip depuis le PC serveur.')); return; }
     const install = el('select', {}, g.installs.map(x => el('option', { value: x }, x)));
     box.append(el('label.field', { style: 'margin-bottom:18px' }, el('span', {}, 'Dossier du jeu'), install),
-      SES.local ? el('div.foot', { style: 'justify-content:flex-start;margin-top:0' }, el('button.btn.main', { onclick: () => { d.close(); location.hash = '#/nouveau/' + g.id + '/' + encodeURIComponent(install.value); } }, 'Configurer un serveur →')) : el('p.small.muted', {}, 'Les serveurs se créent sur le PC serveur.'));
+      SES.local ? el('div.foot', { style: 'justify-content:flex-start;margin-top:0' }, el('button.btn.main', { onclick: () => { d.close(); location.hash = '#/nouveau/' + g.id + '/' + encodeURIComponent(install.value); } }, 'Créer un serveur')) : el('p.small.muted', {}, 'Les serveurs se créent sur le PC serveur.'));
     if (tools) { tools.append(el('button.btn.ghost', { onclick: act(async () => { await api('local/install', { game: g.id, dir: install.value }, 'DELETE'); await refreshGames(); draw(); }) }, 'Oublier ce dossier')); box.append(el('details', {}, el('summary', {}, 'Autres dossiers'), tools)); }
   };
   draw();
@@ -588,7 +635,7 @@ function scanDialog() {
     try {
       if (start) { const r = await api('local/scan'); if (!r.running) await api('local/scan', {}); }
       const r = await api('local/scan'); if (dead) return;
-      txt.textContent = r.running ? `${nf(r.seen)} dossiers vus. ${r.dir}` : `Terminé : ${plural(r.found.filter(f => !f.zip).length, 'dossier')} et ${plural(r.found.filter(f => f.zip).length, 'zip')} de jeu. Les zips se préparent dans la page Fichiers.`; txt.style.overflowWrap = 'anywhere';
+      txt.textContent = r.running ? `${nf(r.seen)} dossiers vus. ${r.dir}` : `Terminé : ${plural(r.found.filter(f => !f.zip).length, 'dossier')} et ${plural(r.found.filter(f => f.zip).length, 'zip')} de jeu. Les zips se préparent dans la page Jeux.`; txt.style.overflowWrap = 'anywhere';
       list.textContent = ''; for (const f of r.found) list.append(el('li', {}, el('div.grow', {}, el('b', {}, (game(f.game) || {}).name), el('div.small.muted', {}, f.dir)), f.zip && el('span.tag', {}, 'zip')));
       foot.textContent = ''; foot.append(r.running ? el('button.btn', { onclick: act(() => api('local/scan', { stop: true })) }, 'Arrêter') : el('button.btn.main', { onclick: () => d.close() }, 'Fermer'));
       if (r.running) setTimeout(run, 500);
@@ -598,10 +645,10 @@ function scanDialog() {
 const prepLine = r => el('div', { role: 'status', style: 'margin:12px 0' }, `${(game(r.game) || {}).name || ''} : ${r.step.toLowerCase()}${r.total ? `, ${bytes(r.got)} sur ${bytes(r.total)}` : ''}`, el('div.fill', { style: 'margin-top:8px' }, el('i', { style: `width:${r.total ? Math.min(100, r.got / r.total * 100) : 0}%` })));
 function prepDialog(g, done) {
   const t = el('div'), foot = el('div.foot'); let dead = false;
-  const d = dialog('Préparation de ' + g.name, el('div', {}, t, foot)); d.onend = () => { dead = true; };
+  const d = dialog(g ? 'Préparation de ' + g.name : 'Préparation des serveurs', el('div', {}, t, foot)); d.onend = () => { dead = true; };
   (async function run() {
     try {
-      const r = await api('share'); if (dead) return; const x = r.games.find(y => y.id === g.id); t.textContent = ''; foot.textContent = '';
+      const r = await api('share'); if (dead) return; const bad = r.games.filter(y => y.error), x = g ? r.games.find(y => y.id === g.id) : { state: bad.length ? '' : 'ready', error: bad.map(y => y.name + ' : ' + y.error).join(' ') }; t.textContent = ''; foot.textContent = '';
       if (r.running) { t.append(prepLine(r)); foot.append(el('button.btn.danger', { onclick: act(() => api('local/prepare', { stop: true })) }, 'Arrêter')); setTimeout(run, 700); return; }
       await refreshGames(); if (x.state === 'ready') { d.close(); toast('Serveur prêt'); } else { t.append(el('p', {}, x.error || 'Préparation arrêtée.')); foot.append(el('button.btn.main', { onclick: () => d.close() }, 'Fermer')); } done();
     } catch (e) { toast(e.message, 'bad'); if (!dead) setTimeout(run, 3000); }
@@ -611,23 +658,15 @@ function prepDialog(g, done) {
 // ---- téléchargements
 function filesView(m) {
   const box = el('div'); let dead = false, t = 0, key = '';
-  m.append(el('div.head', {}, el('h1', {}, 'Fichiers')), box);
-  const FS = { missing: ['À fournir', 'y'], zip: ['Zip trouvé', 'y'], ready: ['Serveur prêt', 'ok'] };
+  m.append(el('div.head', {}, el('div', {}, el('h1', {}, 'Fichiers pour les joueurs'), el('p.muted', { style: 'margin:4px 0 0' }, 'Ce que les joueurs peuvent télécharger depuis le PC serveur, sans internet.'))), box);
   const load = async () => {
     clearTimeout(t); const r = await api('share'); if (dead) return;
-    t = setTimeout(() => load().catch(() => { t = setTimeout(() => load().catch(() => {}), 5000); }), r.running ? 1000 : 6000);
-    const k = JSON.stringify(r); if (k === key) return; const was = document.activeElement && document.activeElement.dataset.k; key = k; const open = !!box.querySelector('details[open]'); box.textContent = '';
-    const got = r.games.filter(g => g.state !== 'missing'), lack = r.games.filter(g => g.state === 'missing'), todo = got.filter(g => g.state === 'zip').length;
-    box.append(el('section.panel', {}, el('h2', {}, 'Serveurs prêts à jouer'), el('p', {}, 'Mets tes zips de jeux dans le dossier ci-dessous, ou n\'importe où sur un disque puis lance la recherche. Le panneau reconnaît le jeu et prépare son serveur. Tout reste sur ce PC, sans internet.'),
-      r.running && prepLine(r),
-      got.length ? el('ul.list', {}, got.map(g => el('li', {}, el('div.grow', { style: 'overflow-wrap:anywhere' }, el('b', {}, g.name), g.zips && el('div.small.muted', {}, g.zips.map(z => z.name).join(', ')), g.error && el('div.small', { style: 'color:#ffb3b3' }, g.error)), el('span.tag', { class: FS[g.state][1] }, FS[g.state][0])))) : el('p.muted', {}, 'Aucun jeu trouvé pour l\'instant.'),
-      SES.local ? el('div.row', { style: 'margin-top:14px' }, r.running ? el('button.btn.danger', { 'data-k': 'stop', onclick: act(async () => { await api('local/prepare', { stop: true }); await load(); }) }, 'Arrêter') : [todo ? el('button.btn.main', { 'data-k': 'get', onclick: act(async () => { await api('local/prepare', {}); await load(); }) }, `Préparer ${plural(todo, 'serveur')}`) : null, el('button.btn', { 'data-k': 'scan', class: got.length ? '' : 'main', onclick: scanDialog }, 'Chercher sur les disques')]) : el('p.small.muted', {}, 'La préparation se lance sur le PC serveur.'),
-      lack.length > 0 && el('details', { open, style: 'margin-top:14px' }, el('summary', {}, `Jeux à fournir (${lack.length})`), el('ul.list', {}, lack.map(g => el('li', {}, el('div.grow', {}, el('b', {}, g.name), el('div.small.muted', {}, g.need)), el('span.tag', { class: FS.missing[1] }, FS.missing[0])))))),
-      el('section.panel', {}, el('h2', {}, 'Fichiers proposés aux joueurs'), el('p', {}, 'Tout fichier posé dans ce dossier peut être téléchargé par les joueurs : cartes, mods, correctifs, jeux libres. Pour un jeu payant, chaque joueur doit avoir le sien.'), el('div.addr', {}, el('span', { style: 'overflow-wrap:anywhere' }, r.dir)),
-        SES.local && el('div.row', { style: 'margin:12px 0' }, el('button.btn', { 'data-k': 'open', onclick: act(() => api('local/share', { open: true })) }, 'Ouvrir le dossier'), el('button.btn', { 'data-k': 'dir', onclick: () => folderDialog('Dossier des téléchargements', async dir => { await api('local/share', { dir }); toast('Dossier changé'); await load(); }) }, 'Changer de dossier')),
-        r.files.length ? fileList(r.files) : el('p.muted', {}, 'Le dossier est vide.')));
+    t = setTimeout(() => load().catch(() => { t = setTimeout(() => load().catch(() => {}), 5000); }), 6000);
+    const k = JSON.stringify([r.dir, r.files]); if (k === key) return; const was = document.activeElement && document.activeElement.dataset.k; key = k; box.textContent = '';
+    box.append(el('section.panel', {}, el('h2', {}, 'Dossier proposé aux joueurs'), el('p', {}, 'Tout fichier posé dans ce dossier peut être téléchargé : cartes, mods, correctifs, jeux libres. Pour un jeu payant, chaque joueur doit avoir le sien.'), el('div.addr', {}, el('span', { style: 'overflow-wrap:anywhere' }, r.dir)),
+      SES.local && el('div.row', { style: 'margin:12px 0' }, el('button.btn', { 'data-k': 'open', onclick: act(() => api('local/share', { open: true })) }, 'Ouvrir le dossier'), el('button.btn', { 'data-k': 'dir', onclick: () => folderDialog('Dossier des téléchargements', async dir => { await api('local/share', { dir }); toast('Dossier changé'); await load(); }) }, 'Changer de dossier')),
+      r.files.length ? fileList(r.files) : el('p.muted', {}, 'Le dossier est vide.'), el('p.small.muted', { style: 'margin-top:12px' }, 'Teeworlds n\'est pas dans cette liste : il se joue dans le navigateur, sans téléchargement. Les zips de serveurs se préparent dans la page ', el('a', { href: '#/jeux' }, 'Jeux'), '.')));
     if (was) { const f = box.querySelector(`[data-k="${was}"]`); if (f) f.focus(); }
-    if (!r.running && G && r.games.some(g => g.state === 'ready' && !(game(g.id) || { installs: [1] }).installs.length)) loadGames();
   };
   load().catch(e => toast(e.message, 'bad'));
   return { end() { dead = true; clearTimeout(t); } };
@@ -704,15 +743,15 @@ function eventsView(m) {
 
 // ---- réglages du panneau
 function settingsView(m) {
-  m.append(el('div.head', {}, el('h1', {}, 'Réglages')));
+  m.append(el('div.head', {}, el('h1', {}, 'Réglages du panneau')));
   if (!SES.local) { m.append(el('div.panel.empty', {}, el('h2', {}, 'Sur le PC serveur seulement'), el('p', {}, 'Pour ta sécurité, ces réglages se changent sur le PC serveur lui-même.'), el('button.btn', { onclick: act(async () => { await api('logout', {}); boot(); }) }, 'Se déconnecter'))); return; }
   const box = el('div'); m.append(box);
   const load = async () => {
     const [c, w] = await Promise.all([api('local/settings'), api('local/site')]); box.textContent = '';
     const f = { title: el('input', { value: c.title, maxlength: 50, required: true }), ip: el('select', {}, el('option', { value: '' }, 'Choix automatique (' + S.ip + ')'), c.ips.map(i => el('option', { value: i, selected: i === c.ip }, i))), port: el('input', { type: 'number', value: c.port, min: 1024, max: 65500, required: true }), java: el('input', { value: c.java, placeholder: c.javaFound || 'Java introuvable' }), auto: el('input', { type: 'checkbox', checked: c.autostart, disabled: !c.windows }), cpu: el('input', { type: 'number', value: c.alerts.cpu, min: 0, max: 100 }), ram: el('input', { type: 'number', value: c.alerts.ram, min: 0, max: 100 }), disk: el('input', { type: 'number', value: c.alerts.disk, min: 0, max: 10000 }) };
     const fd = (l, i, h) => el('label.field', {}, el('span', {}, l), i, h && el('small', {}, h)); const url = `http://${S.ip}:${S.port}`;
-    box.append(el('section.panel', {}, el('h2', {}, 'Adresse pour les joueurs'), el('p', {}, 'À ouvrir dans le navigateur de chaque PC ou téléphone de la LAN :'), el('div.addr', { style: 'max-width:420px' }, el('span', {}, url), el('button.btn.mini', { onclick: () => copy(url) }, 'Copier'))),
-      el('section.panel', {}, el('h2', {}, 'Pare-feu Windows'), c.firewall.length ? el('div', {}, el('p', {}, `${plural(c.firewall.length, 'programme')} sans autorisation : les autres PC risquent de ne pas voir ces serveurs.`), el('ul.small.muted', {}, c.firewall.map(x => el('li', { style: 'overflow-wrap:anywhere' }, x)))) : el('p', {}, '✓ Tout est autorisé sur le réseau local.'), el('p.small.muted', {}, 'Windows demande une confirmation. Seul le réseau local est autorisé, pas internet.'), el('button.btn', { class: c.firewall.length ? 'main' : '', onclick: act(async () => { await api('local/firewall', {}); toast('Demande envoyée à Windows'); setTimeout(() => load().catch(() => {}), 6000); }) }, 'Autoriser dans le pare-feu')),
+    box.append(el('section.panel', {}, el('h2', {}, 'Page des parties, pour les joueurs'), el('p', {}, 'La liste des parties en cours. Pour jouer à Teeworlds, donne plutôt l\'adresse « IP/teeworlds » affichée sur sa carte.'), el('div.addr', { style: 'max-width:420px' }, el('span', {}, url), el('button.btn.mini', { onclick: () => copy(url) }, 'Copier'))),
+      el('section.panel', {}, el('h2', {}, 'Pare-feu Windows'), c.firewall.length ? el('div', {}, el('p', {}, `${plural(c.firewall.length, 'programme')} sans autorisation : les autres PC risquent de ne pas voir ces serveurs.`), el('details', { style: 'margin-bottom:10px' }, el('summary', {}, 'Voir la liste'), el('ul.small.muted', {}, c.firewall.map(x => el('li', { style: 'overflow-wrap:anywhere' }, x))))) : el('p', {}, '✓ Tout est autorisé sur le réseau local.'), el('p.small.muted', {}, 'Windows demande une confirmation. Seul le réseau local est autorisé, pas internet.'), el('button.btn', { class: c.firewall.length ? 'main' : '', onclick: act(async () => { await api('local/firewall', {}); toast('Demande envoyée à Windows'); setTimeout(() => load().catch(() => {}), 6000); }) }, 'Autoriser dans le pare-feu')),
       el('section.panel', {}, el('h2', {}, 'Panneau LAN du site'), el('p', {}, 'Gère les sites de la LAN dans WAMP : activer, désactiver, modération du chat, jeux à télécharger. Les deux panneaux se relient tout seuls.'),
         el('p', {}, w.linked ? `✓ Relié${w.version ? ', version ' + w.version : ''}.` : w.version ? 'Trouvé, pas encore relié.' : 'Pas encore installé : lance installer-wamp.bat, dans le dossier du site.'), w.www && el('p.small.muted', { style: 'overflow-wrap:anywhere' }, w.www),
         el('div.row', {}, w.version && !w.linked && el('button.btn.main', { onclick: act(async () => { await api('local/site', { dir: w.www }); toast('Panneaux reliés'); SES.site = true; shell(); }) }, 'Relier'), w.linked && el('a.btn', { href: 'http://localhost/lan-admin/' }, 'Ouvrir'), el('button.btn', { onclick: () => folderDialog('Dossier www de WAMP', async dir => { await api('local/site', { dir }); toast('Panneaux reliés'); SES.site = true; shell(); }) }, 'Choisir le dossier www'))),

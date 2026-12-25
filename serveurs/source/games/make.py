@@ -332,12 +332,21 @@ next(g for g in D if g['id']=='teeworldsae')['cmd']['slay']='ae_kill {{.v}}'   #
 # le même jeu dans le navigateur (dossier teeworlds-web livré avec le panneau, page ouverte par twweb.go) : le serveur n'écoute que sur ce PC
 import copy
 W=copy.deepcopy(next(g for g in D if g['id']=='teeworldsae'))
-W.update(id='teeworldsweb',name='Teeworlds web',exe=['teeworlds_partie.exe'],linux=['teeworlds_partie'],marker=['page/index.html'],joinText='Rien à installer : ouvre http://{ip}/teeworlds dans ton navigateur (ou http://{addr}/).',install='Livré avec le panneau, dans le dossier « teeworlds-web ».',about='Le mod à six classes, joué dans une page web. Rien à installer chez les joueurs.')
-W['ports'][0].update(label='Port du jeu et de la page',proto='udp+tcp'); W['ports'][0].pop('lan')
+W.update(id='teeworldsweb',name='Teeworlds web',exe=['teeworlds_partie.exe'],linux=['teeworlds_partie'],marker=['page/index.html'],joinText='Rien à installer : ouvre cette adresse dans ton navigateur.',install='Livré avec le panneau, dans le dossier « teeworlds-web ».',about='Le mod à six classes, joué dans une page web. Rien à installer chez les joueurs.')
+W['ports'][0].update(label='Port du jeu et de la page',proto='udp+tcp',default=8304)   # toujours de 8304 à 8310
 for x in W['settings']: x.update({'name':dict(default='Teeworlds'),'max':dict(max=16),'perip':dict(label='Joueurs par PC',max=16)}.get(x['key'],{}))
+# le mode, les classes et les cartes changent pendant la partie : la carte est rechargée, les joueurs restent connectés
+LIVE={'mode':dict(live='sv_gametype {{.v}}',reload=True),'classes':dict(live='sv_ae_classes {{if .v}}1{{else}}0{{end}}',reload=True,help='Sniper, Médecin, Ingénieur, Soutien, Chimiste, Assaut. Sans : le Teeworlds de base, avec ses armes à ramasser.'),
+ 'map':dict(live='sv_map "{{.v}}"'),'maps':dict(live='sv_maprotation "{{if .maps}}{{range rotation .map .maps}}{{.}} {{end}}{{end}}"'),'warmup':dict(live='sv_warmup {{.v}}'),'perip':dict(live='sv_max_clients_per_ip {{.v}}'),
+ 'instant':dict(help='Sinon, la nouvelle classe arrive à la prochaine vie.'),'bots':dict(help='0 : aucun bot.')}
+for x in W['settings']: x.update(LIVE.get(x['key'],{}))
+W['maps']['names']=dict(ctf1='Herbeval',ctf2='Glacefort',ctf3='Sablenuit',ctf4='Ravinelle',ctf5='Nuagîles',ctf6='Piranhia',ctf7='Prairivale',ctf8='Lunaliane',dm1='Verdurette',dm2='Taupinia',dm3='Frimabourg',dm6='Sablopuits',dm7='Luciolia',dm8='Crevaglace',dm9='Mygalia',lms1='Survival')   # les noms montrés dans le jeu (src/game/ae_maps.cpp)
+W['cmd'].update(reload='reload',map='sv_map "{{.v}}"')   # change_map attend dix secondes sur l'écran de fin
 W['files'][0]['text']=W['files'][0]['text'].replace('sv_register 0\n','sv_register 0\nbindaddr 127.0.0.1\n'); assert 'bindaddr' in W['files'][0]['text']
 D.append(W)
 tw('teeworlds','Teeworlds',['data/maps/dm1.map'],['teeworlds_srv.exe'],opts(*MO),TM,'dm1',[],'',install='Le dossier du jeu suffit.',reject=['data/ui/gametypes/zone.png'])
+for g in D: # les Teeworlds en .exe ne sont plus proposés : la fiche ne sert qu'à reconnaître leurs zips
+  if g['id'] in('teeworlds','teeworldsae'): g['retired']=True
 
 # ------------------------------------------------------------------ autres
 game('minecraft','Minecraft',year=2010,players=20,level='documented',java=True,exe=['server.jar','minecraft_server*.jar','paper*.jar','purpur*.jar','spigot*.jar','fabric-server*.jar','forge-*.jar'],cwd='exe',stdin=True,ports=[port('port','Port du jeu',25565,'tcp')],
@@ -458,7 +467,7 @@ for x in O['settings']:
 D.insert(D.index(Q)+1,O)
 
 # ------------------------------------------------------------------ aide pour les joueurs qui téléchargent le zip
-for i,x in dict(teeworldsae='teeworlds.exe',teeworlds='teeworlds.exe',stk='run_game.bat',blobby='blobby.exe',openarena='openarena.exe').items():
+for i,x in dict(stk='run_game.bat',blobby='blobby.exe',openarena='openarena.exe').items():
     next(d for d in D if d['id']==i)['how']=f'Décompresse, puis lance {x}.'
 
 # ------------------------------------------------------------------ sans internet : yes, steam (à préparer), maybe (à essayer), no

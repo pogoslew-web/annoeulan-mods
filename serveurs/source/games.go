@@ -43,8 +43,9 @@ type Setting struct {
 	Options  []Option `json:"options,omitempty"`
 	Help     string   `json:"help,omitempty"`
 	Advanced bool     `json:"advanced,omitempty"`
-	Local    bool     `json:"local,omitempty"` // modifiable seulement sur le PC serveur
-	Live     string   `json:"live,omitempty"`  // commande qui applique le réglage pendant la partie
+	Local    bool     `json:"local,omitempty"`  // modifiable seulement sur le PC serveur
+	Live     string   `json:"live,omitempty"`   // commande qui applique le réglage pendant la partie
+	Reload   bool     `json:"reload,omitempty"` // la carte doit être rechargée ensuite (les joueurs restent connectés)
 	Pattern  string   `json:"pattern,omitempty"`
 	Scan     string   `json:"scan,omitempty"`
 	Exclude  string   `json:"exclude,omitempty"`
@@ -65,14 +66,15 @@ type ZipScan struct {
 	Inner string `json:"inner"`
 }
 type MapScan struct {
-	Files   []string `json:"files,omitempty"`
-	Zip     *ZipScan `json:"zip,omitempty"`
-	Tree    string   `json:"tree,omitempty"`
-	Ext     string   `json:"ext,omitempty"`
-	Keep    string   `json:"keep,omitempty"`
-	Exclude string   `json:"exclude,omitempty"`
-	Default []string `json:"default,omitempty"`
-	Preview string   `json:"preview,omitempty"` // « teeworlds » : aperçu dessiné depuis le fichier de la carte
+	Files   []string          `json:"files,omitempty"`
+	Zip     *ZipScan          `json:"zip,omitempty"`
+	Tree    string            `json:"tree,omitempty"`
+	Ext     string            `json:"ext,omitempty"`
+	Keep    string            `json:"keep,omitempty"`
+	Exclude string            `json:"exclude,omitempty"`
+	Default []string          `json:"default,omitempty"`
+	Names   map[string]string `json:"names,omitempty"`   // fichier → nom montré dans le jeu
+	Preview string            `json:"preview,omitempty"` // « teeworlds » : aperçu dessiné depuis le fichier de la carte
 }
 type File struct {
 	Path   string   `json:"path"`
@@ -93,7 +95,8 @@ type Commands struct {
 	// Broadcast : message en grand au milieu de l'écran (sinon Say) ; Team : {{.id}} {{.team}}, -1 spectateur
 	Broadcast string `json:"broadcast,omitempty"`
 	Team      string `json:"team,omitempty"`
-	Slay      string `json:"slay,omitempty"` // tue le joueur {{.v}} dans la partie (il réapparaît)
+	Reload    string `json:"reload,omitempty"` // recharge la carte, après un réglage « reload »
+	Slay      string `json:"slay,omitempty"`   // tue le joueur {{.v}} dans la partie (il réapparaît)
 	Players   *struct {
 		Cmd string `json:"cmd"`
 		Re  string `json:"re"`
@@ -164,6 +167,8 @@ type Game struct {
 	StopWait  int  `json:"stopWait,omitempty"`
 	StartWait int  `json:"startWait,omitempty"`
 	Custom    bool `json:"custom,omitempty"`
+	// Retired : plus proposé (Teeworlds en .exe, remplacé par Teeworlds web). La fiche reste, pour reconnaître ses zips.
+	Retired bool `json:"retired,omitempty"`
 }
 
 func (g *Game) setting(k string) *Setting {
@@ -223,7 +228,7 @@ func loadGames(extra string) (map[string]*Game, []string, []string) {
 				continue
 			}
 			g.Custom = custom
-			if games[g.ID] == nil {
+			if games[g.ID] == nil && !g.Retired {
 				order = append(order, g.ID)
 			}
 			games[g.ID] = g

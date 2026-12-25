@@ -315,6 +315,8 @@ type serverView struct {
 	Join     string      `json:"join,omitempty"`
 	JoinText string      `json:"joinText,omitempty"`
 	Web      bool        `json:"web,omitempty"` // lancé, et se joue dans le navigateur, sur son port
+	MapName  string      `json:"mapName,omitempty"`
+	Play     bool        `json:"play,omitempty"` // la page /teeworlds du site y mène : elle garde le pseudo du joueur
 	Host     string      `json:"host,omitempty"`
 	Note     string      `json:"note,omitempty"`
 	Known    bool        `json:"known"` // le jeu donne le nombre de joueurs
@@ -344,7 +346,7 @@ func (a *App) views(adminView bool) []serverView {
 			hosted = append(hosted, *h)
 		}
 	})
-	out := []serverView{}
+	out, play := []serverView{}, a.twLink()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	fromInfo := func(v *serverView, i *query.Info) {
@@ -360,6 +362,9 @@ func (a *App) views(adminView bool) []serverView {
 	}
 	for _, s := range servers {
 		l := a.lv(s.ID)
+		if g := a.games[s.Game]; g != nil && g.Retired && l.Run == nil {
+			continue // encore lancé par l'ancienne version : visible jusqu'à son arrêt
+		}
 		if !adminView && (!s.Public || (l.State != stRunning && l.State != stStarting && !(l.State == stSilent && !l.answered))) {
 			continue
 		}
@@ -390,12 +395,21 @@ func (a *App) views(adminView bool) []serverView {
 		if l.Info != nil {
 			fromInfo(&v, l.Info)
 		}
-		if mode != "" {
+		if real := v.Mode; mode != "" {
 			v.Mode = mode // le nom français, pas celui du jeu
+			for _, o := range g.setting("mode").Options {
+				if strings.EqualFold(o.V, real) {
+					v.Mode = o.Label // changé dans la partie (vote, organisateur)
+				}
+			}
+		}
+		if g != nil && g.Maps != nil {
+			v.MapName = g.Maps.Names[v.Map]
 		}
 		if l.Run != nil {
 			v.Since = l.Run.Since
 			v.Web = s.Game == twGame && l.State != stStopping
+			v.Play = v.Web && play
 		}
 		if adminView {
 			v.Error = l.Error
@@ -441,7 +455,7 @@ func (a *App) adminState(loc bool) any {
 	if loc && runtime.GOOS == "windows" {
 		fw = len(a.firewallMissing())
 	}
-	m := map[string]any{"firewall": fw, "servers": v, "host": h, "seq": seq, "alerts": al, "local": loc, "now": time.Now().Unix(), "ip": a.lanIP(), "port": a.port, "playerHost": a.playerHost()}
+	m := map[string]any{"firewall": fw, "servers": v, "host": h, "seq": seq, "alerts": al, "local": loc, "now": time.Now().Unix(), "ip": a.lanIP(), "port": a.port}
 	a.store.read(func(c *Config) { m["title"], m["message"] = c.Title, c.Message })
 	return m
 }
@@ -531,7 +545,7 @@ func (a *App) apiOptions(r *http.Request) (any, error) {
 			scan[g.Settings[i].Key] = g.scanOptions(&g.Settings[i], in)
 		}
 	}
-	return map[string]any{"maps": g.maps(in), "scan": scan, "ports": a.freePorts(g, "")}, nil
+	return map[string]any{"maps": g.maps(in), "scan": scan, "ports": a.freePorts(g, ""), "flags": g.flagMaps(in)}, nil
 }
 
 func (a *App) registered(game, dir string) bool {
@@ -621,7 +635,7 @@ func (a *App) saveServer(in Server, id string, loc bool) (any, error) {
 		s.ID, s.Secret = randomHex(4), randomHex(10)
 	}
 	g := a.games[s.Game]
-	if g == nil || g.Kind != "dedicated" {
+	if g == nil || g.Kind != "dedicated" || g.Retired {
 		return nil, bad("Ce jeu n'a pas de serveur dédié")
 	}
 	if !a.registered(g.ID, s.Install) {
@@ -703,32 +717,63 @@ func (a *App) saveServer(in Server, id string, loc bool) (any, error) {
 	a.mu.Lock()
 	running := a.lv(s.ID).Run != nil
 	a.mu.Unlock()
-	need := false
+	need, live := []string{}, false // ce qui attend un redémarrage ; ce qui a changé dans la partie
 	if running {
 		b1, _ := json.Marshal(old.Ports)
 		b2, _ := json.Marshal(s.Ports)
-		need = !bytes.Equal(b1, b2) || s.Args != old.Args || s.Install != old.Install
-		for i := range g.Settings {
-			st := &g.Settings[i]
-			if fmt.Sprint(old.Settings[st.Key]) == fmt.Sprint(s.Settings[st.Key]) {
-				continue
+		if !bytes.Equal(b1, b2) {
+			need = append(need, "Port")
+		}
+		if s.Args != old.Args {
+			need = append(need, "Options de lancement")
+		}
+		if s.Install != old.Install {
+			need = append(need, "Dossier du jeu")
+		}
+		if s.Window != old.Window {
+			need = append(need, "Fenêtre du serveur")
+		}
+		reload := false
+		vars := map[string]any{}
+		for k, v := range s.Settings {
+			if t, ok := v.(string); ok && g.Ascii {
+				v = fold(t)
 			}
+			vars[k] = v
+		}
+		// le mode d'abord : une nouvelle carte se charge alors tout de suite avec lui
+		order, mapChanged := []*Setting{}, false
+		for _, first := range []bool{true, false} {
+			for i := range g.Settings {
+				st := &g.Settings[i]
+				if st.Reload == first && fmt.Sprint(old.Settings[st.Key]) != fmt.Sprint(s.Settings[st.Key]) {
+					order, mapChanged = append(order, st), mapChanged || st.Key == "map"
+				}
+			}
+		}
+		for _, st := range order {
 			if st.Live == "" {
-				need = true
+				need = append(need, st.Label)
 				continue
 			}
-			x := s.Settings[st.Key]
-			if t, ok := x.(string); ok && g.Ascii {
-				x = fold(t)
-			}
-			cmd, err := render(st.Live, map[string]any{"v": x})
+			vars["v"] = vars[st.Key]
+			cmd, err := render(st.Live, vars)
 			if err == nil {
 				_, err = a.command(s.ID, cmd)
 			}
-			need = need || err != nil
+			if err != nil {
+				need = append(need, st.Label)
+				continue
+			}
+			live, reload = true, reload || st.Reload
+		}
+		if reload && !mapChanged && len(need) == 0 { // sinon le redémarrage proposé s'en charge
+			if _, err := a.command(s.ID, g.Cmd.Reload); err != nil {
+				need = append(need, "Mode de jeu")
+			}
 		}
 	}
-	return map[string]any{"id": s.ID, "restart": need}, nil
+	return map[string]any{"id": s.ID, "restart": len(need) > 0, "need": need, "live": live}, nil
 }
 
 func (a *App) apiDelete(r *http.Request) (any, error) {
@@ -828,6 +873,50 @@ func (a *App) apiAction(r *http.Request) (any, error) {
 			return nil, err
 		}
 		return say(a.command(id, c))
+	case "mode": // « mode carte », dans la partie ; les joueurs restent connectés quand le jeu le permet
+		st := g.setting("mode")
+		mode, mp, _ := strings.Cut(in.Value, " ")
+		if st == nil || !slices.ContainsFunc(st.Options, func(o Option) bool { return o.V == mode }) {
+			return nil, bad("Mode de jeu inconnu")
+		}
+		if mp != "" && (!goodMap(mp) || g.setting("map") == nil) {
+			return nil, bad("Nom de carte incorrect")
+		}
+		if err := a.store.edit(func(c *Config) error {
+			if x := c.server(id); x != nil {
+				x.Settings["mode"] = mode
+				if mp != "" {
+					x.Settings["map"] = mp
+				}
+			}
+			return nil
+		}); err != nil {
+			return nil, err
+		}
+		a.mu.Lock()
+		on, now := a.lv(id).Run != nil, ""
+		if i := a.lv(id).Info; i != nil {
+			now = i.Map
+		}
+		a.mu.Unlock()
+		if !on {
+			return nil, nil
+		}
+		if !st.Reload || g.Cmd.Reload == "" {
+			go a.restart(id)
+			return map[string]string{"output": "Redémarrage avec le nouveau mode"}, nil
+		}
+		cmd, err := render(st.Live, map[string]any{"v": mode})
+		if err != nil {
+			return nil, err
+		}
+		if _, err := a.command(id, cmd); err != nil {
+			return say("", err)
+		}
+		if mp != "" && mp != now && g.Cmd.Map != "" {
+			return say(a.fill(id, g.Cmd.Map, mp))
+		}
+		return say(a.command(id, g.Cmd.Reload))
 	case "map":
 		if !goodMap(in.Value) {
 			return nil, bad("Nom de carte incorrect")

@@ -1,11 +1,14 @@
 <?php
 /* Teeworlds dans le navigateur : http://<PC serveur>/teeworlds amène les joueurs à la partie en cours.
- * Les parties sont celles que le Panneau LAN a lancées (son adresse publique, sur ce PC). Rien n'est enregistré. */
+ * Les parties (teeworldsweb) sont celles que le Panneau LAN a lancées. Le pseudo est demandé une seule fois : c'est
+ * celui du site (js/core.js le note dans ce navigateur, clé al:pseudo), sinon celui choisi ici.
+ *   ?partie=8304   cette partie-là      #pseudo=Nom   nouveau pseudo, changé sur la page du jeu */
 ini_set('display_errors', '0');
+$nonce = base64_encode(random_bytes(12));
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
-header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
+header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-$nonce'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
 
 function tw_h($t) { return htmlspecialchars((string)$t, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 
@@ -30,14 +33,15 @@ function tw_parties() {
     foreach ($d['servers'] as $s) {
         $p = (int)($s['port'] ?? 0);
         if (($s['game'] ?? '') !== 'teeworldsweb' || !empty($s['host']) || ($s['state'] ?? '') !== 'running' || $p < 1024 || $p > 65535) continue;
-        $l[] = ['port' => $p, 'ip' => (string)($s['ip'] ?? ''), 'name' => (string)($s['name'] ?? 'Teeworlds'), 'mode' => (string)($s['mode'] ?? ''), 'players' => (int)($s['players'] ?? 0), 'max' => (int)($s['max'] ?? 0)];
+        $l[] = ['port' => $p, 'ip' => (string)($s['ip'] ?? ''), 'name' => (string)($s['name'] ?? 'Teeworlds'), 'mode' => (string)($s['mode'] ?? ''), 'map' => (string)($s['mapName'] ?? $s['map'] ?? ''), 'players' => (int)($s['players'] ?? 0), 'max' => (int)($s['max'] ?? 0)];
     }
     return $l;
 }
 
 $l = tw_parties();
 $url = function ($p) { return 'http://' . tw_host($p['ip']) . ':' . $p['port'] . '/'; };
-if ($l && count($l) === 1) { header('Location: ' . $url($l[0]), true, 302); exit; }
+$go = '';                                       // une seule partie, ou celle demandée : on y va sans rien choisir
+foreach ($l ?: [] as $p) if (count($l) === 1 || (string)$p['port'] === (string)($_GET['partie'] ?? '')) $go = $url($p);
 if (!$l) http_response_code(503);
 ?>
 <!DOCTYPE html>
@@ -45,30 +49,62 @@ if (!$l) http_response_code(503);
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="refresh" content="<?= $l ? 30 : 8 ?>">
+<?php if (!$l): ?><meta http-equiv="refresh" content="8">
+<?php endif; ?>
 <title>Teeworlds</title>
 <link rel="icon" href="data:,">
 <style>
-body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;box-sizing:border-box;background:linear-gradient(#5b8fd6,#a9cdf0);color:#fff;font:17px/1.5 "Segoe UI",system-ui,sans-serif}
-main{width:100%;max-width:460px;box-sizing:border-box;padding:28px;border-radius:16px;background:#16243fee;text-align:center}
-h1{margin:0 0 10px;font-size:26px}p{margin:0;color:#d5e0f3}
-a{display:block;margin-top:12px;padding:14px 16px;border-radius:10px;background:#f2a62b;color:#20160a;font-weight:700;text-decoration:none;overflow-wrap:anywhere}
-a:hover,a:focus-visible{background:#ffbe52}a small{display:block;font-weight:500}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;display:flex;padding:16px;background:linear-gradient(#3b7fd1,#86b3e0 70%,#a9c8e6) fixed;color:#fff;font:17px/1.45 "Segoe UI",system-ui,sans-serif}
+main{margin:auto;width:100%;max-width:460px;padding:26px;border-radius:14px;background:#1c2f52f2}
+h1{margin:0 0 8px;font-size:26px}p{margin:0 0 14px;color:#d5e0f3}label{display:block;margin-bottom:6px;font-weight:600}
+input{width:100%;font:inherit;padding:11px 12px;border-radius:8px;border:2px solid #3d5a8f;background:#0f1b33;color:#fff}
+.b{display:block;width:100%;margin-top:12px;padding:13px 16px;border:0;border-radius:8px;background:#ffcb21;color:#1c2436;font:inherit;font-weight:700;text-align:center;text-decoration:none;overflow-wrap:anywhere;cursor:pointer}
+.b:hover{background:#ffd95a}.b:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}.b small{display:block;font-weight:500}
 </style>
 </head>
 <body>
-<main>
+<main id="p" data-go="<?= tw_h($go) ?>">
 <h1>Teeworlds</h1>
 <?php if ($l): ?>
-<p>Choisis ta partie :</p>
+<form id="f">
+<label for="n">Ton pseudo</label>
+<input id="n" maxlength="15" autocomplete="nickname" spellcheck="false" required>
+<?php if ($go !== ''): ?>
+<button class="b">Jouer</button>
+<?php else: ?>
+<p style="margin:16px 0 0">Choisis ta partie :</p>
 <?php foreach ($l as $p): ?>
-<a href="<?= tw_h($url($p)) ?>"><?= tw_h($p['name']) ?><small><?= tw_h(($p['mode'] !== '' ? $p['mode'] . ', ' : '') . $p['players'] . ' / ' . $p['max'] . ' joueurs') ?></small></a>
+<a class="b" href="<?= tw_h($url($p)) ?>"><?= tw_h($p['name']) ?><small><?= tw_h(implode(', ', array_filter([$p['mode'], $p['map'], $p['players'] . ' / ' . $p['max'] . ' joueurs'], 'strlen'))) ?></small></a>
 <?php endforeach; ?>
+<?php endif; ?>
+</form>
 <?php elseif ($l === null): ?>
 <p>Le Panneau LAN n'est pas ouvert sur le PC serveur. Cette page se recharge toute seule.</p>
 <?php else: ?>
 <p>Pas encore de partie. Dès que l'organisateur en lance une, cette page t'y amène toute seule.</p>
 <?php endif; ?>
 </main>
+<script nonce="<?= $nonce ?>">
+(function () {
+  'use strict';
+  var KEY = 'al:pseudo', go = document.getElementById('p').dataset.go, f = document.getElementById('f'), nom = '';
+  function lire() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
+  function garder(n) { try { localStorage.setItem(KEY, n); } catch (e) {} }
+  var neuf = new URLSearchParams(location.hash.slice(1)).get('pseudo');
+  if (neuf) { garder(neuf.trim()); history.replaceState(null, '', location.pathname + location.search); }
+  nom = (neuf || lire()).trim();
+  function aller(u, n) { location.replace(u + '#pseudo=' + encodeURIComponent(n)); }
+  if (!f) return;
+  var i = document.getElementById('n');
+  i.value = nom;
+  if (go && nom) { f.hidden = true; return aller(go, nom); }
+  if (!nom) i.focus();
+  function pret() { var n = i.value.trim(); if (!n) { i.focus(); return ''; } garder(n); return n; }
+  f.addEventListener('submit', function (e) { e.preventDefault(); var n = pret(); if (n && go) aller(go, n); });
+  f.addEventListener('click', function (e) { var a = e.target.closest('a'); if (!a) return; e.preventDefault(); var n = pret(); if (n) aller(a.href, n); });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
+})();
+</script>
 </body>
 </html>

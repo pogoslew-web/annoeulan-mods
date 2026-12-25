@@ -299,7 +299,8 @@ def tw(id,name,marker,exe,modes,maps,dmap,extra,cfg,**k):
   game(id,name,year=2007,players=16,level='tested',exe=exe,linux=['teeworlds_srv'],marker=marker,ports=[port('port','Port du jeu',8303,lan=8310),port('econport','Console interne',8403,'tcp',advanced=True)],
    query=dict(proto='teeworlds',port='port'),control=dict(type='econ',port='econport'),joinText='Dans le jeu : Jouer > onglet LAN (Réseau local), la partie apparaît toute seule. Sinon : Favoris > ajouter {addr}',
    settings=[NAME(name,live='sv_name "{{.v}}"'),s('mode','Mode de jeu','select','dm',options=modes),MAP(dmap),MAPS(),MAX(16,64,live='sv_player_slots {{.v}}'),PW(live='password "{{.v}}"'),
-     s('scorelimit','Score pour gagner','int',20,min=0,max=1000,live='sv_scorelimit {{.v}}',help='0 : sans limite. CTF : compte 200 points ou plus.'),s('timelimit','Durée (minutes)','int',0,min=0,max=1000,live='sv_timelimit {{.v}}'),s('warmup','Échauffement (secondes)','int',0,min=0,max=600)]+extra+[
+     s('scorelimit','Score pour gagner','int',20,min=0,max=1000,live='sv_scorelimit {{.v}}',help='0 : sans limite. CTF : compte 200 points ou plus.'),s('timelimit','Durée (minutes)','int',0,min=0,max=1000,live='sv_timelimit {{.v}}'),s('warmup','Échauffement (secondes)','int',0,min=0,max=600),
+     s('teamdamage','Tir allié','bool',False,live='sv_teamdamage {{if .v}}1{{else}}0{{end}}',help='Modes par équipes : les tirs touchent aussi les coéquipiers.')]+extra+[
      s('perip','Joueurs par adresse IP','int',4,min=1,max=64,advanced=True),CFG],
    maps=dict(files=['data/maps/*.map'],default=maps,preview='teeworlds'),args=['-f','annoeulan_{{.id}}.cfg'],
    files=[dict(path='annoeulan_{{.id}}.cfg',text='''sv_name "{{.name}}"
@@ -315,6 +316,7 @@ sv_max_clients_per_ip {{.perip}}
 sv_scorelimit {{.scorelimit}}
 sv_timelimit {{.timelimit}}
 sv_warmup {{.warmup}}
+sv_teamdamage {{if .teamdamage}}1{{else}}0{{end}}
 sv_rcon_password "{{.secret}}"
 ec_port {{.econport}}
 ec_password "{{.secret}}"

@@ -5111,6 +5111,14 @@
     "max": 600
    },
    {
+    "key": "teamdamage",
+    "label": "Tir allié",
+    "type": "bool",
+    "default": false,
+    "live": "sv_teamdamage {{if .v}}1{{else}}0{{end}}",
+    "help": "Modes par équipes : les tirs touchent aussi les coéquipiers."
+   },
+   {
     "key": "classes",
     "label": "Les six classes",
     "type": "bool",
@@ -5206,7 +5214,7 @@
   "files": [
    {
     "path": "annoeulan_{{.id}}.cfg",
-    "text": "sv_name \"{{.name}}\"\nsv_port {{.port}}\nsv_register 0\nsv_gametype {{.mode}}\nsv_map \"{{.map}}\"\nsv_maprotation \"{{if .maps}}{{range rotation .map .maps}}{{.}} {{end}}{{end}}\"\npassword \"{{.password}}\"\nsv_max_clients {{.max}}\nsv_player_slots {{.max}}\nsv_max_clients_per_ip {{.perip}}\nsv_scorelimit {{.scorelimit}}\nsv_timelimit {{.timelimit}}\nsv_warmup {{.warmup}}\nsv_rcon_password \"{{.secret}}\"\nec_port {{.econport}}\nec_password \"{{.secret}}\"\nec_bindaddr localhost\nec_output_level 1\nsv_ae_classes {{if .classes}}1{{else}}0{{end}}\nsv_ae_instant_class {{if .instant}}1{{else}}0{{end}}\nsv_ae_bots {{.bots}}\nsv_ae_bot_level {{.botlevel}}\n{{.cfg}}\n"
+    "text": "sv_name \"{{.name}}\"\nsv_port {{.port}}\nsv_register 0\nsv_gametype {{.mode}}\nsv_map \"{{.map}}\"\nsv_maprotation \"{{if .maps}}{{range rotation .map .maps}}{{.}} {{end}}{{end}}\"\npassword \"{{.password}}\"\nsv_max_clients {{.max}}\nsv_player_slots {{.max}}\nsv_max_clients_per_ip {{.perip}}\nsv_scorelimit {{.scorelimit}}\nsv_timelimit {{.timelimit}}\nsv_warmup {{.warmup}}\nsv_teamdamage {{if .teamdamage}}1{{else}}0{{end}}\nsv_rcon_password \"{{.secret}}\"\nec_port {{.econport}}\nec_password \"{{.secret}}\"\nec_bindaddr localhost\nec_output_level 1\nsv_ae_classes {{if .classes}}1{{else}}0{{end}}\nsv_ae_instant_class {{if .instant}}1{{else}}0{{end}}\nsv_ae_bots {{.bots}}\nsv_ae_bot_level {{.botlevel}}\n{{.cfg}}\n"
    }
   ],
   "cmd": {
@@ -5485,6 +5493,14 @@
     "max": 600
    },
    {
+    "key": "teamdamage",
+    "label": "Tir allié",
+    "type": "bool",
+    "default": false,
+    "live": "sv_teamdamage {{if .v}}1{{else}}0{{end}}",
+    "help": "Modes par équipes : les tirs touchent aussi les coéquipiers."
+   },
+   {
     "key": "perip",
     "label": "Joueurs par adresse IP",
     "type": "int",
@@ -5534,7 +5550,7 @@
   "files": [
    {
     "path": "annoeulan_{{.id}}.cfg",
-    "text": "sv_name \"{{.name}}\"\nsv_port {{.port}}\nsv_register 0\nsv_gametype {{.mode}}\nsv_map \"{{.map}}\"\nsv_maprotation \"{{if .maps}}{{range rotation .map .maps}}{{.}} {{end}}{{end}}\"\npassword \"{{.password}}\"\nsv_max_clients {{.max}}\nsv_player_slots {{.max}}\nsv_max_clients_per_ip {{.perip}}\nsv_scorelimit {{.scorelimit}}\nsv_timelimit {{.timelimit}}\nsv_warmup {{.warmup}}\nsv_rcon_password \"{{.secret}}\"\nec_port {{.econport}}\nec_password \"{{.secret}}\"\nec_bindaddr localhost\nec_output_level 1\n{{.cfg}}\n"
+    "text": "sv_name \"{{.name}}\"\nsv_port {{.port}}\nsv_register 0\nsv_gametype {{.mode}}\nsv_map \"{{.map}}\"\nsv_maprotation \"{{if .maps}}{{range rotation .map .maps}}{{.}} {{end}}{{end}}\"\npassword \"{{.password}}\"\nsv_max_clients {{.max}}\nsv_player_slots {{.max}}\nsv_max_clients_per_ip {{.perip}}\nsv_scorelimit {{.scorelimit}}\nsv_timelimit {{.timelimit}}\nsv_warmup {{.warmup}}\nsv_teamdamage {{if .teamdamage}}1{{else}}0{{end}}\nsv_rcon_password \"{{.secret}}\"\nec_port {{.econport}}\nec_password \"{{.secret}}\"\nec_bindaddr localhost\nec_output_level 1\n{{.cfg}}\n"
    }
   ],
   "cmd": {

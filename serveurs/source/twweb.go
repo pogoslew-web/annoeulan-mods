@@ -123,7 +123,7 @@ func (a *App) twPages() {
 			if open[p] != nil {
 				continue
 			}
-			end, err := twOpen(p, filepath.Join(dir, "page"))
+			end, err := a.twOpen(p, filepath.Join(dir, "page"))
 			if err == nil {
 				open[p] = end
 				delete(failed, p)
@@ -164,7 +164,7 @@ func (a *App) twRunning() map[int]string {
 	return out
 }
 
-func twOpen(port int, dir string) (func(), error) {
+func (a *App) twOpen(port int, dir string) (func(), error) {
 	root, err := os.OpenRoot(dir) // rien n'est lu hors de ce dossier
 	if err != nil {
 		return nil, err
@@ -175,13 +175,42 @@ func twOpen(port int, dir string) (func(), error) {
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	s := &http.Server{Handler: twHandler(root.FS(), port), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 32 << 10,
+	s := &http.Server{Handler: a.openOnly(twHandler(root.FS(), port)), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 32 << 10,
 		BaseContext: func(net.Listener) context.Context { return ctx }}
 	go s.Serve(l)
 	return func() {
 		s.Close()
 		time.AfterFunc(500*time.Millisecond, func() { cancel(); root.Close() }) // les joueurs reçoivent encore « la partie est fermée »
 	}, nil
+}
+
+// openOnly : la page et les parties en cours s'arrêtent pour une connexion que l'organisateur coupe.
+func (a *App) openOnly(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if a.refuseClosed(w, r) {
+			return
+		}
+		if r.URL.Path != "/pont" {
+			h.ServeHTTP(w, r)
+			return
+		}
+		ctx, cancel := context.WithCancel(r.Context())
+		defer cancel()
+		go func() {
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(time.Second):
+					if a.closedTo(r) {
+						cancel()
+						return
+					}
+				}
+			}
+		}()
+		h.ServeHTTP(w, r.WithContext(ctx))
+	})
 }
 
 func twHandler(files fs.FS, port int) http.Handler {

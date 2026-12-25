@@ -41,13 +41,14 @@ function own_ips(): array {
         if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) && strpos($ip, '127.') !== 0) $out[$ip] = true;
     }
     $ips = array_keys($out);
+    $best = (string)(read_json(__DIR__ . '/data/serveurs.json.php')['ip'] ?? '');   // celle que les serveurs de jeux donnent aux joueurs
     // la plus probable d'abord : réseau privé (DHCP ou adresse fixe), puis 169.254.1.10, puis les autres 169.254.x.x
     $rank = function ($ip) {
         if (preg_match('/^(172\.(1[6-9]|2\d|3[01])\.|192\.168\.56\.)/', $ip)) return 1;   // souvent virtuel (Hyper-V, WSL, VirtualBox)
         if (preg_match('/^(10\.|192\.168\.)/', $ip)) return 0;
         return $ip === '169.254.1.10' ? 2 : (strpos($ip, '169.254.') === 0 ? 3 : 4);
     };
-    usort($ips, function ($a, $b) use ($rank) { return [$rank($a), $a] <=> [$rank($b), $b]; });
+    usort($ips, function ($a, $b) use ($rank, $best) { return [$a !== $best, $rank($a), $a] <=> [$b !== $best, $rank($b), $b]; });
     return $ips;
 }
 function norm_ip(string $ip): string { return strpos($ip, '::ffff:') === 0 ? substr($ip, 7) : $ip; }
@@ -253,8 +254,24 @@ function game_panel(string $file): array {
     // avant 2.1.0, le programme refusait de s'afficher dans ce panneau (et ne donnait pas sa version)
     $ver = '';
     foreach ($hds as $hd) if (stripos($hd, 'X-AnnoeuLan-Version:') === 0) $ver = trim(substr($hd, 20));
-    return ['port' => $port, 'on' => is_array($d), 'old' => is_array($d) && $ver === '', 'servers' => is_array($d['servers'] ?? null) ? $d['servers'] : []];
+    return ['port' => $port, 'on' => is_array($d), 'nets' => is_array($d['nets'] ?? null) ? array_values(array_filter($d['nets'], function ($n) { return is_array($n) && in_array($n['kind'] ?? '', ['cable', 'wifi'], true); })) : null, 'net' => (string)($d['net'] ?? ''), 'netWarning' => (string)($d['netWarning'] ?? ''), 'old' => is_array($d) && $ver === '', 'servers' => is_array($d['servers'] ?? null) ? $d['servers'] : []];
 }
+/** Choix de la connexion ouverte aux joueurs : '' les deux, 'cable' ou 'wifi'. '' si tout va bien, sinon l'erreur. */
+function set_net(string $file, string $net): string {
+    $port = (int)(read_json($file)['port'] ?? 0);
+    if ($port < 1024 || $port > 65535) return 'Les serveurs de jeux ne sont pas installés : relance installer-wamp.bat.';
+    $ctx = stream_context_create(['http' => ['method' => 'POST', 'timeout' => 8, 'ignore_errors' => true, 'content' => json_encode(['net' => $net]),
+        'header' => "Host: localhost:$port\r\nX-AnnoeuLan: 1\r\nContent-Type: application/json\r\n"]]);
+    $d = json_decode((string)@file_get_contents("http://127.0.0.1:$port/api/local/net", false, $ctx, 0, 65536), true);
+    if (!is_array($d)) return 'Les serveurs de jeux ne sont pas lancés : double-clique sur « Panneau LAN » sur le Bureau, puis recommence.';
+    return (string)($d['error'] ?? '');
+}
+function closed_page(): string {
+    return player_page('Connexion désactivée', '~/lan/connexion', '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.9a10 10 0 0 1 14 0M8.5 16.4a5 5 0 0 1 7 0M12 20h.01M3 3l18 18"/></svg>',
+        '  <h1>Connexion désactivée</h1>' . "\n" . '  <p>L’organisateur a désactivé cette connexion pour l’instant. Essaie l’autre : le câble du switch ou le Wi-Fi.</p>' . "\n" . '  <p>Tu es déjà sur la bonne ? Ouvre l’adresse en chiffres donnée par l’organisateur, pas le nom du PC.</p>' . "\n"
+        . '  <button type="button" onclick="location.reload()">Réessayer</button>', "<script>setInterval(function(){if(!document.hidden)fetch(location.href,{method:'HEAD',cache:'no-store'}).then(function(r){if(r.status!==403)location.reload()}).catch(function(){})},10000)</script>\n");
+}
+const NET_NAMES = ['cable' => 'Câble', 'wifi' => 'Wi-Fi'];
 function game_panel_html(array $p): string {
     if (!$p['port']) return '<p class="muted">Les serveurs de jeux ne sont pas installés : relance installer-wamp.bat.</p>';
     if (!$p['on']) return '<p class="muted">Les serveurs de jeux ne sont pas lancés : double-clique sur « Panneau LAN » sur le Bureau.</p>';
@@ -427,7 +444,7 @@ function dir_size(string $dir): int {
 function health_checks($WWW, $sites, $ips, $free, $gFound) {
     $c = [];
     $lan = array_filter($ips, function ($ip) { return strpos($ip, '169.254.') === 0 || preg_match('/^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./', $ip); });
-    $c[] = [(bool)$lan, 'Carte réseau sur le switch' . ($lan ? ' : ' . implode(', ', $lan) : ''), 'Aucune adresse de LAN : vérifie le câble du switch et que le serveur DHCP tourne.'];
+    $c[] = [(bool)$lan, 'Adresse sur le réseau (câble ou Wi-Fi)' . ($lan ? ' : ' . implode(', ', $lan) : ''), 'Aucune adresse : branche le câble du switch, ou connecte ce PC au Wi-Fi de la box.'];
     $dhcp = array_filter($lan, function ($ip) { return strpos($ip, '169.254.') !== 0; });
     $c[] = [!$lan || (bool)$dhcp, 'Adresse du réseau DHCP' . ($dhcp ? ' : ' . implode(', ', $dhcp) : ''), 'Seulement des adresses 169.254.x.x : ce PC n’a pas reçu d’adresse du serveur DHCP. Vérifie que le DHCP est lancé, ou donne à ce PC une adresse fixe dans le réseau du DHCP (hors de la plage distribuée).'];
     $c[] = [$free === false || $free > 5e9, 'Espace libre sur le disque' . ($free !== false ? ' : ' . human((float)$free) : ''), 'Moins de 5 Go libres : les fichiers partagés dans les commentaires risquent de manquer de place.'];
@@ -698,6 +715,7 @@ $links = [];
 foreach ($sites as $s) if (!site_state("$WWW/$s")['disabled']) $links[$s] = site_title("$WWW/$s");
 if ($conf['default_site'] !== '' && isset($links[$conf['default_site']])) $links = [$conf['default_site'] => $links[$conf['default_site']]] + $links;
 if (!sync_file(__DIR__ . '/desactive.html', disabled_page($conf['message'], array_intersect_key($conf['messages'], array_flip($sites))))) $errors[] = 'Impossible d’écrire lan-admin/desactive.html.';
+sync_file(__DIR__ . '/connexion.html', closed_page());
 sync_file(__DIR__ . '/introuvable.html', notfound_page($links, (int)(read_json($SERV)['port'] ?? 0)));
 // clé du panneau : autorise la modération des sites (api/moderation.php) depuis cette page uniquement
 $KEYF = $DATA . '/cle.json.php';
@@ -771,6 +789,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $m = $site === '' ? 'Site par défaut retiré' : 'Site par défaut : ' . $site;
             journal($LOG, $m); $say('ok', $m . '.');
         } else $say('err', 'Impossible d’enregistrer le site par défaut (droits sur www/.htaccess ?).');
+    } elseif ($act === 'net') {
+        $net = (string)($_POST['net'] ?? '');
+        $e = in_array($net, ['', 'cable', 'wifi'], true) ? set_net($SERV, $net) : 'Connexion inconnue.';
+        if ($e === '') { $m = $net === '' ? 'Câble et Wi-Fi ouverts aux joueurs' : NET_NAMES[$net] . ' seulement pour les joueurs'; journal($LOG, $m); $say('ok', $m . '.'); }
+        else $say('err', $e);
     } elseif ($act === 'message') {
         $cut = function ($m) { $m = trim(str_replace("\r", '', (string)$m)); return function_exists('mb_substr') ? mb_substr($m, 0, 300) : substr($m, 0, 300); };
         $conf['message'] = $cut($_POST['message'] ?? '');
@@ -1076,21 +1099,39 @@ dl.info{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0;font-s
   <div class="card" id="gsrv"><?= game_panel_html($gp) ?></div>
 
   <h2 id="acces">Accès des joueurs</h2>
-  <p class="lead">Adresses à donner aux joueurs (PC reliés au switch). Avec un site par défaut, l’adresse seule suffit.</p>
-  <?php if ($ips && is_file($WWW . '/teeworlds/index.php')): $u = 'http://' . ($lanIp ?: $ips[0]) . '/teeworlds'; ?>
-  <div class="card" style="margin-bottom:16px"><b>Teeworlds</b><p class="muted small" style="margin:4px 0 8px">Pour jouer dans le navigateur, sans passer par le site.</p>
-    <div class="addr"><code><?= h($u) ?></code><button class="btn ghost sm" type="button" data-copy="<?= h($u) ?>">Copier</button></div></div>
+  <p class="lead">Le câble du switch et le Wi-Fi de la box marchent en même temps. Chaque adresse ne marche que sur sa connexion : donne la bonne aux joueurs.</p>
+  <?php
+    $nets = $gp['nets']; $twp = is_file($WWW . '/teeworlds/index.php'); $shown = $conf['default_site'] !== '' ? [''] : array_slice(array_values(array_diff($sites, ['teeworlds'])), 0, 3);
+    $pcName = strtolower((string)preg_replace('/[^A-Za-z0-9-]/', '', (string)@gethostname()));
+    $urls = function (string $host) use ($shown, $twp) {
+        $o = '';
+        foreach ($shown as $s) $o .= '<div class="addr"><code>' . h($u = 'http://' . $host . '/' . ($s !== '' ? $s . '/' : '')) . '</code><button class="btn ghost sm" type="button" data-copy="' . h($u) . '">Copier</button></div>';
+        if ($twp) $o .= '<div class="addr"><code>' . h($u = 'http://' . $host . '/teeworlds') . '</code><button class="btn ghost sm" type="button" data-copy="' . h($u) . '">Copier</button></div>';
+        return $o;
+    };
+  ?>
+  <?php if ($nets !== null): ?>
+  <form method="post" class="card netform" style="margin-bottom:16px"><?= $hidden ?><input type="hidden" name="act" value="net">
+    <b>Connexions ouvertes aux joueurs</b>
+    <div class="row" style="margin-top:10px">
+      <?php foreach (['' => 'Câble et Wi-Fi', 'cable' => 'Câble seulement', 'wifi' => 'Wi-Fi seulement'] as $k => $t): ?><button class="btn<?= $gp['net'] === $k ? '' : ' ghost' ?>" name="net" value="<?= $k ?>" aria-pressed="<?= $gp['net'] === $k ? 'true' : 'false' ?>"><?= $t ?></button><?php endforeach; ?>
+    </div>
+    <p class="muted small" style="margin:10px 0 0">Effet immédiat sur les sites et sur Teeworlds. Ce PC garde toujours l’accès.</p>
+    <?php if ($gp['netWarning'] !== ''): ?><p class="small" role="alert" style="margin:8px 0 0;color:var(--warn)">⚠ <?= h($gp['netWarning']) ?></p><?php endif; ?>
+  </form>
   <?php endif; ?>
   <div class="grid2">
     <div class="card">
-      <?php if (!$ips): ?><p class="muted">Aucune adresse réseau détectée : vérifie le câble du switch.</p><?php endif; ?>
-      <?php $pcName = strtolower((string)preg_replace('/[^A-Za-z0-9-]/', '', (string)@gethostname())); ?>
-      <?php foreach (array_merge($ips, $pcName !== '' && $ips ? [$pcName] : []) as $ip): ?>
-        <?php if ($ip === $pcName): ?><p class="muted small" style="margin:10px 0 4px">Par le nom du PC (marche aussi si le DHCP change l’adresse) :</p><?php endif; ?>
-        <?php foreach ($conf['default_site'] !== '' ? [''] : array_slice(array_values(array_diff($sites, ['teeworlds'])), 0, 3) as $s): $u = 'http://' . $ip . '/' . ($s !== '' ? $s . '/' : ''); ?>
-        <div class="addr"><code><?= h($u) ?></code><button class="btn ghost sm" type="button" data-copy="<?= h($u) ?>">Copier</button></div>
+      <?php if ($nets !== null): ?>
+        <?php foreach (NET_NAMES as $k => $t): $l = array_values(array_filter($nets, function ($n) use ($k) { return $n['kind'] === $k; })); ?>
+          <p style="margin:<?= $k === 'cable' ? '0' : '16px' ?> 0 6px"><b><?= $t ?></b> <span class="muted small"><?= !$l ? '· pas connecté' : (empty($l[0]['open']) ? '· désactivé' : '· ouvert') ?></span></p>
+          <?php foreach ($l as $n) if (!empty($n['open'])) echo $urls((string)$n['ip']); ?>
         <?php endforeach; ?>
-      <?php endforeach; ?>
+      <?php else: ?>
+        <?php if (!$ips): ?><p class="muted">Aucune adresse réseau détectée : branche le câble du switch ou connecte ce PC au Wi-Fi.</p><?php endif; ?>
+        <?php foreach ($ips as $ip) echo $urls($ip); ?>
+      <?php endif; ?>
+      <?php if ($pcName !== '' && $ips && $gp['net'] === ''): ?><p class="muted small" style="margin:16px 0 4px">Par le nom du PC (marche souvent, même si l’adresse change) :</p><?= $urls($pcName) ?><?php endif; ?>
     </div>
     <div class="card">
       <form method="post"><?= $hidden ?>

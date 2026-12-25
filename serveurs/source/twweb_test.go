@@ -32,11 +32,11 @@ func TestRetired(t *testing.T) {
 	if err := a.launch("d", &Live{}, false); err == nil || !strings.Contains(err.Error(), "navigateur") {
 		t.Fatal(err)
 	}
-	if v := a.views(true); len(v) != 2 {
+	if v := a.views(true, ""); len(v) != 2 {
 		t.Fatal(v)
 	}
 	a.lv("d").Run = nil
-	if v := a.views(true); len(v) != 1 {
+	if v := a.views(true, ""); len(v) != 1 {
 		t.Fatal(v)
 	}
 }

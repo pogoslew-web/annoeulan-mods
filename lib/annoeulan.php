@@ -158,14 +158,29 @@ function al_server_ips() {
     foreach (['SERVER_ADDR', 'LOCAL_ADDR'] as $k) if (!empty($_SERVER[$k])) $l[] = (string)$_SERVER[$k];
     $hn = @gethostname();
     if ($hn) { $r = @gethostbynamel($hn); if (is_array($r)) $l = array_merge($l, $r); }
+    // vues par le Panneau LAN : l'adresse qu'il donne aux joueurs passe devant (câble ou Wi-Fi, selon le réglage)
+    $best = (string)(al_decode((string)@file_get_contents(dirname(AL_ROOT) . '/lan-admin/data/serveurs.json.php'))['ip'] ?? '');
     $seen = [];
     foreach ($l as $i => $ip) {
         if (strpos($ip, '::ffff:') === 0) $ip = substr($ip, 7);
         if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) || strpos($ip, '127.') === 0 || $ip === '0.0.0.0' || isset($seen[$ip])) continue;
-        $seen[$ip] = [$i < 2 ? 0 : 1, al_ip_rank($ip), $ip];   // adresse de la requête en tête
+        $seen[$ip] = [$ip === $best ? ($i < 2 ? 0 : 1) : ($i < 2 ? 0 : 2), al_ip_rank($ip), $ip];   // adresse de la requête en tête
     }
     uasort($seen, function ($a, $b) { return $a <=> $b; });
     return $ips = array_keys($seen);
+}
+
+/** L'adresse de ce PC par laquelle le visiteur arrive (câble ou Wi-Fi) ; '' depuis le PC serveur. */
+function al_via() {
+    $ip = (string)($_SERVER['SERVER_ADDR'] ?? $_SERVER['LOCAL_ADDR'] ?? '');
+    if (strpos($ip, '::ffff:') === 0) $ip = substr($ip, 7);
+    return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) && strpos($ip, '127.') !== 0 ? $ip : '';
+}
+
+/** Une adresse IP/teeworlds/… notée plus tôt, avec l'IP que ce visiteur peut joindre. */
+function al_reach($addr) {
+    $via = al_via();
+    return $via !== '' && preg_match('#^([0-9.]+)(/teeworlds/.*)$#', (string)$addr, $m) && filter_var($m[1], FILTER_VALIDATE_IP) ? $via . $m[2] : (string)$addr;
 }
 
 /** Dossier du site dans l'adresse (« /annoeulan-mods »), '' à la racine. */
@@ -191,7 +206,8 @@ function al_server_addr($setting = '') {
     if ($setting !== '') {
         $h = preg_replace('#^https?://#i', '', $setting);
         $h = preg_replace('#[:/].*$#', '', $h);
-        if (!filter_var($h, FILTER_VALIDATE_IP) || in_array($h, al_server_ips(), true)) return $setting;
+        // le visiteur arrive par l'autre connexion : l'adresse saisie ne marcherait pas chez lui
+        if (!filter_var($h, FILTER_VALIDATE_IP) || (in_array($h, al_server_ips(), true) && (al_via() === '' || al_via() === $h))) return $setting;
     }
     $host = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
     $host = preg_match('/^[a-z0-9.-]+(:\d{1,5})?$/', $host) ? $host : '';

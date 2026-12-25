@@ -97,7 +97,7 @@ func (a *App) linkSite() error {
 			return err
 		}
 	}
-	b, _ := json.Marshal(map[string]any{"port": a.port, "partage": a.shareDir()})
+	b, _ := json.Marshal(map[string]any{"port": a.port, "partage": a.shareDir(), "ip": a.lanIP()})
 	return replaceFile(filepath.Join(data, "serveurs.json.php"), append([]byte(phpGuard), b...))
 }
 

@@ -448,6 +448,11 @@ func (s *Setting) zero() any {
 	return x
 }
 
+// oneIP : le serveur de ce jeu n'écoute que sur l'adresse donnée au lancement.
+func (g *Game) oneIP() bool {
+	return slices.ContainsFunc(g.Args, func(x string) bool { return strings.Contains(x, "{{.ip}}") })
+}
+
 func (g *Game) vars(s *Server, root, exe, dir, ip string) map[string]any {
 	v := map[string]any{"id": s.ID, "root": root, "exe": filepath.Base(exe), "dir": filepath.ToSlash(dir), "ip": ip, "secret": s.Secret}
 	for i := range g.Settings {

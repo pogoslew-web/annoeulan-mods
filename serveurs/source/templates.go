@@ -196,7 +196,9 @@ func (a *App) apiMatch(r *http.Request) (any, error) {
 		key = g.Query.Port
 	}
 	addr := a.lanIP()
-	if p := g.ports(s)[key]; p > 0 {
+	if p := g.ports(s)[key]; p > 0 && g.ID == twGame && a.twLink() {
+		addr += "/teeworlds/?partie=" + strconv.Itoa(p)
+	} else if p > 0 {
 		addr += ":" + strconv.Itoa(p)
 	}
 	return map[string]any{"id": id, "addr": addr, "name": a.name(s), "game": g.Name}, nil

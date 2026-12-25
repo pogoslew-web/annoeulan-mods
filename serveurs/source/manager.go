@@ -72,6 +72,7 @@ type Live struct {
 }
 
 type App struct {
+	siteMu sync.Mutex // une seule écriture à la fois dans www\.htaccess
 	store  *Store
 	games  map[string]*Game
 	order  []string
@@ -156,69 +157,6 @@ func (a *App) adopt() {
 }
 
 func abs(x int64) int64 { return max(x, -x) }
-
-// ---- adresses
-
-func (a *App) lanIP() string {
-	want := ""
-	a.store.read(func(c *Config) { want = c.IP })
-	l := localIPs()
-	if want != "" && slices.Contains(l, want) {
-		return want
-	}
-	if len(l) > 0 {
-		return l[0]
-	}
-	return "127.0.0.1"
-}
-
-func localIPs() []string {
-	type ipw struct {
-		ip string
-		w  int
-	}
-	var l []ipw
-	ifs, _ := net.Interfaces()
-	for _, i := range ifs {
-		if i.Flags&net.FlagUp == 0 || i.Flags&net.FlagLoopback != 0 {
-			continue
-		}
-		name := strings.ToLower(i.Name)
-		virtual := false
-		for _, v := range []string{"virtual", "vethernet", "vmware", "docker", "wsl", "hamachi", "tailscale", "zerotier", "loopback", "bluetooth", "vpn", "br-", "veth"} {
-			virtual = virtual || strings.Contains(name, v)
-		}
-		wifi := strings.Contains(name, "wi-fi") || strings.Contains(name, "wifi") || strings.Contains(name, "wlan") || strings.Contains(name, "sans fil") || strings.HasPrefix(name, "wl")
-		as, _ := i.Addrs()
-		for _, x := range as {
-			n, ok := x.(*net.IPNet)
-			if !ok || n.IP.To4() == nil {
-				continue
-			}
-			ip := n.IP.To4()
-			w := 1 // le câble d'abord, avec l'adresse donnée par le DHCP (ou une adresse fixe du même réseau)
-			switch {
-			case virtual:
-				w = 9
-			case ip.IsLinkLocalUnicast() && ip.String() == "169.254.1.10":
-				w = 4 // LAN sans DHCP : adresse fixe conseillée autrefois
-			case ip.IsLinkLocalUnicast():
-				w = 5 // 169.254.x.x : pas d'adresse reçue du DHCP
-			case !ip.IsPrivate():
-				w = 8
-			case wifi:
-				w = 3
-			}
-			l = append(l, ipw{ip.String(), w})
-		}
-	}
-	sort.SliceStable(l, func(i, j int) bool { return l[i].w < l[j].w })
-	out := []string{}
-	for _, x := range l {
-		out = append(out, x.ip)
-	}
-	return out
-}
 
 // portFree essaie le port sur toutes les adresses : sous Windows, une adresse précise peut être prise
 // alors que l'ensemble paraît libre. Une autre erreur que « déjà pris » n'empêche pas de lancer le jeu.

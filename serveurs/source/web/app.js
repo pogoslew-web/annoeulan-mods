@@ -116,7 +116,7 @@ function syncCards(box, list, seen, make) {
   const ids = new Set(list.map(s => s.id));
   for (const [id, c] of seen) if (!ids.has(id)) { c.node.remove(); seen.delete(id); }
   list.forEach((s, i) => {
-    const { since, ...rest } = s; const key = JSON.stringify(rest);
+    const { since, ...rest } = s; const key = JSON.stringify([rest, S.nets]);
     let c = seen.get(s.id);
     if (!c || c.key !== key) {
       const node = make(s); const had = c && c.node.contains(document.activeElement) && document.activeElement.dataset.k;
@@ -146,13 +146,18 @@ function playersLine(s) {
   const t = s.max ? `${s.players} / ${s.max} joueurs` : plural(s.players, 'joueur');
   return el('div', {}, el('div.small.num', { style: 'margin-bottom:4px;font-weight:800' }, t + (s.bots ? ` + ${plural(s.bots, 'bot')}` : '')), el('div.fill', {}, el('i', { style: `width:${Math.min(100, 100 * s.players / (s.max || 1))}%` })));
 }
-const addrOf = s => s.ip ? s.ip + (s.port ? ':' + s.port : '') : '';
 // Teeworlds web : l'adresse à donner est IP/teeworlds (page du site, elle garde le pseudo), jamais l'IP seule, qui est celle du site
-const webAddr = s => s.play ? s.ip + '/teeworlds' : `http://${s.ip}:${s.port}`;
+const webAddr = (s, ip = s.ip) => s.play ? ip + '/teeworlds' : `http://${ip}:${s.port}`;
+// connexions ouvertes aux joueurs : le câble du switch et le Wi-Fi de la box, chacun avec son adresse
+const LINKS = { cable: 'Câble', wifi: 'Wi-Fi' };
+const openNets = () => (S.nets || []).filter(n => n.open && LINKS[n.kind]);
 function address(s) {
   if (SES.admin && !s.host && !isOn(s)) return null;
-  if (s.web) { const a = webAddr(s), full = a.startsWith('http') ? a : 'http://' + a; return el('div', {}, el('div.addr.num', {}, el('span', {}, a), el('button.btn.mini', { 'data-k': 'copy', onclick: () => copy(full) }, 'Copier')), SES.local && !s.play && el('div.small.muted', { style: 'margin-top:4px' }, 'L\'adresse courte « IP/teeworlds » revient quand WAMP est lancé.')); }
-  const a = addrOf(s); return a && el('div.addr.num', {}, el('span', {}, a), el('button.btn.mini', { 'data-k': 'copy', onclick: () => copy(a) }, 'Copier'));
+  const line = (a, full, tag) => el('div.addr.num', {}, tag && el('small.net', {}, tag), el('span', {}, a), el('button.btn.mini', { 'data-k': 'copy' + (tag || ''), 'aria-label': 'Copier ' + a, onclick: () => copy(full) }, 'Copier'));
+  const one = (ip, tag) => { if (!s.web) { const a = ip + (s.port ? ':' + s.port : ''); return line(a, a, tag); } const a = webAddr(s, ip); return line(a, a.startsWith('http') ? a : 'http://' + a, tag); };
+  if (!s.ip) return null;
+  const l = SES.admin && !s.host && !s.one ? openNets() : [];
+  return el('div.addrs', {}, l.length > 1 ? l.map(n => one(n.ip, LINKS[n.kind])) : one(l.length ? l[0].ip : s.ip, ''), s.web && SES.local && !s.play && el('div.small.muted', {}, 'L\'adresse courte « IP/teeworlds » revient quand WAMP est lancé.'));
 }
 const playWeb = s => s.web && el('a.btn.main', { 'data-k': 'play', href: s.play ? `http://${location.hostname}/teeworlds/?partie=${s.port}` : `http://${location.hostname}:${s.port}/`, target: '_blank', rel: 'noopener' }, 'Jouer');
 const fileUrl = n => '/telecharger/' + encodeURIComponent(n);
@@ -210,14 +215,30 @@ function update() {
 }
 
 // ---- accueil
+// quelles connexions les joueurs peuvent utiliser ; détecté tout seul, changé d'un clic sur le PC serveur
+function netPanel() {
+  const node = el('section.panel.netbar', { 'aria-label': 'Connexions' }); let key = '';
+  return { node, update() {
+    const k = JSON.stringify([S.nets, S.net, S.netWarning]); if (k === key) return; key = k;
+    const had = node.contains(document.activeElement); node.textContent = '';
+    const state = kind => { const l = (S.nets || []).filter(n => n.kind === kind), on = l.length && l[0].open; return el('div.netst', { class: on ? 'on' : '' }, el('i'), el('b', {}, LINKS[kind]), el('span', {}, !l.length ? 'pas connecté' : l.map(n => n.ip).join(', ') + (on ? '' : ' · désactivé'))); };
+    const opts = [['', 'Câble et Wi-Fi'], ['cable', 'Câble seulement'], ['wifi', 'Wi-Fi seulement']];
+    node.append(el('div.row', {}, el('div.grow.nets', {}, state('cable'), state('wifi')), SES.local ? el('div.seg', { role: 'radiogroup', 'aria-label': 'Connexions ouvertes aux joueurs' }, opts.map(([v, t]) => el('button', { type: 'button', role: 'radio', 'aria-checked': String(v === (S.net || '')), onclick: act(async () => {
+      if (v === (S.net || '')) return; const n = S.servers.reduce((x, s) => x + (s.web ? s.players : 0), 0);
+      if (v && n && !await confirmBox(t + ' ?', `${plural(n, 'joueur')} dans Teeworlds : ceux de l'autre connexion seront déconnectés.`, t, true)) return;
+      Object.assign(S, await api('local/net', { net: v })); toast(v ? t + ' pour les joueurs' : 'Câble et Wi-Fi ouverts aux joueurs'); clearTimeout(timer); tick(gen);
+    }) }, t))) : ''), S.netWarning ? el('p.small', { role: 'alert', style: 'margin:10px 0 0;color:#ffd27a' }, '⚠ ' + S.netWarning) : '');
+    if (had) { const f = node.querySelector('[aria-checked=true]'); if (f) f.focus(); }
+  } };
+}
 function homeView(m) {
-  const cards = el('div.cards'), seen = new Map(), ports = el('div.ports'), alerts = el('div'), plate = el('small');
+  const net = netPanel(), cards = el('div.cards'), seen = new Map(), ports = el('div.ports'), alerts = el('div'), plate = el('small');
   const sw = el('div.switch', { role: 'group', 'aria-label': 'Vue rapide des serveurs' }, el('div.plate', {}, 'ANNOEULAN', plate), ports);
   const empty = el('div.panel.empty', { hidden: true }, el('h2', {}, 'Aucun serveur pour l\'instant'), el('p', {}, 'Cherche les jeux installés sur ce PC, puis crée ton premier serveur.'), el('a.btn.main', { href: '#/jeux' }, 'Choisir un jeu'));
-  m.append(el('div.head', {}, el('h1', {}, 'Serveurs'), el('button.btn', { onclick: messageDialog }, 'Message aux joueurs'), el('button.btn', { title: 'Une partie créée par un joueur depuis son jeu', onclick: () => hostedDialog() }, 'Annoncer la partie d\'un joueur'), SES.local && el('a.btn.main', { href: '#/jeux' }, 'Nouveau serveur')), alerts, sw, cards, empty);
+  m.append(el('div.head', {}, el('h1', {}, 'Serveurs'), el('button.btn', { onclick: messageDialog }, 'Message aux joueurs'), el('button.btn', { title: 'Une partie créée par un joueur depuis son jeu', onclick: () => hostedDialog() }, 'Annoncer la partie d\'un joueur'), SES.local && el('a.btn.main', { href: '#/jeux' }, 'Nouveau serveur')), alerts, net.node, sw, cards, empty);
   let pk = '';
   return { update() {
-    const l = S.servers;
+    const l = S.servers; net.update();
     syncCards(cards, l, seen, adminCard); empty.hidden = l.length > 0; sw.hidden = l.length < 5; // peu de serveurs : les cartes suffisent
     const on = l.filter(s => s.state === 'running').length;
     plate.textContent = `${on} en ligne · ${plural(l.reduce((n, s) => n + s.players, 0), 'joueur')}`;
@@ -367,7 +388,7 @@ function playTab(box, s0, id) {
   let ik = '';
   return { end() { dead.v = true; clearTimeout(t); clearTimeout(pt); }, update(s) {
     if (mapSet && opt.maps.length) sync(s); if (s.state === 'crashed' && !ik.includes('"crashed"')) conBox.open = true;
-    const k = JSON.stringify(s); if (k === ik) return; ik = k; info.textContent = '';
+    const k = JSON.stringify([s, S.nets]); if (k === ik) return; ik = k; info.textContent = '';
     const f = facts(s); const add = (a, b) => f.append(el('dt', {}, a), el('dd', {}, b));
     if (isOn(s)) { add('Lancé depuis', ago(S.now - s.since)); add('Processeur', nf(s.admin.cpu, 1) + ' %'); add('Mémoire', bytes(s.admin.mem)); }
     if (s.admin.restarts) add('Relances', String(s.admin.restarts));
@@ -747,15 +768,16 @@ function settingsView(m) {
   if (!SES.local) { m.append(el('div.panel.empty', {}, el('h2', {}, 'Sur le PC serveur seulement'), el('p', {}, 'Pour ta sécurité, ces réglages se changent sur le PC serveur lui-même.'), el('button.btn', { onclick: act(async () => { await api('logout', {}); boot(); }) }, 'Se déconnecter'))); return; }
   const box = el('div'); m.append(box);
   const load = async () => {
-    const [c, w] = await Promise.all([api('local/settings'), api('local/site')]); box.textContent = '';
-    const f = { title: el('input', { value: c.title, maxlength: 50, required: true }), ip: el('select', {}, el('option', { value: '' }, 'Choix automatique (' + S.ip + ')'), c.ips.map(i => el('option', { value: i, selected: i === c.ip }, i))), port: el('input', { type: 'number', value: c.port, min: 1024, max: 65500, required: true }), java: el('input', { value: c.java, placeholder: c.javaFound || 'Java introuvable' }), auto: el('input', { type: 'checkbox', checked: c.autostart, disabled: !c.windows }), cpu: el('input', { type: 'number', value: c.alerts.cpu, min: 0, max: 100 }), ram: el('input', { type: 'number', value: c.alerts.ram, min: 0, max: 100 }), disk: el('input', { type: 'number', value: c.alerts.disk, min: 0, max: 10000 }) };
-    const fd = (l, i, h) => el('label.field', {}, el('span', {}, l), i, h && el('small', {}, h)); const url = `http://${S.ip}:${S.port}`;
-    box.append(el('section.panel', {}, el('h2', {}, 'Page des parties, pour les joueurs'), el('p', {}, 'La liste des parties en cours. Pour jouer à Teeworlds, donne plutôt l\'adresse « IP/teeworlds » affichée sur sa carte.'), el('div.addr', { style: 'max-width:420px' }, el('span', {}, url), el('button.btn.mini', { onclick: () => copy(url) }, 'Copier'))),
+    const [c, w] = await Promise.all([api('local/settings'), api('local/site'), S || api('state').then(x => { S = S || x; })]); // page ouverte directement : l'état n'est pas encore lu
+    box.textContent = '';
+    const f = { title: el('input', { value: c.title, maxlength: 50, required: true }), ip: el('select', {}, el('option', { value: '' }, 'Choix automatique (' + S.ip + ')'), c.nets.map(n => el('option', { value: n.ip, selected: n.ip === c.ip }, `${LINKS[n.kind] || n.name} : ${n.ip}`))), port: el('input', { type: 'number', value: c.port, min: 1024, max: 65500, required: true }), java: el('input', { value: c.java, placeholder: c.javaFound || 'Java introuvable' }), auto: el('input', { type: 'checkbox', checked: c.autostart, disabled: !c.windows }), cpu: el('input', { type: 'number', value: c.alerts.cpu, min: 0, max: 100 }), ram: el('input', { type: 'number', value: c.alerts.ram, min: 0, max: 100 }), disk: el('input', { type: 'number', value: c.alerts.disk, min: 0, max: 10000 }) };
+    const fd = (l, i, h) => el('label.field', {}, el('span', {}, l), i, h && el('small', {}, h)); const urls = (openNets().length ? openNets() : [{ ip: S.ip }]).map(n => [LINKS[n.kind], `http://${n.ip}:${S.port}`]);
+    box.append(el('section.panel', {}, el('h2', {}, 'Page des parties, pour les joueurs'), el('p', {}, 'La liste des parties en cours. Pour jouer à Teeworlds, donne plutôt l\'adresse « IP/teeworlds » affichée sur sa carte.'), urls.map(([t, u]) => el('div.addr', { style: 'max-width:420px;margin-bottom:6px' }, t && el('small.net', {}, t), el('span', {}, u), el('button.btn.mini', { onclick: () => copy(u) }, 'Copier')))),
       el('section.panel', {}, el('h2', {}, 'Pare-feu Windows'), c.firewall.length ? el('div', {}, el('p', {}, `${plural(c.firewall.length, 'programme')} sans autorisation : les autres PC risquent de ne pas voir ces serveurs.`), el('details', { style: 'margin-bottom:10px' }, el('summary', {}, 'Voir la liste'), el('ul.small.muted', {}, c.firewall.map(x => el('li', { style: 'overflow-wrap:anywhere' }, x))))) : el('p', {}, '✓ Tout est autorisé sur le réseau local.'), el('p.small.muted', {}, 'Windows demande une confirmation. Seul le réseau local est autorisé, pas internet.'), el('button.btn', { class: c.firewall.length ? 'main' : '', onclick: act(async () => { await api('local/firewall', {}); toast('Demande envoyée à Windows'); setTimeout(() => load().catch(() => {}), 6000); }) }, 'Autoriser dans le pare-feu')),
       el('section.panel', {}, el('h2', {}, 'Panneau LAN du site'), el('p', {}, 'Gère les sites de la LAN dans WAMP : activer, désactiver, modération du chat, jeux à télécharger. Les deux panneaux se relient tout seuls.'),
         el('p', {}, w.linked ? `✓ Relié${w.version ? ', version ' + w.version : ''}.` : w.version ? 'Trouvé, pas encore relié.' : 'Pas encore installé : lance installer-wamp.bat, dans le dossier du site.'), w.www && el('p.small.muted', { style: 'overflow-wrap:anywhere' }, w.www),
         el('div.row', {}, w.version && !w.linked && el('button.btn.main', { onclick: act(async () => { await api('local/site', { dir: w.www }); toast('Panneaux reliés'); SES.site = true; shell(); }) }, 'Relier'), w.linked && el('a.btn', { href: 'http://localhost/lan-admin/' }, 'Ouvrir'), el('button.btn', { onclick: () => folderDialog('Dossier www de WAMP', async dir => { await api('local/site', { dir }); toast('Panneaux reliés'); SES.site = true; shell(); }) }, 'Choisir le dossier www'))),
-      el('section.panel', {}, el('h2', {}, 'Panneau'), el('form', { onsubmit: act(async () => { const r = await api('local/settings', { title: f.title.value, ip: f.ip.value, port: +f.port.value, java: f.java.value, autostart: f.auto.checked, alerts: { cpu: +f.cpu.value, ram: +f.ram.value, disk: +f.disk.value } }); toast(r.restart ? 'Enregistré. Le nouveau port servira au prochain lancement du panneau.' : 'Enregistré'); clearTimeout(timer); tick(gen); }) }, el('div.form', {}, fd('Titre', f.title), fd('Adresse de la LAN', f.ip, 'Celle du câble relié au switch.'), fd('Port de la page', f.port), fd('Java (Minecraft)', f.java, 'Vide : trouvé tout seul.'), fd('Alerte processeur (%)', f.cpu, '0 : jamais'), fd('Alerte mémoire (%)', f.ram, '0 : jamais'), fd('Alerte disque (Go libres)', f.disk), el('label.field.check', {}, f.auto, el('span', { style: 'margin:0' }, 'Lancer le panneau avec Windows'))), el('div.foot', {}, el('button.btn.main', { type: 'submit' }, 'Enregistrer')))),
+      el('section.panel', {}, el('h2', {}, 'Panneau'), el('form', { onsubmit: act(async () => { const r = await api('local/settings', { title: f.title.value, ip: f.ip.value, port: +f.port.value, java: f.java.value, autostart: f.auto.checked, alerts: { cpu: +f.cpu.value, ram: +f.ram.value, disk: +f.disk.value } }); toast(r.restart ? 'Enregistré. Le nouveau port servira au prochain lancement du panneau.' : 'Enregistré'); clearTimeout(timer); tick(gen); }) }, el('div.form', {}, fd('Titre', f.title), fd('Adresse donnée en premier', f.ip, 'Chaque joueur reçoit de toute façon celle de sa connexion.'), fd('Port de la page', f.port), fd('Java (Minecraft)', f.java, 'Vide : trouvé tout seul.'), fd('Alerte processeur (%)', f.cpu, '0 : jamais'), fd('Alerte mémoire (%)', f.ram, '0 : jamais'), fd('Alerte disque (Go libres)', f.disk), el('label.field.check', {}, f.auto, el('span', { style: 'margin:0' }, 'Lancer le panneau avec Windows'))), el('div.foot', {}, el('button.btn.main', { type: 'submit' }, 'Enregistrer')))),
       el('section.panel', {}, el('h2', {}, 'Changer le code organisateur'), el('p.small.muted', {}, 'Tous les autres appareils seront déconnectés.'), codeForm('local/code', () => { toast('Code changé'); load(); }, 'Changer le code')),
       el('section.panel', {}, el('h2', {}, 'Quitter'), el('p', {}, 'Arrête proprement tous les serveurs, puis le panneau.'), el('button.btn.danger', { onclick: act(async () => { if (await confirmBox('Tout arrêter ?', 'Tous les serveurs de jeu et le panneau vont se fermer.', 'Tout arrêter', true)) { await api('local/quit', {}); gen++; clearTimeout(timer); $('#app').textContent = ''; $('#app').append(el('p.loading', {}, 'Le panneau s\'arrête. Tu peux fermer cette page.')); } }) }, 'Tout arrêter et quitter')), el('p.small.muted', {}, `Version ${c.version}. Réglages dans ${c.data}`));
   }; load().catch(e => toast(e.message, 'bad'));

@@ -178,3 +178,7 @@ select.mini{width:auto;min-height:30px;padding:3px 8px;font-size:13px;border-rad
 .tpl-pick button[aria-pressed=true]{border-color:var(--blue);background:color-mix(in srgb,var(--blue) 18%,transparent);color:var(--ink)}
 details.panel>summary{cursor:pointer}details.panel>summary h2{margin:0}.cfg-dirty{color:var(--yellow);margin:0;font-weight:700}
 @media(max-width:700px){.gfilter{flex-direction:column;align-items:stretch}.gfilter .search{width:100%;max-width:none}.scaninfo{flex-wrap:nowrap;align-items:flex-start}.scaninfo i{flex:none;margin-top:7px}.scaninfo .btn{flex:none}}
+/* connexions : câble et Wi-Fi */
+.netbar{padding:12px 16px}.nets{display:flex;flex-wrap:wrap;gap:8px 26px}.netst{display:flex;align-items:center;gap:8px;color:var(--ink3)}.netst i{width:9px;height:9px;border-radius:50%;background:var(--ink3)}.netst.on i{background:#4ade80}.netst b{color:var(--ink)}
+.addrs{display:grid;gap:6px;min-width:0}.addr .net{color:var(--ink3);min-width:42px;flex:none}
+.card .addrs .addr{padding:5px 5px 5px 10px;gap:6px;font-size:13px}.card .addr .net{min-width:34px;font-size:11px}.card .addr .btn.mini{padding:4px 8px;font-size:12px}

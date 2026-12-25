@@ -20,7 +20,7 @@ import (
 	"serveurs-annoeulan/query"
 )
 
-const version = "2.11.0"
+const version = "2.12.0"
 const title = "Serveurs AnnoeuLan"
 
 var quitOnce sync.Once
@@ -91,6 +91,7 @@ func main() {
 	go a.watchHosted()
 	go a.autoScan()
 	go a.beacon()
+	go a.watchNets()
 	srv := &http.Server{Handler: a.routes(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 32 << 10}
 	go srv.Serve(l)
 	fmt.Println(title, version, "→", home)

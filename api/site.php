@@ -21,7 +21,7 @@ function public_site() {
             'players' => array_map(function ($p) { return $p['name']; }, $t['players']),
             'bracket' => !empty($t['bracket']['rounds']) ? array_map(function ($col) {
                 return array_map(function ($m) { return ['a' => (string)$m['a'], 'b' => (string)$m['b'], 'w' => (string)$m['w'], 'bye' => !empty($m['bye'])]
-                    + (!empty($m['srv']) && (string)$m['w'] === '' ? ['srv' => (string)$m['srv']] : [])
+                    + (!empty($m['srv']) && (string)$m['w'] === '' ? ['srv' => al_reach($m['srv'])] : [])
                     + (isset($m['sa'], $m['sb']) ? ['sa' => (int)$m['sa'], 'sb' => (int)$m['sb']] : []); }, $col);
             }, $t['bracket']['rounds']) : null,
         ];

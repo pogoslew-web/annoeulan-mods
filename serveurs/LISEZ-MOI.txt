@@ -50,6 +50,16 @@ Les zips qui restent ailleurs ne le sont pas.
 Teeworlds n'est jamais proposé en téléchargement : il se joue dans le navigateur.
 Jeux payants : chaque joueur doit avoir le sien.
 
+CÂBLE ET WI-FI
+Les deux marchent en même temps, détectés tout seuls. Chaque adresse ne marche que sur sa
+connexion : la carte du serveur affiche les deux.
+En haut de la page Serveurs (ou Panneau LAN > Accès des joueurs) : « Câble et Wi-Fi »,
+« Câble seulement » ou « Wi-Fi seulement ». Effet immédiat sur le site, Teeworlds et la page
+des parties. Les serveurs .exe des autres jeux ne sont pas coupés par ce choix.
+Le switch et la box doivent avoir des adresses différentes, par exemple 192.168.50.x pour
+le switch si la box est en 192.168.1.x. Évite le Wi-Fi « invité » de la box : il isole
+souvent les appareils entre eux. Rien n'est ouvert à internet.
+
 PANNEAU LAN DU SITE
 Il s'ouvre sur le PC serveur : http://localhost/lan-admin/
 Les deux panneaux se relient tout seuls.

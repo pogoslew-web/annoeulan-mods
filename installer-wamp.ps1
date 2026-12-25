@@ -295,16 +295,15 @@ try {
   if (-not $Simulation) {
     $nom = "Annoeu'LAN - Apache WAMP (port 80)"
     netsh advfirewall firewall delete rule name="$nom" | Out-Null
-    netsh advfirewall firewall add rule name="$nom" dir=in action=allow protocol=TCP localport=80 profile=private,domain | Out-Null
-    Ok 'Port 80 autorise sur les reseaux prives.'
+    netsh advfirewall firewall add rule name="$nom" dir=in action=allow protocol=TCP localport=80 profile=any remoteip=localsubnet | Out-Null
+    Ok 'Port 80 autorise pour les appareils du cable et du Wi-Fi (jamais internet).'
+    # Windows a pu creer une regle « bloquer » pour Apache (fenetre du pare-feu fermee sans autoriser) : elle passerait avant la notre
     try {
-      $publics = Get-NetConnectionProfile | Where-Object { $_.NetworkCategory -eq 'Public' }
-      foreach ($p in $publics) {
-        Alerte "Le reseau « $($p.Name) » est en mode Public : les autres appareils seront bloques."
-        $r = Read-Host '       Le passer en reseau Prive (conseille pour la LAN) ? (O/N)'
-        if ($r -match '^[oOyY]') { Set-NetConnectionProfile -InterfaceIndex $p.InterfaceIndex -NetworkCategory Private; Ok "« $($p.Name) » est maintenant un reseau Prive." }
+      foreach ($exe in @(Get-ChildItem -LiteralPath $apacheDir -Recurse -Filter httpd.exe -ErrorAction SilentlyContinue)) {
+        $bloc = @(Get-NetFirewallApplicationFilter -Program $exe.FullName -ErrorAction SilentlyContinue | Get-NetFirewallRule | Where-Object { $_.Action -eq 'Block' -and $_.Direction -eq 'Inbound' })
+        if ($bloc.Count) { $bloc | Remove-NetFirewallRule; Ok 'Une regle de Windows bloquait Apache : retiree.' }
       }
-    } catch { Info 'Type de reseau non verifie.' }
+    } catch { Info 'Regles de blocage non verifiees.' }
   }
 
   # ---------- 5. redemarrage d'Apache ----------
@@ -338,17 +337,19 @@ try {
       if ($pan.Content -match 'Sites du serveur') { Ok 'Panneau du serveur actif : pages admin de tous les sites reservees a ce PC.' }
     } catch { Alerte 'Le panneau http://localhost/lan-admin/ ne repond pas.' }
   }
-  $ips = @()
+  $ips = @(); $wifi = @()
   try {
+    # adresses des cartes Wi-Fi (type 71 pour Windows)
+    $sansFil = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceType -eq 71 } | ForEach-Object { $_.InterfaceIndex })
     # adresse la plus probable d'abord : carte avec passerelle, puis reseau prive donne par le DHCP (ou adresse fixe),
-    # puis 169.254.x.x (pas de DHCP : 169.254.1.10 d'abord), les cartes virtuelles (VirtualBox, Hyper-V, VPN…) a la fin
+    # puis 169.254.x.x (pas de DHCP : 169.254.1.10 d'abord), les cartes virtuelles (VirtualBox, Hyper-V, VPN…) ne sont pas proposees
     $gw = @(Get-NetIPConfiguration -ErrorAction Stop | Where-Object { $_.IPv4DefaultGateway } | ForEach-Object { $_.IPv4Address.IPAddress })
     $virt = 'virtual|vethernet|vmware|hyper-v|docker|wsl|hamachi|tailscale|zerotier|vpn|bluetooth|loopback'
     $l = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | Where-Object { $_.IPAddress -notmatch '^127\.' })
-    $ips = @($l | Sort-Object @{ Expression = {
+    $wifi = @($l | Where-Object { $sansFil -contains $_.InterfaceIndex -or $_.InterfaceAlias -match 'wi-?fi|sans fil|wlan' } | ForEach-Object { $_.IPAddress })
+    $ips = @($l | Where-Object { $_.InterfaceAlias -notmatch $virt } | Sort-Object @{ Expression = {
         $a = $_.IPAddress
         $r = if ($gw -contains $a) { 0 } elseif ($a -match '^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)') { 1 } elseif ($a -eq '169.254.1.10') { 2 } elseif ($a -match '^169\.254\.') { 3 } else { 4 }
-        if ($_.InterfaceAlias -match $virt) { $r += 10 }
         $r } }, @{ Expression = { $_.IPAddress } } | ForEach-Object { $_.IPAddress } | Select-Object -Unique)
   } catch {
     $ips = @([Net.Dns]::GetHostAddresses([Net.Dns]::GetHostName()) | Where-Object { $_.AddressFamily -eq 'InterNetwork' -and $_.ToString() -notmatch '^127\.' } | ForEach-Object { $_.ToString() })
@@ -362,9 +363,12 @@ try {
   }
   Write-Host '  ------------------------------------------------------' -ForegroundColor Green
   Write-Host '    C''est pret ! Adresses a donner aux joueurs :' -ForegroundColor Green
-  foreach ($ip in $ips) { foreach ($s in $sources) { Write-Host "      http://$ip/$($s.Dossier)/" -ForegroundColor White } }
-  if (Test-Path -LiteralPath (Join-Path $www 'teeworlds\index.php')) { foreach ($ip in $ips) { Write-Host "      http://$ip/teeworlds  (Teeworlds, dans le navigateur)" -ForegroundColor White } }
-  if ($ips.Count -gt 1) { Write-Host "    (la premiere est en general la bonne : celle du reseau du switch / DHCP)" -ForegroundColor DarkGray }
+  foreach ($ip in $ips) {
+    if ($ips.Count -gt 1 -or $wifi.Count) { Write-Host $(if ($wifi -contains $ip) { '    Par le Wi-Fi :' } else { '    Par le cable :' }) -ForegroundColor DarkGray }
+    foreach ($s in $sources) { Write-Host "      http://$ip/$($s.Dossier)/" -ForegroundColor White }
+    if (Test-Path -LiteralPath (Join-Path $www 'teeworlds\index.php')) { Write-Host "      http://$ip/teeworlds  (Teeworlds, dans le navigateur)" -ForegroundColor White }
+  }
+  if ($ips.Count -gt 1) { Write-Host '    Couper le Wi-Fi ou le cable : Panneau LAN > Acces des joueurs' -ForegroundColor DarkGray }
   $nomPc = ($env:COMPUTERNAME -replace '[^A-Za-z0-9-]', '').ToLower()
   if ($nomPc) {
     Write-Host '    Ou par le nom du PC (marche meme si le DHCP change l''adresse) :' -ForegroundColor DarkGray

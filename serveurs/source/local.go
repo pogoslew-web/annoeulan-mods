@@ -323,7 +323,7 @@ func (a *App) localRoutes(api func(string, int, func(*http.Request) (any, error)
 	a.shareRoutes(api)
 	a.siteRoutes(api)
 	api("GET /api/local/settings", local, func(r *http.Request) (any, error) {
-		m := map[string]any{"ips": localIPs(), "autostart": autostartGet(), "windows": runtime.GOOS == "windows", "firewall": a.firewallMissing(), "data": a.store.dir, "version": version}
+		m := map[string]any{"nets": a.nets(), "autostart": autostartGet(), "windows": runtime.GOOS == "windows", "firewall": a.firewallMissing(), "data": a.store.dir, "version": version}
 		a.store.read(func(c *Config) {
 			m["title"], m["ip"], m["port"], m["java"], m["alerts"] = c.Title, c.IP, c.Port, c.Java, c.Alerts
 		})
@@ -382,6 +382,7 @@ func (a *App) localRoutes(api func(string, int, func(*http.Request) (any, error)
 			return nil
 		})
 	})
+	api("POST /api/local/net", local, a.apiNet)
 	api("POST /api/local/code", local, func(r *http.Request) (any, error) {
 		var in struct{ Code string }
 		if err := body(r, &in); err != nil {

@@ -56,7 +56,8 @@ type Config struct {
 	Title     string              `json:"title"`
 	Message   string              `json:"message"`
 	Port      int                 `json:"port"`
-	IP        string              `json:"ip"` // adresse affichée ; vide : choix automatique
+	IP        string              `json:"ip"`  // adresse affichée ; vide : choix automatique
+	Net       string              `json:"net"` // connexion ouverte aux joueurs : "" les deux, "cable" ou "wifi"
 	Java      string              `json:"java"`
 	Salt      string              `json:"salt"`
 	Hash      string              `json:"hash"`

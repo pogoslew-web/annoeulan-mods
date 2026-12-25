@@ -13,7 +13,7 @@ function serveurs_lire() {
     $off = ['on' => false, 'port' => 0, 'servers' => []];
     if (!$port) return $off;
     $ctx = stream_context_create(['http' => ['timeout' => 1.5, 'header' => "Host: localhost:$port\r\n"]]);
-    $d = json_decode((string)@file_get_contents("http://127.0.0.1:$port/api/public", false, $ctx, 0, 1048576), true);
+    $d = json_decode((string)@file_get_contents("http://127.0.0.1:$port/api/public?via=" . rawurlencode(al_via()), false, $ctx, 0, 1048576), true);
     if (!is_array($d) || !is_array($d['servers'] ?? null)) return $off;
     $out = [];
     foreach (array_slice($d['servers'], 0, 60) as $s) {
@@ -32,10 +32,11 @@ function serveurs_lire() {
     return ['on' => true, 'port' => $port, 'servers' => $out];
 }
 
-$r = al_read('serveurs-cache');
+$cache = 'serveurs-cache' . (al_via() !== '' ? '-' . str_replace('.', '-', al_via()) : '');   // une adresse par connexion (câble, Wi-Fi)
+$r = al_read($cache);
 $age = time() - (int)($r['at'] ?? 0);
 if ($age < 0 || $age >= 5) try {
-    al_update('serveurs-cache', function (&$d) use (&$r) {
+    al_update($cache, function (&$d) use (&$r) {
         $age = time() - (int)($d['at'] ?? 0);
         if ($age < 0 || $age >= 5) { $d = serveurs_lire(); $d['at'] = time(); }   // déjà fait par un autre joueur sinon
         $r = $d;

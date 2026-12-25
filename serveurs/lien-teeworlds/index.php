@@ -17,6 +17,9 @@ function tw_host($ip) {
     $h = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
     $h = preg_replace('/:\d+$/', '', $h);
     if ($h === 'localhost' || filter_var($h, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) return $h;
+    // par le nom du PC : l'adresse de la connexion par laquelle le joueur arrive (câble ou Wi-Fi)
+    $via = (string)preg_replace('/^::ffff:/', '', (string)($_SERVER['SERVER_ADDR'] ?? ''));
+    if (filter_var($via, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) && strpos($via, '127.') !== 0) return $via;
     return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) ? $ip : 'localhost';
 }
 

@@ -142,7 +142,7 @@ func (a *App) routes() http.Handler {
 		}
 		return &http.Cookie{Name: cookieName, Path: "/", MaxAge: -1, HttpOnly: true}, nil
 	})
-	api("GET /api/state", admin, func(r *http.Request) (any, error) { return a.adminState(isLocal(r)), nil })
+	api("GET /api/state", admin, func(r *http.Request) (any, error) { return a.adminState(isLocal(r), a.playerIP(r)), nil })
 	api("GET /api/games", admin, func(r *http.Request) (any, error) { return a.gameList(), nil })
 	api("GET /api/history", admin, a.apiHistory)
 	api("GET /api/events", admin, func(r *http.Request) (any, error) {
@@ -195,6 +195,9 @@ func (a *App) routes() http.Handler {
 		ip := remoteIP(r)
 		if ip == nil || !(ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || slices.Contains(localIPs(), ip.String())) {
 			http.Error(w, "Réseau local seulement", 403)
+			return
+		}
+		if a.refuseClosed(w, r) {
 			return
 		}
 		if !hostOK(r.Host) {
@@ -311,6 +314,7 @@ type serverView struct {
 	Max      int         `json:"max"`
 	Password bool        `json:"password"`
 	IP       string      `json:"ip"`
+	One      bool        `json:"one,omitempty"` // n'est joignable que par cette adresse
 	Port     int         `json:"port"`
 	Join     string      `json:"join,omitempty"`
 	JoinText string      `json:"joinText,omitempty"`
@@ -335,8 +339,8 @@ type serverMore struct {
 	Ping        int     `json:"ping"`
 }
 
-func (a *App) views(adminView bool) []serverView {
-	ip := a.lanIP()
+// views : ip est l'adresse de ce PC que le lecteur peut joindre (câble ou Wi-Fi).
+func (a *App) views(adminView bool, reach string) []serverView {
 	var servers []*Server
 	var hosted []Hosted
 	a.store.read(func(c *Config) {
@@ -369,7 +373,13 @@ func (a *App) views(adminView bool) []serverView {
 			continue
 		}
 		g := a.games[s.Game]
-		v := serverView{ID: s.ID, Game: s.Game, GameName: s.Game, Name: a.name(s), State: l.State, IP: ip}
+		ip, one := reach, g != nil && g.oneIP()
+		if one { // ce jeu n'écoute que sur une adresse
+			if ip = a.lanIP(); l.Run != nil && l.Run.IP != "" {
+				ip = l.Run.IP
+			}
+		}
+		v := serverView{ID: s.ID, Game: s.Game, GameName: s.Game, Name: a.name(s), State: l.State, IP: ip, One: one}
 		if g != nil {
 			v.GameName, v.Port, v.Known = g.Name, g.ports(s)["port"], g.Query != nil
 			if l.Run != nil && l.Run.Ports["port"] > 0 {
@@ -435,13 +445,16 @@ func (a *App) views(adminView bool) []serverView {
 }
 
 func (a *App) publicState(r *http.Request) any {
-	m := map[string]any{"files": a.playerFiles(), "site": a.defaultSite(), "servers": a.views(false), "local": isLocal(r), "admin": a.session(r), "ready": a.hasCode(), "now": time.Now().Unix()}
+	m := map[string]any{"files": a.playerFiles(), "site": a.defaultSite(), "servers": a.views(false, a.playerIP(r)), "local": isLocal(r), "admin": a.session(r), "ready": a.hasCode(), "now": time.Now().Unix()}
 	a.store.read(func(c *Config) { m["title"], m["message"] = c.Title, c.Message })
+	if isLocal(r) {
+		m["nets"], m["net"], m["netWarning"] = a.nets(), a.netOnly(), a.netWarning()
+	}
 	return m
 }
 
-func (a *App) adminState(loc bool) any {
-	v := a.views(true)
+func (a *App) adminState(loc bool, ip string) any {
+	v := a.views(true, ip)
 	a.mon.mu.Lock()
 	h := a.mon.host
 	seq := a.mon.seq
@@ -455,7 +468,7 @@ func (a *App) adminState(loc bool) any {
 	if loc && runtime.GOOS == "windows" {
 		fw = len(a.firewallMissing())
 	}
-	m := map[string]any{"firewall": fw, "servers": v, "host": h, "seq": seq, "alerts": al, "local": loc, "now": time.Now().Unix(), "ip": a.lanIP(), "port": a.port}
+	m := map[string]any{"firewall": fw, "servers": v, "host": h, "seq": seq, "alerts": al, "local": loc, "now": time.Now().Unix(), "ip": ip, "port": a.port, "nets": a.nets(), "net": a.netOnly(), "netWarning": a.netWarning()}
 	a.store.read(func(c *Config) { m["title"], m["message"] = c.Title, c.Message })
 	return m
 }

@@ -135,7 +135,7 @@ func (a *App) perf(r *http.Request) (any, error) {
 		Max     int     `json:"max"`
 	}
 	servers := []srv{}
-	for _, v := range a.views(true) {
+	for _, v := range a.views(true, a.lanIP()) {
 		if v.Admin == nil || v.State == "stopped" {
 			continue
 		}

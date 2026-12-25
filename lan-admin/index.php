@@ -323,8 +323,18 @@ function pseudos_file(string $www): string {
     foreach ([dirname($www) . '/annoeulan-donnees/pseudos.json.php', $www . '/lan-admin/data/commun/pseudos.json.php'] as $f) if (is_file($f)) return $f;
     return '';
 }
-/** Pseudo(s) et dernier jeu téléchargé par adresse IP, lus dans les données des sites (lecture seule). */
-function device_info(string $www, array $sites, array $cat): array {
+/** Joueurs dans les parties des serveurs de jeux : [[server, game, players[]], …] (programme « Serveurs AnnoeuLan »). */
+function game_players(string $serv): array {
+    $port = (int)(read_json($serv)['port'] ?? 0);
+    if ($port < 1024 || $port > 65535) return [];
+    $ctx = stream_context_create(['http' => ['timeout' => 1.5, 'header' => "Host: localhost:$port\r\n"]]);
+    $d = json_decode((string)@file_get_contents("http://127.0.0.1:$port/api/local/playing", false, $ctx, 0, 262144), true);
+    return is_array($d) && !isset($d['error']) ? $d : [];
+}
+function name_key(string $n): string { return preg_replace('/[^\p{L}\p{N}]+/u', '', mb_strtolower(trim($n))); }
+/** Pseudo(s), téléchargement en cours ou en attente, dernier jeu téléchargé et partie en cours, par adresse IP
+ *  (données des sites en lecture seule, et programme des serveurs de jeux). */
+function device_info(string $www, array $sites, array $cat, string $serv = ''): array {
     $info = [];
     $shared = pseudos_file($www);
     foreach ($sites as $k => $site) {
@@ -339,20 +349,52 @@ function device_info(string $www, array $sites, array $cat): array {
             $info[$ip]['dl'] = ['game' => $cat[$d['game']]['name'] ?? (string)$d['game'], 'at' => (int)$d['at']];
         }
     }
+    $now = time();
+    foreach ($sites as $site) {
+        // téléchargements en cours (mis à jour toutes les 3 s par telecharger.php)
+        foreach (read_json("$www/$site/data/dl-live.json.php") as $e) {
+            if (!is_array($e) || ($e['at'] ?? 0) < $now - 15 || empty($e['ip'])) continue;
+            $info[$e['ip']]['live'][] = ['game' => $cat[$e['jeu']]['name'] ?? (string)$e['jeu'], 'pct' => $e['size'] > 0 ? min(100, (int)floor($e['pos'] * 100 / $e['size'])) : 0, 'speed' => (int)$e['speed'],
+                'left' => $e['speed'] > 0 ? (int)(($e['size'] - $e['pos']) / $e['speed']) : 0];
+        }
+        // file d'attente (rang parmi ceux qui attendent)
+        $q = array_filter(read_json("$www/$site/data/dl-file.json.php"), function ($e) use ($now) { return is_array($e) && empty($e['go']) && ($e['seen'] ?? 0) >= $now - 20; });
+        uasort($q, function ($a, $b) { return $a['since'] <=> $b['since']; });
+        $k = 0;
+        foreach ($q as $e) { $k++; $info[$e['ip']]['wait'][] = ['game' => $cat[$e['jeu']]['name'] ?? (string)$e['jeu'], 'pos' => $k]; }
+    }
     foreach ($info as &$i) if (!empty($i['names'])) { arsort($i['names']); $i['names'] = array_keys($i['names']); }
+    unset($i);
+    // partie en cours : pseudo du site = nom dans le jeu (même écriture, sans les accents de casse ni la ponctuation)
+    if ($serv !== '' && $info) {
+        $who = [];
+        foreach (game_players($serv) as $g) foreach ((array)($g['players'] ?? []) as $p) $who[name_key((string)$p)][] = ['game' => (string)($g['game'] ?? ''), 'server' => (string)($g['server'] ?? '')];
+        if ($who) foreach ($info as &$i) foreach ((array)($i['names'] ?? []) as $n) if (isset($who[name_key($n)])) { $i['play'] = $who[name_key($n)][0]; break; }
+        unset($i);
+    }
     return $info;
 }
 function devices_html(array $dev, string $logFile, array $info = []): string {
+    // un appareil qui télécharge ou attend son tour est listé même sans requête récente (un long envoi n'apparaît dans le journal qu'à la fin)
+    $known = array_column($dev, 'ip');
+    foreach ($info as $ip => $i) if ((!empty($i['live']) || !empty($i['wait'])) && !in_array($ip, $known, true)) $dev[] = ['ip' => $ip, 'n' => 0, 'last' => time(), 'site' => ''];
+    $nl = 0; $nw = 0; $np = 0;
+    foreach ($dev as $d) { $i = $info[$d['ip']] ?? []; $nl += count($i['live'] ?? []); $nw += count($i['wait'] ?? []); $np += !empty($i['play']); }
+    $sum = $dev ? '<p class="muted small devsum"><b>' . $nl . '</b> téléchargement' . ($nl > 1 ? 's' : '') . ' en cours · <b>' . $nw . '</b> en attente · <b>' . $np . '</b> en partie</p>' : '';
+    if ($logFile === '' && $dev) $logFile = '-';
     if ($logFile === '') return '<p class="muted">Journal d’Apache introuvable (<code>wamp64\logs\access.log</code>) : liste indisponible.</p>';
     if (!$dev) return '<p class="muted">Aucun autre appareil n’a ouvert un site depuis ' . ACTIVE_MINUTES . ' minutes.</p>';
-    $o = '<div class="devs">';
+    $o = $sum . '<div class="devs">';
     foreach ($dev as $d) {
         $i = $info[$d['ip']] ?? [];
         $o .= '<div class="dev"><span class="dot"></span><div class="devwho">' . (!empty($i['names']) ? '<b>' . h(implode(' / ', array_slice($i['names'], 0, 3))) . '</b>' : '<b class="muted">sans pseudo</b>') . '<code>' . h($d['ip']) . '</code></div>'
             . '<span class="muted">' . h(ago($d['last'])) . '</span>'
             . ($d['site'] !== '' ? '<span class="tag">' . h($d['site']) . '</span>' : '')
-            . (!empty($i['dl']) ? '<span class="tag dl" title="Dernier téléchargement">⬇ ' . h($i['dl']['game']) . ' · ' . h(ago_long($i['dl']['at'])) . '</span>' : '')
-            . '<span class="muted small">' . (int)$d['n'] . ' requête' . ($d['n'] > 1 ? 's' : '') . '</span></div>';
+            . (!empty($i['play']) ? '<span class="tag play" title="' . h($i['play']['server']) . '">🎮 ' . h($i['play']['game']) . '</span>' : '')
+            . implode('', array_map(function ($l) { return '<span class="tag dl live" title="Téléchargement en cours">⬇ ' . h($l['game']) . ' · ' . $l['pct'] . ' %' . ($l['speed'] > 0 ? ' · ' . round($l['speed'] / 1048576) . ' Mo/s' : '') . ($l['left'] > 0 ? ' · ' . ($l['left'] < 60 ? '< 1 min' : round($l['left'] / 60) . ' min') : '') . '<i style="width:' . $l['pct'] . '%"></i></span>'; }, $i['live'] ?? []))
+            . implode('', array_map(function ($w) { return '<span class="tag wait" title="En file d’attente">⏳ ' . h($w['game']) . ' · ' . ($w['pos'] === 1 ? '1er' : $w['pos'] . 'e') . ' de la file</span>'; }, $i['wait'] ?? []))
+            . (!empty($i['dl']) && empty($i['live']) ? '<span class="tag dl" title="Dernier téléchargement">⬇ ' . h($i['dl']['game']) . ' · ' . h(ago_long($i['dl']['at'])) . '</span>' : '')
+            . ($d['n'] ? '<span class="muted small">' . (int)$d['n'] . ' requête' . ($d['n'] > 1 ? 's' : '') . '</span>' : '') . '</div>';
     }
     return $o . '</div>';
 }
@@ -691,7 +733,7 @@ if (($_GET['part'] ?? '') === 'logs') {
 if (($_GET['part'] ?? '') === 'devices') {
     $dev = connected_devices($logFile, $ips);
     header('Content-Type: application/json; charset=utf-8');
-    echo json_encode(['n' => count($dev), 'html' => devices_html($dev, $logFile, device_info($WWW, $sites, games_catalog_cached($WWW, $sites, $DATA)))], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['n' => count($dev), 'html' => devices_html($dev, $logFile, device_info($WWW, $sites, games_catalog_cached($WWW, $sites, $DATA), $SERV))], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -960,7 +1002,7 @@ h2{font-size:17px;margin:40px 0 6px;scroll-margin-top:70px}
 select,textarea{width:100%;padding:9px 11px;border-radius:8px;border:1px solid var(--line2);background:var(--card2);color:var(--text);font:14px var(--sans)}
 textarea{min-height:84px;resize:vertical}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
-.devs{display:grid;gap:8px}.dev{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.devs{display:grid;gap:8px}.devsum{margin:0 0 10px}.tag.live{position:relative;overflow:hidden}.tag.live i{position:absolute;left:0;bottom:0;height:2px;background:var(--accent)}.tag.play{color:#86efac;border-color:rgba(134,239,172,.45)}.tag.wait{color:#fde68a;border-color:rgba(253,230,138,.45)}.dev{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
 .dev code{font-size:14px;min-width:120px}
 .muted{color:var(--muted)}.small{font-size:12.5px}
 dl.info{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0;font-size:14px}dl.info dt{color:var(--muted)}dl.info dd{margin:0;font-family:var(--mono);font-size:13px}
@@ -1188,7 +1230,7 @@ dl.info{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0;font-s
   <section class="pane" id="p-joueurs" data-title="Joueurs et modération" data-sub="Qui est connecté, et modération du chat, des pseudos, des commentaires et des fichiers.">
   <h2 id="appareils">Appareils connectés</h2>
   <p class="lead">Autres appareils qui ont utilisé un site du serveur depuis <?= ACTIVE_MINUTES ?> minutes, avec leur pseudo et leur dernier téléchargement (mis à jour toutes les 15 s). Une page restée ouverte compte comme active : le chat interroge le serveur en continu.</p>
-  <div id="devices"><?= devices_html($devices, $logFile, device_info($WWW, $sites, $cat)) ?></div>
+  <div id="devices"><?= devices_html($devices, $logFile, device_info($WWW, $sites, $cat, $SERV)) ?></div>
 
   <h2 id="moderation">Modération</h2>
   <p class="lead">Chat, pseudos, commentaires et fichiers des joueurs, site par site : sourdine ou exclusion temporaire, renommage, suppression, salons, mode lent, mots filtrés, signalements. Mis à jour toutes les 5 s.</p>

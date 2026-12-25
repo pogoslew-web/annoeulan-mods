@@ -457,6 +457,13 @@ function al_dl_clean(array &$q) {
     $now = time();
     foreach ($q as $t => $e) if (!is_array($e) || (empty($e['go']) && $e['seen'] < $now - 20) || (!empty($e['go']) && $e['go'] < $now - 60)) unset($q[$t]);
 }
+/** Vitesse habituelle d'un téléchargement sur cette LAN (octets/s) : médiane des derniers ; 0 = pas encore mesurée. */
+function al_dl_speed() {
+    $l = (array)(al_read('dl-speed')['last'] ?? []);
+    if (!$l) return 0;
+    sort($l);
+    return (int)$l[intdiv(count($l), 2)];
+}
 function al_dl_state() {
     $n = al_dl_slots(); $q = al_read('dl-file'); al_dl_clean($q);
     return ['slots' => $n, 'busy' => $n ? al_dl_busy($n) : 0, 'waiting' => count(array_filter($q, function ($e) { return empty($e['go']); }))];

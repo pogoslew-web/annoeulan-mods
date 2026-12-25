@@ -336,3 +336,33 @@ func (a *App) apiMatchResults(r *http.Request) (any, error) {
 	}
 	return out, nil
 }
+
+// apiPlaying : qui joue où (pour la liste des appareils du Panneau LAN, sur ce PC).
+func (a *App) apiPlaying(r *http.Request) (any, error) {
+	type row struct {
+		Server  string   `json:"server"`
+		Game    string   `json:"game"`
+		Players []string `json:"players"`
+	}
+	out := []row{}
+	for _, s := range a.servers() {
+		g := a.games[s.Game]
+		a.mu.Lock()
+		info := a.lv(s.ID).Info
+		on := a.lv(s.ID).Run != nil
+		a.mu.Unlock()
+		if g == nil || !on || info == nil {
+			continue
+		}
+		x := row{Server: a.name(s), Game: g.Name, Players: []string{}}
+		for _, p := range info.List {
+			if n := strings.TrimSpace(query.Uncolor(p.Name)); n != "" && !p.Bot {
+				x.Players = append(x.Players, n)
+			}
+		}
+		if len(x.Players) > 0 {
+			out = append(out, x)
+		}
+	}
+	return out, nil
+}

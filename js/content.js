@@ -13,7 +13,7 @@
       var go = function () { window.ALDL.get(a); };
       if (window.ALDL) return go();
       var s = document.createElement('script');
-      s.src = a.href.replace(/api\/telecharger\.php.*$/, 'js/dlq.js?v=c63abcc0');
+      s.src = a.href.replace(/api\/telecharger\.php.*$/, 'js/dlq.js?v=d600c590');
       s.onload = go; s.onerror = function () { location.href = a.href; };
       document.head.appendChild(s);
     });
@@ -617,4 +617,55 @@
   }
   if (AL) AL.onMe(function () { if (data && !isStatic) { tournaments(data.tournaments || []); if (SG) SG.update(Array.isArray(data.suggestions) ? data.suggestions : null, 'lan'); } });
   if (location.protocol !== 'file:') load(); else offlineDownloads();
+})();
+
+/* Catalogue : filtres en plus des genres et modes — taille du jeu, et « Sur le serveur » (jeux prêts à télécharger
+ * pendant la LAN). Ils s'ajoutent à la recherche et aux tags de la page (les deux doivent correspondre). */
+(function () {
+  'use strict';
+  var GB = 1073741824;
+  var SIZES = [['s', 'Moins de 2 Go', function (b) { return b > 0 && b < 2 * GB; }], ['m', '2 à 10 Go', function (b) { return b >= 2 * GB && b <= 10 * GB; }], ['l', 'Plus de 10 Go', function (b) { return b > 10 * GB; }]];
+  var css = document.createElement('style');
+  css.textContent = '.game-card.al-off{display:none!important}';
+  document.head.appendChild(css);
+  function sizeOf(card) {
+    var f = card.dataset.alFile || '';
+    return f.charAt(0) === 'y' ? +f.slice(1) || 0 : parseInt(card.dataset.size, 10) || 0;
+  }
+  function setup(id) {
+    var view = document.getElementById(id), all = view && view.querySelector('.tag-btn[data-tag=""]');
+    if (!all) return;
+    var bar = all.parentNode, noRes = document.getElementById(id.replace('view-', '') + '-no-result');
+    var want = { size: {}, srv: false }, timer = 0;
+    var group = function (t) { var s = document.createElement('span'); s.className = 'tag-group'; s.textContent = t; bar.appendChild(s); return s; };
+    var button = function (t, on) { var b = document.createElement('button'); b.type = 'button'; b.className = 'tag-btn'; b.textContent = t; b.setAttribute('aria-pressed', 'false'); b.onclick = function () { on(b); apply(); }; bar.appendChild(b); return b; };
+    var mark = function (b, v) { b.classList.toggle('active', v); b.setAttribute('aria-pressed', String(v)); };
+    group('Taille');
+    var sizeBtns = SIZES.map(function (s) { return button(s[1], function (b) { want.size[s[0]] = !want.size[s[0]]; mark(b, want.size[s[0]]); }); });
+    var srvGroup = group('Serveur'), srvBtn = button('Sur le serveur', function (b) { want.srv = !want.srv; mark(b, want.srv); });
+    srvGroup.hidden = srvBtn.hidden = true;                    // seulement sur le site de la LAN, une fois les fichiers repérés
+    function apply() {
+      var sz = SIZES.filter(function (s) { return want.size[s[0]]; }), vis = 0, cards = view.querySelectorAll('.game-card');
+      var lan = false;
+      [].forEach.call(cards, function (c) {
+        var f = c.dataset.alFile || '';
+        if (f.charAt(0) === 'y' || f === 'n') lan = true;
+        var b = sizeOf(c);
+        var ok = (!sz.length || sz.some(function (s) { return s[2](b); })) && (!want.srv || f.charAt(0) === 'y');
+        c.classList.toggle('al-off', !ok);
+        if (ok && c.style.display !== 'none' && !c.classList.contains('al-hidden')) vis++;
+      });
+      srvGroup.hidden = srvBtn.hidden = !lan;
+      if (!lan && want.srv) { want.srv = false; mark(srvBtn, false); }
+      if (noRes) noRes.style.display = cards.length && !vis ? 'block' : 'none';
+    }
+    var later = function () { clearTimeout(timer); timer = setTimeout(apply, 60); };
+    all.addEventListener('click', function () { want = { size: {}, srv: false }; sizeBtns.concat(srvBtn).forEach(function (b) { mark(b, false); }); later(); });
+    view.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.tag-btn')) later(); });
+    view.addEventListener('input', later);
+    new MutationObserver(later).observe(view, { subtree: true, attributes: true, attributeFilter: ['data-al-file'] });   // fichiers repérés sur le serveur
+    later();
+  }
+  setup('view-games');
+  setup('view-solo-games');
 })();

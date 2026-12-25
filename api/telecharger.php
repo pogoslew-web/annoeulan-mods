@@ -17,7 +17,7 @@ if (!preg_match('/^[a-z0-9][a-z0-9._-]{0,120}$/', $id)) al_json(['ok' => false, 
 $f = al_game_file($id);
 
 if (isset($_GET['info'])) {
-    al_json(['ok' => true, 'api' => 'annoeulan-jeux', 'found' => (bool)$f, 'size' => $f ? $f['size'] : 0, 'name' => $f ? $f['name'] : '']);
+    al_json(['ok' => true, 'api' => 'annoeulan-jeux', 'found' => (bool)$f, 'size' => $f ? $f['size'] : 0, 'name' => $f ? $f['name'] : '', 'speed' => al_dl_speed()]);
 }
 
 if (!$f) {
@@ -32,7 +32,7 @@ if (!$f) {
 
 if (isset($_GET['file'])) {
     $tk = preg_replace('/[^a-f0-9]/', '', (string)($_GET['t'] ?? ''));
-    al_json(['ok' => true] + al_dl_ticket($tk, al_client_ip(), $id));
+    al_json(['ok' => true, 'size' => (int)$f['size'], 'speed' => al_dl_speed()] + al_dl_ticket($tk, al_client_ip(), $id));
 }
 
 /* une place dans la file : sinon le switch sature quand tout le monde télécharge en même temps */
@@ -90,12 +90,29 @@ $fp = @fopen($f['path'], 'rb');
 if (!$fp) exit;
 if ($start) fseek($fp, $start);
 $left = $end - $start + 1;
+// téléchargement en cours, vu dans le Panneau LAN (Appareils connectés) ; la vitesse moyenne sert à estimer les durées
+$key = al_client_ip() . ' ' . $id;
+$t0 = microtime(true); $sent = 0; $shown = 0.0;
+$live = function ($done) use ($key, $id, $size, $start, &$sent, $t0) {
+    try { al_update('dl-live', function (&$d) use ($key, $id, $size, $start, $sent, $t0, $done) {
+        foreach ($d as $k => $e) if (!is_array($e) || $e['at'] < time() - 30) unset($d[$k]);   // envoi coupé net
+        if ($done) unset($d[$key]);
+        else $d[$key] = ['ip' => strtok($key, ' '), 'jeu' => $id, 'size' => $size, 'pos' => $start + $sent, 'speed' => (int)($sent / max(0.001, microtime(true) - $t0)), 'at' => time()];
+    }); } catch (Throwable $e) {}
+};
 while ($left > 0 && !feof($fp)) {
     $chunk = fread($fp, (int)min(1048576, $left));
     if ($chunk === false || $chunk === '') break;
     echo $chunk;
     flush();
     $left -= strlen($chunk);
+    $sent += strlen($chunk);
     if (connection_aborted()) break;
+    if (microtime(true) - $shown >= 3) { $shown = microtime(true); $live(false); }
 }
 fclose($fp);
+$live(true);
+$secs = microtime(true) - $t0;
+if ($sent >= 52428800 && $secs > 0.5) {                     // 50 Mo au moins : vitesse réelle de la LAN, moyenne des 10 derniers
+    try { al_update('dl-speed', function (&$d) use ($sent, $secs) { $d['last'] = array_slice(array_merge((array)($d['last'] ?? []), [(int)($sent / $secs)]), -10); }); } catch (Throwable $e) {}
+}

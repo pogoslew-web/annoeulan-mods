@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"serveurs-annoeulan/query"
 )
 
 // Modèles et serveurs des matchs : sur le PC serveur seulement ; un match déjà lancé garde son serveur.
@@ -125,5 +127,25 @@ func TestScanResult(t *testing.T) {
 	a.scanResult(l, r) // rien de nouveau : même résultat
 	if l.Res.Final != fin {
 		t.Error("résultat relu")
+	}
+}
+
+func TestPlaying(t *testing.T) {
+	a := testApp(t)
+	h := a.routes()
+	a.store.edit(func(c *Config) error {
+		c.Servers = append(c.Servers, &Server{ID: "s1", Game: "teeworldsae", Settings: map[string]any{"name": "Coupe"}})
+		return nil
+	})
+	a.mu.Lock()
+	a.lv("s1").Run = &Run{}
+	a.lv("s1").Info = &query.Info{List: []query.Player{{Name: "Léo"}, {Name: "bot", Bot: true}, {Name: " "}}}
+	a.mu.Unlock()
+	if c, _, _ := do(h, call{method: "GET", path: "/api/local/playing", ip: "192.168.1.50"}); c == 200 {
+		t.Error("depuis un autre PC :", c)
+	}
+	_, b, _ := do(h, call{method: "GET", path: "/api/local/playing"})
+	if !strings.Contains(b, `"players":["Léo"]`) || !strings.Contains(b, `"server":"Coupe"`) {
+		t.Error(b)
 	}
 }

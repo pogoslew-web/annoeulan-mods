@@ -16,7 +16,7 @@
       var go = function () { window.ALDL.get(a); };
       if (window.ALDL) return go();
       var s = document.createElement('script');
-      s.src = a.href.replace(/api\/telecharger\.php.*$/, 'js/dlq.js?v=c63abcc0');
+      s.src = a.href.replace(/api\/telecharger\.php.*$/, 'js/dlq.js?v=d600c590');
       s.onload = go; s.onerror = function () { location.href = a.href; };
       document.head.appendChild(s);
     });

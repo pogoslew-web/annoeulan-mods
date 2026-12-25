@@ -237,6 +237,7 @@ func (a *App) localRoutes(api func(string, int, func(*http.Request) (any, error)
 	api("POST /api/local/match", local, a.apiMatch)
 	api("POST /api/local/match/end", local, a.apiMatchEnd)
 	api("GET /api/local/match/results", local, a.apiMatchResults)
+	api("GET /api/local/playing", local, a.apiPlaying)
 	api("POST /api/local/playerhost", local, func(r *http.Request) (any, error) {
 		var in struct{ Allow bool }
 		if err := body(r, &in); err != nil {

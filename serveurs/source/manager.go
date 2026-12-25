@@ -293,6 +293,9 @@ func (a *App) launch(id string, l *Live, auto bool) error {
 	if exe == "" {
 		return fmt.Errorf("programme introuvable dans %s", s.Install)
 	}
+	if s = a.lanPorts(s, g); s == nil {
+		return errors.New("serveur inconnu")
+	}
 	for i := range g.Settings {
 		st := &g.Settings[i]
 		if b, _ := s.Settings[st.Key].(bool); st.Required != "" && !b {
@@ -878,4 +881,41 @@ func descendantsIn(t map[int]int, pid int) []int {
 		}
 	}
 	return out
+}
+
+// lanPorts remet dans la plage que le jeu regarde (« Réseau local ») un serveur créé ailleurs,
+// par exemple Teeworlds sur 8313 : sinon la partie n'apparaît pas dans la liste des joueurs.
+func (a *App) lanPorts(s *Server, g *Game) *Server {
+	cur := g.ports(s)
+	bad := false
+	for _, p := range g.Ports {
+		if p.Lan > p.Default && (cur[p.Key] < p.Default || cur[p.Key] > p.Lan) {
+			bad = true
+		}
+	}
+	if !bad {
+		return s
+	}
+	np := a.freePorts(g, s.ID)
+	for _, p := range g.Ports {
+		if p.Lan > p.Default && (np[p.Key] < p.Default || np[p.Key] > p.Lan) {
+			return s // aucun port libre dans la plage : on garde le sien
+		}
+	}
+	if a.store.edit(func(c *Config) error {
+		for _, x := range c.Servers {
+			if x.ID == s.ID {
+				x.Ports = np
+			}
+		}
+		return nil
+	}) != nil {
+		return s
+	}
+	for _, p := range g.Ports {
+		if p.Lan > p.Default {
+			a.mon.event("info", s.ID, fmt.Sprintf("port changé de %d à %d pour apparaître dans « Réseau local »", cur[p.Key], np[p.Key]))
+		}
+	}
+	return a.store.get(s.ID)
 }

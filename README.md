@@ -74,6 +74,7 @@ L'installateur le copie dans `C:\wamp64\serveurs-annoeulan` (à côté de `www`,
 ### Panneau du serveur (lan-admin)
 
 L'installateur ajoute un panneau dans `www\lan-admin`, à ouvrir **sur le PC serveur uniquement** : **http://localhost/lan-admin/** (raccourci « Panneau LAN » sur le Bureau).
+- page **Performances** : processeur (par cœur), mémoire, réseau, disques et programmes les plus gourmands du PC serveur en direct (toutes les 2 s, mesurés par le programme des serveurs de jeux), et **journaux d'erreurs** d'Apache, de PHP et des serveurs de jeux (filtres, compteur d'erreurs non vues dans le menu) ;
 - liste tous les sites du dossier `www` de WAMP ; **Désactiver / Réactiver** un site (ou tous d'un coup) : les autres PC voient une page « site désactivé » (message général ou propre à chaque site) qui **se recharge toute seule** dès que le site revient ; le PC serveur le voit toujours ;
 - une adresse inconnue (ex. `/annoeulan2`) affiche une page « introuvable » avec les liens vers les sites ouverts ;
 - **site par défaut** : `http://<adresse du serveur>/` ouvre directement le site choisi sur les autres PC ;

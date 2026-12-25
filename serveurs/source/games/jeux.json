@@ -21,7 +21,8 @@
     "key": "port",
     "label": "Port du jeu",
     "default": 27015,
-    "proto": "udp+tcp"
+    "proto": "udp+tcp",
+    "lan": 27020
    },
    {
     "key": "clientport",
@@ -290,7 +291,8 @@
     "key": "port",
     "label": "Port du jeu",
     "default": 27015,
-    "proto": "udp+tcp"
+    "proto": "udp+tcp",
+    "lan": 27020
    },
    {
     "key": "clientport",
@@ -531,7 +533,8 @@
     "key": "port",
     "label": "Port du jeu",
     "default": 27015,
-    "proto": "udp+tcp"
+    "proto": "udp+tcp",
+    "lan": 27020
    },
    {
     "key": "clientport",
@@ -728,7 +731,8 @@
     "key": "port",
     "label": "Port du jeu",
     "default": 27015,
-    "proto": "udp+tcp"
+    "proto": "udp+tcp",
+    "lan": 27020
    },
    {
     "key": "clientport",
@@ -931,7 +935,8 @@
     "key": "port",
     "label": "Port du jeu",
     "default": 27015,
-    "proto": "udp+tcp"
+    "proto": "udp+tcp",
+    "lan": 27020
    },
    {
     "key": "clientport",
@@ -1182,7 +1187,8 @@
     "key": "port",
     "label": "Port du jeu",
     "default": 27015,
-    "proto": "udp+tcp"
+    "proto": "udp+tcp",
+    "lan": 27020
    },
    {
     "key": "clientport",
@@ -1395,7 +1401,8 @@
     "key": "port",
     "label": "Port du jeu",
     "default": 27015,
-    "proto": "udp+tcp"
+    "proto": "udp+tcp",
+    "lan": 27020
    },
    {
     "key": "clientport",
@@ -1597,7 +1604,8 @@
     "key": "port",
     "label": "Port du jeu",
     "default": 27960,
-    "proto": "udp"
+    "proto": "udp",
+    "lan": 27963
    }
   ],
   "joinText": "Console du jeu (²) : /connect {addr}",
@@ -1837,7 +1845,8 @@
     "key": "port",
     "label": "Port du jeu",
     "default": 27960,
-    "proto": "udp"
+    "proto": "udp",
+    "lan": 27963
    }
   ],
   "joinText": "Console du jeu (²) : /connect {addr}",
@@ -4245,7 +4254,8 @@
     "key": "port",
     "label": "Port du jeu",
     "default": 8303,
-    "proto": "udp"
+    "proto": "udp",
+    "lan": 8310
    },
    {
     "key": "econport",
@@ -4263,7 +4273,7 @@
    "type": "econ",
    "port": "econport"
   },
-  "joinText": "Dans le jeu : Jouer, la partie apparaît toute seule.",
+  "joinText": "Dans le jeu : Jouer > onglet LAN (Réseau local), la partie apparaît toute seule. Sinon : Favoris > ajouter {addr}",
   "settings": [
    {
     "key": "name",
@@ -4496,7 +4506,8 @@
     "key": "port",
     "label": "Port du jeu",
     "default": 8303,
-    "proto": "udp"
+    "proto": "udp",
+    "lan": 8310
    },
    {
     "key": "econport",
@@ -4514,7 +4525,7 @@
    "type": "econ",
    "port": "econport"
   },
-  "joinText": "Dans le jeu : Jouer, la partie apparaît toute seule.",
+  "joinText": "Dans le jeu : Jouer > onglet LAN (Réseau local), la partie apparaît toute seule. Sinon : Favoris > ajouter {addr}",
   "settings": [
    {
     "key": "name",

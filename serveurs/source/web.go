@@ -544,7 +544,17 @@ func (a *App) freePorts(g *Game, except string) map[string]int {
 			}
 		}
 	})
-	for off := 0; off < 500; off += 10 {
+	// le jeu ne cherche ses parties en réseau local que sur quelques ports : on les essaie un par un d'abord
+	offs := []int{0}
+	for _, p := range g.Ports {
+		for i := 1; p.Lan > p.Default && i <= p.Lan-p.Default; i++ {
+			offs = append(offs, i)
+		}
+	}
+	for off := 10; off < 500; off += 10 {
+		offs = append(offs, off)
+	}
+	for _, off := range offs {
 		s := &Server{Ports: map[string]int{}}
 		for _, p := range g.Ports {
 			s.Ports[p.Key] = p.Default + off

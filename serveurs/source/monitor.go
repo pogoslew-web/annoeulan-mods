@@ -230,7 +230,7 @@ func (m *Monitor) loop() {
 		h.Name, h.OS, h.CPUName, h.Cores = m.host.Name, m.host.OS, m.host.CPUName, m.host.Cores
 		m.host = h
 		if i > 0 { // la première mesure n'a pas de point de départ
-			m.hist.add(start.Unix(), map[string]float64{"cpu": h.CPU, "ram": round1(100 * float64(h.MemUsed) / math.Max(1, float64(h.MemTotal))), "down": math.Round(h.Down / 1000), "up": math.Round(h.Up / 1000), "players": float64(players)})
+			m.hist.add(start.Unix(), map[string]float64{"cpu": h.CPU, "ram": round1(100 * float64(h.MemUsed) / math.Max(1, float64(h.MemTotal))), "down": math.Round(h.Down / 1000), "up": math.Round(h.Up / 1000), "read": math.Round(h.Read / 1000), "write": math.Round(h.Write / 1000), "players": float64(players)})
 		}
 		m.mu.Unlock()
 		m.alerts(h)

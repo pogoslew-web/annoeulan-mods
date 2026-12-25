@@ -408,6 +408,54 @@ function health_checks($WWW, $sites, $ips, $free, $gFound) {
     $c[] = [$n > 0, 'Jeux trouvés sur les disques' . ($n ? ' : ' . $n : ''), 'Lance « Analyser les disques » dans l’onglet Jeux.'];
     return $c;
 }
+/* ---------- page Performances : journaux d'erreurs d'Apache et de PHP ---------- */
+function log_files(string $www): array {
+    $l = dirname($www) . '/logs';
+    $pick = function (array $c) { foreach ($c as $f) if ($f !== '' && is_file($f) && is_readable($f)) return $f; return ''; };
+    $php = (string)ini_get('error_log');
+    return ['apache' => $pick([$l . '/apache_error.log', $l . '/error.log', $l . '/error_log']),
+            'php' => $pick([$php !== '' && $php !== 'syslog' ? $php : '', $l . '/php_error.log'])];
+}
+function log_tail(string $file, int $bytes = 196608): array {
+    $fp = @fopen($file, 'rb');
+    if (!$fp) return [];
+    $size = (int)@filesize($file);
+    if ($size > $bytes) { fseek($fp, $size - $bytes); fgets($fp); }   // ligne coupée au début : ignorée
+    $raw = (string)stream_get_contents($fp, $bytes);
+    fclose($fp);
+    return preg_split('/\r?\n/', $raw) ?: [];
+}
+function log_entries(string $src, string $file): array {
+    $out = []; $last = -1;
+    foreach (log_tail($file) as $line) {
+        if (trim($line) === '') continue;
+        $e = null;
+        if ($src === 'apache' && preg_match('/^\[\w{3} (\w{3}) (\d+) ([\d:]+)(?:\.\d+)? (\d{4})\] \[([\w-]*):(\w+)\](?: \[pid [^\]]*\])?(?: \[client ([^\]]+)\])? ?(.*)$/', $line, $m)) {
+            $lv = in_array($m[6], ['emerg', 'alert', 'crit', 'error'], true) ? 'error' : ($m[6] === 'warn' ? 'warn' : 'info');
+            $msg = $m[8]; $kind = '';
+            if (preg_match('/^AH0(1630|1797)/', $msg)) { $lv = 'info'; $kind = 'Accès bloqué (protection normale)'; }
+            elseif (stripos($msg, 'not found or unable to stat') !== false || preg_match('/^AH00128/', $msg)) { $lv = 'info'; $kind = 'Page introuvable'; }
+            $client = preg_replace('/:\d+$/', '', (string)$m[7]);
+            $e = ['t' => (int)strtotime("$m[1] $m[2] $m[4] $m[3]"), 'lv' => $lv, 'src' => 'apache', 'msg' => $msg, 'kind' => $kind, 'who' => $client];
+        } elseif ($src === 'php' && preg_match('/^\[(\d{1,2}-\w{3}-\d{4} [\d:]+)(?: ([^\]]+))?\] (?:PHP )?([A-Za-z ]+?):\s+(.*)$/', $line, $m)) {
+            $t = $m[3];
+            $lv = preg_match('/fatal|parse|error/i', $t) && !preg_match('/^warning/i', $t) ? 'error' : (preg_match('/warning/i', $t) ? 'warn' : 'info');
+            try { $ts = (new DateTime($m[1], new DateTimeZone($m[2] !== '' && in_array($m[2], DateTimeZone::listIdentifiers(), true) ? $m[2] : 'UTC')))->getTimestamp(); } catch (Throwable $x) { $ts = (int)strtotime($m[1]); }
+            $e = ['t' => $ts, 'lv' => $lv, 'src' => 'php', 'msg' => $m[4], 'kind' => $t, 'who' => ''];
+        }
+        if ($e) { $out[] = $e; $last = count($out) - 1; }
+        elseif ($last >= 0 && strlen($out[$last]['msg']) < 2000) $out[$last]['msg'] .= "\n" . rtrim($line);   // suite d'une erreur (pile d'appels)
+    }
+    return array_slice($out, -300);
+}
+/* mesures en direct : lues dans le programme des serveurs de jeux (il mesure le PC toutes les 2 s) */
+function engine_perf(string $file): ?array {
+    $port = (int)(read_json($file)['port'] ?? 0);
+    if ($port < 1024 || $port > 65535) return null;
+    $ctx = stream_context_create(['http' => ['timeout' => 2, 'header' => "Host: localhost:$port\r\n"]]);
+    $d = json_decode((string)@file_get_contents("http://127.0.0.1:$port/api/local/perf", false, $ctx, 0, 1048576), true);
+    return is_array($d) && isset($d['host']) ? $d : null;
+}
 function human(float $b): string {
     foreach (['o', 'Ko', 'Mo', 'Go', 'To'] as $u) { if ($b < 1024 || $u === 'To') return ($u === 'o' ? (string)(int)$b : number_format($b, 1, ',', ' ')) . ' ' . $u; $b /= 1024; }
     return '';
@@ -621,6 +669,24 @@ if (($_GET['part'] ?? '') === 'serveurs') {
     echo json_encode(['html' => game_panel_html($gp), 'on' => $gp['on'], 'old' => !empty($gp['old'])], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     exit;
 }
+/* page Performances */
+if (($_GET['part'] ?? '') === 'perf') {
+    header('Content-Type: application/json; charset=utf-8');
+    $d = engine_perf($SERV);
+    $free = @disk_free_space($WWW); $total = @disk_total_space($WWW);
+    echo json_encode(['on' => $d !== null, 'perf' => $d, 'gp' => !$d ? game_panel($SERV)['on'] : true,
+        'disk' => ['path' => $WWW, 'free' => $free === false ? null : $free, 'total' => $total === false ? null : $total],
+        'php' => PHP_VERSION, 'mem' => memory_get_usage(true)], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    exit;
+}
+if (($_GET['part'] ?? '') === 'logs') {
+    header('Content-Type: application/json; charset=utf-8');
+    $files = log_files($WWW); $all = [];
+    foreach ($files as $src => $f) if ($f !== '') $all = array_merge($all, log_entries($src, $f));
+    usort($all, function ($a, $b) { return $b['t'] <=> $a['t']; });
+    echo json_encode(['entries' => array_slice($all, 0, 400), 'files' => $files], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
 /* liste des appareils rafraîchie en direct */
 if (($_GET['part'] ?? '') === 'devices') {
     $dev = connected_devices($logFile, $ips);
@@ -816,6 +882,30 @@ h1{margin:0;font:700 clamp(24px,2.6vw,30px)/1.2 var(--display);text-shadow:0 0 4
 .stat b{color:var(--accent)}
 .btn{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent}
 [hidden]{display:none!important}
+/* page Performances */
+.tabs a .n.err{background:rgba(248,113,113,.18);color:var(--err)}
+.pf-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.live{display:inline-flex;align-items:center;gap:7px;font:700 12px var(--mono);letter-spacing:1px;text-transform:uppercase;color:var(--ok)}.live i{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok);animation:pfb 2s ease-in-out infinite}
+@keyframes pfb{50%{opacity:.35}}
+.pf-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-bottom:14px}
+.pf-tile{padding:16px 18px 10px;margin:0}.pf-l{color:var(--muted);font-size:13px;font-weight:600}.pf-v{font:700 28px/1.2 var(--mono);margin-top:2px}.pf-s{color:var(--muted);font-size:13px;min-height:20px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.pf-s .k{display:inline-flex;align-items:center;gap:6px}.pf-s .k i{width:10px;height:2px;border-radius:1px;display:inline-block}
+.pf-g{height:6px;border-radius:3px;background:rgba(255,255,255,.07);overflow:hidden;margin:8px 0 2px}.pf-g i{display:block;height:100%;border-radius:3px;background:var(--ok);transition:width .4s}
+.pf-g.warn i{background:var(--warn)}.pf-g.err i{background:var(--err)}
+.lvl{font:700 11px var(--mono);padding:1px 7px;border-radius:5px;text-transform:uppercase;letter-spacing:.5px}.lvl.ok{color:var(--ok);background:rgba(74,222,128,.12)}.lvl.warn{color:var(--warn);background:rgba(251,191,36,.12)}.lvl.error{color:var(--err);background:rgba(248,113,113,.14)}.lvl.info{color:var(--muted);background:rgba(255,255,255,.06)}
+.spark{position:relative;height:56px;margin:6px -4px 0}.spark svg{display:block;width:100%;height:56px;overflow:visible}.spark .tip{position:absolute;top:-6px;transform:translate(-50%,-100%);background:#0b0e14f2;border:1px solid var(--line2);border-radius:6px;padding:4px 8px;font:12px var(--mono);white-space:nowrap;pointer-events:none;z-index:2}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px;margin-bottom:14px}.grid2>.card{margin:0}.grid2 h3{margin:0 0 10px;font-size:15px}
+.pf-cores{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px}.pf-core{font:11px var(--mono);color:var(--muted);text-align:center}.pf-core .b{height:46px;border-radius:5px;background:rgba(255,255,255,.06);position:relative;overflow:hidden;margin-bottom:3px}.pf-core .b i{position:absolute;left:0;right:0;bottom:0;background:var(--accent);opacity:.85;transition:height .4s}
+.pf-disk{margin-bottom:12px}.pf-disk .t{display:flex;justify-content:space-between;gap:10px;font-size:14px}.pf-disk .t span{color:var(--muted);font-size:13px}
+.pf-tab{width:100%;border-collapse:collapse;font-size:14px}.pf-tab th{text-align:left;color:var(--muted);font-weight:600;font-size:12.5px;padding:4px 6px;border-bottom:1px solid var(--line)}.pf-tab td{padding:6px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}.pf-tab td.n,.pf-tab th.n{text-align:right;white-space:nowrap}.pf-tab td:first-child{overflow-wrap:anywhere}
+.pf-filt{gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}.pf-filt .chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line2);background:rgba(255,255,255,.03);color:var(--muted);border-radius:16px;padding:5px 12px;font:600 13px var(--sans);cursor:pointer}.chip[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:rgba(122,162,255,.12)}
+.pf-logs{padding:0;max-height:620px;overflow:auto}
+.lg{display:grid;grid-template-columns:118px 124px minmax(0,1fr);gap:4px 12px;padding:9px 14px;border-bottom:1px solid var(--line);font-size:13.5px}.lg:last-child{border-bottom:0}
+.lg time{font:12px var(--mono);color:var(--muted);padding-top:2px}.lg .w{display:flex;flex-direction:column;gap:4px;align-items:flex-start}.lg .src{font:11px var(--mono);color:var(--faint)}
+.lg pre{margin:0;font:12.5px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text)}.lg .kind{color:var(--muted);font-size:12.5px;margin-bottom:2px}
+.lg.old{opacity:.55}.lg.new{background:rgba(248,113,113,.05)}
+@media(max-width:700px){.lg{grid-template-columns:1fr}}
 .srv-frame{display:block;width:100%;height:max(620px,calc(100vh - 150px));border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 .srv-off{display:flex;gap:18px;align-items:center}.srv-off img{width:64px;height:64px;opacity:.85}.srv-off h3{margin:0 0 4px;font-size:16px}.srv-off p{margin:0;color:var(--muted);font-size:14px}
 @media(max-width:900px){.app{grid-template-columns:1fr}.side{height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px}.brand{border:0;padding:0 6px 0 0;margin:0}.brand img{width:34px;height:34px}.brand small{display:none}.tabs{flex-direction:row;overflow-x:auto;flex:1 1 100%;scrollbar-width:none}.tabs a{border-left:0;white-space:nowrap;padding:8px 10px}.side-foot{display:none}.srv-frame{height:max(560px,calc(100vh - 210px))}}
@@ -909,7 +999,7 @@ dl.info{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0;font-s
 <div class="app">
 <aside class="side">
   <a class="brand" href="#accueil"><img src="logo.svg" alt="" width="46" height="46"><span><b>Annoeu'<em>LAN</em></b><small>Panneau LAN</small></span></a>
-  <nav class="tabs" aria-label="Parties du panneau"><a href="#accueil" data-p="accueil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 9.7V19a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.7"/></svg><span>Vue d’ensemble</span></a><a href="#sites" data-p="sites"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/></svg><span>Sites</span></a><a href="#jeux" data-p="jeux"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg><span>Jeux à télécharger</span></a><a href="#serveurs" data-p="serveurs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01"/></svg><span>Serveurs de jeux</span></a><a href="#joueurs" data-p="joueurs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 20a6.5 6.5 0 0 0-2.5-5.1"/></svg><span>Joueurs et modération</span><span class="n" id="nav-dev"><?= count($devices) ?: '' ?></span></a><a href="#serveur" data-p="serveur"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 8L9 4l-3 8H2"/></svg><span>État du serveur</span></a></nav>
+  <nav class="tabs" aria-label="Parties du panneau"><a href="#accueil" data-p="accueil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 9.7V19a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.7"/></svg><span>Vue d’ensemble</span></a><a href="#sites" data-p="sites"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/></svg><span>Sites</span></a><a href="#jeux" data-p="jeux"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg><span>Jeux à télécharger</span></a><a href="#serveurs" data-p="serveurs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01"/></svg><span>Serveurs de jeux</span></a><a href="#joueurs" data-p="joueurs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 20a6.5 6.5 0 0 0-2.5-5.1"/></svg><span>Joueurs et modération</span><span class="n" id="nav-dev"><?= count($devices) ?: '' ?></span></a><a href="#perf" data-p="perf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-5 3 3 5-7"/></svg><span>Performances</span><span class="n err" id="nav-err"></span></a><a href="#serveur" data-p="serveur"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 8L9 4l-3 8H2"/></svg><span>État du serveur</span></a></nav>
   <div class="side-foot">
     <span class="st <?= $gp['on'] ? 'on' : 'off' ?>" id="side-srv"><i></i><span><?= $gp['on'] ? 'Serveurs de jeux actifs' : 'Serveurs de jeux arrêtés' ?></span></span>
     <span class="st on"><i></i><span><?= $active ?>/<?= count($sites) ?> site<?= count($sites) > 1 ? 's' : '' ?> en ligne</span></span>
@@ -1106,6 +1196,41 @@ dl.info{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0;font-s
   <div id="mod" data-key="<?= h($KEY) ?>" data-sites="<?= h(json_encode($modSites)) ?>"><p class="muted">Chargement…</p></div>
 
   </section>
+  <section class="pane" id="p-perf" data-title="Performances" data-sub="Le PC serveur en direct (mis à jour toutes les 2 s) et les erreurs d’Apache, de PHP et des serveurs de jeux.">
+  <div class="card srv-off" id="pf-off" hidden>
+    <img src="logo.svg" alt="">
+    <div><h3 id="pf-off-t">Mesures en direct indisponibles</h3>
+    <p id="pf-off-p">Les mesures du PC viennent du programme des serveurs de jeux : double-clique sur <b>« Panneau LAN »</b> sur le Bureau. Les journaux d’erreurs ci-dessous restent lisibles.</p></div>
+  </div>
+  <div id="pf-live" hidden>
+    <div class="pf-top"><span class="live"><i></i> En direct</span><span id="pf-host" class="muted small"></span></div>
+    <div id="pf-alerts"></div>
+    <div class="pf-tiles">
+      <div class="card pf-tile" id="pt-cpu"><div class="pf-l">Processeur</div><div class="pf-v"></div><div class="pf-s"></div><div class="pf-g"><i></i></div><div class="spark"></div></div>
+      <div class="card pf-tile" id="pt-ram"><div class="pf-l">Mémoire</div><div class="pf-v"></div><div class="pf-s"></div><div class="pf-g"><i></i></div><div class="spark"></div></div>
+      <div class="card pf-tile" id="pt-net"><div class="pf-l">Réseau</div><div class="pf-v"></div><div class="pf-s"></div><div class="spark"></div></div>
+      <div class="card pf-tile" id="pt-io"><div class="pf-l">Disques (lecture / écriture)</div><div class="pf-v"></div><div class="pf-s"></div><div class="spark"></div></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h3>Cœurs du processeur</h3><div id="pf-cores" class="pf-cores"></div></div>
+      <div class="card"><h3>Espace disque</h3><div id="pf-disks"></div></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h3>Programmes les plus gourmands</h3><p class="muted small">Les programmes du même nom sont additionnés (ex. toutes les fenêtres d’un navigateur).</p><div id="pf-procs"></div></div>
+      <div class="card"><h3>Serveurs de jeux</h3><div id="pf-srv"></div></div>
+    </div>
+  </div>
+
+  <h2 id="journaux">Journaux d’erreurs</h2>
+  <p class="lead">Les erreurs les plus récentes d’abord. « Accès bloqué » et « Page introuvable » sont normaux : ce sont les protections du serveur et des adresses tapées de travers.</p>
+  <div class="row pf-filt">
+    <div class="chips" id="pf-lv"></div>
+    <div class="chips" id="pf-src"></div>
+    <button type="button" class="btn ghost" id="pf-seen">Tout marquer comme vu</button>
+  </div>
+  <div class="card pf-logs" id="pf-logs"><p class="muted">Chargement…</p></div>
+  <p class="muted small" id="pf-files"></p>
+  </section>
   <section class="pane" id="p-serveur" data-title="État du serveur" data-sub="Vérifications automatiques, versions et historique des actions.">
   <h2 id="sante">Vérifications</h2>
   <p class="lead">Vérifications automatiques : tout doit être vert pour une LAN sans souci.</p>
@@ -1237,5 +1362,6 @@ setInterval(function () {
   }).catch(function () {});
 }, 15000);
 </script>
+<script src="perf.js?v=aad012a5"></script>
 <script src="moderation.js?v=763e583f"></script>
 </body></html>

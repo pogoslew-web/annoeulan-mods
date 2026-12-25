@@ -58,6 +58,7 @@ type Port struct {
 	Offset   string `json:"offset,omitempty"` // « port+1 » : suit un autre port
 	Advanced bool   `json:"advanced,omitempty"`
 	Fixed    bool   `json:"fixed,omitempty"`
+	Lan      int    `json:"lan,omitempty"` // dernier port que le jeu regarde dans sa liste « Réseau local » (Teeworlds : 8303 à 8310)
 }
 type ZipScan struct {
 	Files string `json:"files"`

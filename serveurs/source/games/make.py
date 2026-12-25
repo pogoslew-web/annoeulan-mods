@@ -26,7 +26,7 @@ def source(id,name,folder,app,year,players,maps,dmap,extra=[],cfg='',args=[],map
         s('fastdl','Débit maximum pour les joueurs','bool',True,advanced=True,help='Conseillé sur un réseau local.'),CFG]
     return game(id,name,year=year,players=players,exe=['srcds.exe','srcds_win64.exe'],marker=[folder+'/gameinfo.txt'],
       steam=dict(app=app),bind=True,
-      ports=[port('port','Port du jeu',27015,'udp+tcp'),port('clientport','Port interne',27105,'udp',advanced=True)],
+      ports=[port('port','Port du jeu',27015,'udp+tcp',lan=27020),port('clientport','Port interne',27105,'udp',advanced=True)],
       join='steam://connect/{addr}',joinText='Console du jeu : connect {addr}',
       query=dict(proto='a2s',port='port'),control=dict(type='rcon',port='port'),
       settings=st,maps=BSP(folder)|dict(exclude=k.pop('exclude','^(test_|background|credits|tr_)'),default=maps),
@@ -81,7 +81,7 @@ x=source('theship','The Ship: Murder Party','ship',2403,2006,32,['batavier','and
 Q_PLAYERS={'cmd':'status','re':r'^\s*(?P<id>\d+)\s+(?P<score>-?\d+)\s+(?P<ping>\S+)\s+(?P<name>\S.*?)\s+\d+\s+(?P<uid>bot|loopback|localhost|\d+\.\d+\.\d+\.\d+(?::-?\d+)?)\s+-?\d+\s+\d+\s*$','bot':'bot'}
 C_PLAYERS={'cmd':'status','re':r'^\s*(?P<id>\d+)\s+(?P<score>-?\d+)\s+(?P<ping>\S+)\s+(?P<guid>\S+)\s+(?P<name>\S.*?)\s+\d+\s+(?P<uid>\S+)\s+-?\d+\s+\d+\s*$'}
 game('quake3','Quake III Arena',notes=['Vérifié avec OpenArena, qui a le même moteur.'],year=1999,players=16,level='tested',exe=['ioq3ded.exe','ioq3ded.x86_64.exe','ioq3ded.x86.exe','quake3e.ded.x64.exe','quake3e.ded.exe','ioquake3.x86_64.exe','ioquake3.x86.exe','ioquake3.exe','quake3.exe'],linux=['ioq3ded','q3ded'],marker=['baseq3/pak0.pk3'],
-  install='Le dossier du jeu suffit (Quake III ou ioquake3).',ports=[port('port','Port du jeu',27960)],joinText='Console du jeu (²) : /connect {addr}',
+  install='Le dossier du jeu suffit (Quake III ou ioquake3).',ports=[port('port','Port du jeu',27960,lan=27963)],joinText='Console du jeu (²) : /connect {addr}',
   query=dict(proto='quake3',port='port'),control=dict(type='quake',port='port',gap=600),
   settings=[NAME('AnnoeuLan Quake III',live='sv_hostname "{{.v}}"'),s('mode','Mode de jeu','select','0',options=opts((0,'Chacun pour soi'),(1,'Duel'),(3,'Par équipes'),(4,'Capture du drapeau')),help='Capture du drapeau : cartes q3ctf.'),
     MAP('q3dm17'),MAPS(),MAX(16,64),PW(),s('bots','Compléter avec des bots jusqu\'à','int',0,min=0,max=16,live='bot_minplayers {{.v}}'),
@@ -296,8 +296,8 @@ game('chivalry','Chivalry: Medieval Warfare',console=True,ascii=True,year=2012,p
 # ------------------------------------------------------------------ Teeworlds
 TW_PLAYERS={'cmd':'status','re':r"id=(?P<id>\d+) addr=\S+ (?:.* )?name='(?P<name>.*)' score=(?P<score>-?\d+)"}
 def tw(id,name,marker,exe,modes,maps,dmap,extra,cfg,**k):
-  game(id,name,year=2007,players=16,level='tested',exe=exe,linux=['teeworlds_srv'],marker=marker,ports=[port('port','Port du jeu',8303),port('econport','Console interne',8403,'tcp',advanced=True)],
-   query=dict(proto='teeworlds',port='port'),control=dict(type='econ',port='econport'),joinText='Dans le jeu : Jouer, la partie apparaît toute seule.',
+  game(id,name,year=2007,players=16,level='tested',exe=exe,linux=['teeworlds_srv'],marker=marker,ports=[port('port','Port du jeu',8303,lan=8310),port('econport','Console interne',8403,'tcp',advanced=True)],
+   query=dict(proto='teeworlds',port='port'),control=dict(type='econ',port='econport'),joinText='Dans le jeu : Jouer > onglet LAN (Réseau local), la partie apparaît toute seule. Sinon : Favoris > ajouter {addr}',
    settings=[NAME(name,live='sv_name "{{.v}}"'),s('mode','Mode de jeu','select','dm',options=modes),MAP(dmap),MAPS(),MAX(16,64,live='sv_player_slots {{.v}}'),PW(live='password "{{.v}}"'),
      s('scorelimit','Score pour gagner','int',20,min=0,max=1000,live='sv_scorelimit {{.v}}',help='0 : sans limite. CTF : compte 200 points ou plus.'),s('timelimit','Durée (minutes)','int',0,min=0,max=1000,live='sv_timelimit {{.v}}'),s('warmup','Échauffement (secondes)','int',0,min=0,max=600)]+extra+[
      s('perip','Joueurs par adresse IP','int',4,min=1,max=64,advanced=True),CFG],

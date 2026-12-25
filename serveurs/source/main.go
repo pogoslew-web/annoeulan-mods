@@ -20,7 +20,7 @@ import (
 	"serveurs-annoeulan/query"
 )
 
-const version = "2.1.1"
+const version = "2.2.0"
 const title = "Serveurs AnnoeuLan"
 
 var quitOnce sync.Once

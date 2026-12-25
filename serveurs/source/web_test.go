@@ -88,6 +88,9 @@ func TestAccess(t *testing.T) {
 		want(401, call{method: "POST", path: "/api/local/" + p, body: `{}`, ip: far})
 	}
 	want(403, call{method: "GET", path: "/api/local/folders?path=/etc", ip: far, cookie: me})
+	want(403, call{method: "GET", path: "/api/local/perf", ip: far, cookie: me}) // performances : PC serveur seulement
+	want(200, call{method: "GET", path: "/api/local/perf"})
+	want(200, call{method: "GET", path: "/api/local/perf"}) // deuxième lecture : mesures du cache
 	for range 5 {
 		want(403, call{method: "POST", path: "/api/login", body: `{"code":"faux"}`, ip: far})
 	}

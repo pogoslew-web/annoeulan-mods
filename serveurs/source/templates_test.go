@@ -88,6 +88,12 @@ func TestBroadcastAndTeam(t *testing.T) {
 	if c, err := render(g.Cmd.Team, map[string]any{"id": 3, "team": -1}); err != nil || c != "set_team 3 -1" {
 		t.Error(c, err)
 	}
+	if c, err := render(g.Cmd.Slay, map[string]any{"v": "5"}); err != nil || c != "ae_kill 5" {
+		t.Error("tuer :", c, err)
+	}
+	if a.games["teeworlds"].Cmd.Slay != "" {
+		t.Error("le Teeworlds d'origine n'a pas ae_kill")
+	}
 }
 
 func TestBeaconVersion(t *testing.T) {

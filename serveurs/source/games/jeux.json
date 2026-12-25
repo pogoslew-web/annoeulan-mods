@@ -5219,7 +5219,8 @@
    "players": {
     "cmd": "status",
     "re": "id=(?P<id>\\d+) addr=\\S+ (?:.* )?name='(?P<name>.*)' score=(?P<score>-?\\d+)"
-   }
+   },
+   "slay": "ae_kill {{.v}}"
   },
   "install": "Le zip « Teeworlds AnnoeuLan » décompressé.",
   "about": "Le mod à six classes.",
@@ -5339,6 +5340,12 @@
     "c": "password",
     "a": "\"<texte>\"",
     "d": "Mot de passe de la partie (\"\" pour l'enlever)."
+   },
+   {
+    "g": "Joueurs",
+    "c": "ae_kill",
+    "a": "<numéro>",
+    "d": "Tue un joueur : il réapparaît aussitôt, sans perdre de point."
    }
   ]
  },

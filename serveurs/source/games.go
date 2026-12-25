@@ -93,6 +93,7 @@ type Commands struct {
 	// Broadcast : message en grand au milieu de l'écran (sinon Say) ; Team : {{.id}} {{.team}}, -1 spectateur
 	Broadcast string `json:"broadcast,omitempty"`
 	Team      string `json:"team,omitempty"`
+	Slay      string `json:"slay,omitempty"` // tue le joueur {{.v}} dans la partie (il réapparaît)
 	Players   *struct {
 		Cmd string `json:"cmd"`
 		Re  string `json:"re"`

@@ -326,6 +326,7 @@ TM=['dm1','dm2','dm3','dm6','dm7','dm8','dm9','ctf1','ctf2','ctf3','ctf4','ctf5'
 tw('teeworldsae','Teeworlds AnnoeuLan',['data/ui/gametypes/zone.png'],['teeworlds_srv.exe'],opts(*(MO[:3]+[('zone','Garder la zone')]+MO[3:])),['Givrefolie','Cactorama','Lianapolis']+TM,'Givrefolie',
   [s('classes','Les six classes','bool',True),s('instant','Changer de classe tout de suite','bool',False,live='sv_ae_instant_class {{if .v}}1{{else}}0{{end}}'),s('bots','Compléter avec des bots jusqu\'à','int',0,min=0,max=16,live='sv_ae_bots {{.v}}'),s('botlevel','Niveau des bots','select','2',options=opts((1,'Facile'),(2,'Normal'),(3,'Difficile')),live='sv_ae_bot_level {{.v}}')],
   'sv_ae_classes {{if .classes}}1{{else}}0{{end}}\nsv_ae_instant_class {{if .instant}}1{{else}}0{{end}}\nsv_ae_bots {{.bots}}\nsv_ae_bot_level {{.botlevel}}\n',install='Le zip « Teeworlds AnnoeuLan » décompressé.',about='Le mod à six classes.')
+next(g for g in D if g['id']=='teeworldsae')['cmd']['slay']='ae_kill {{.v}}'   # Edition 4 et plus : tue sans retirer de point
 tw('teeworlds','Teeworlds',['data/maps/dm1.map'],['teeworlds_srv.exe'],opts(*MO),TM,'dm1',[],'',install='Le dossier du jeu suffit.',reject=['data/ui/gametypes/zone.png'])
 
 # ------------------------------------------------------------------ autres
@@ -490,7 +491,7 @@ MC_HELP=[H('Infos','list','','Liste les joueurs connectés.'),H('Infos','help','
  H('Monde','time set','<day|night>','Met le jour ou la nuit.'),H('Monde','weather','<clear|rain>','Change la météo.'),H('Monde','gamemode','<survival|creative> <joueur>','Change le mode d\'un joueur.'),H('Monde','difficulty','<peaceful|easy|normal|hard>','Change la difficulté.'),H('Monde','save-all','','Enregistre le monde tout de suite.')]
 for d in D:
   i=d['id']
-  if i.startswith('teeworlds'): d['cmdHelp']=TW_HELP
+  if i.startswith('teeworlds'): d['cmdHelp']=TW_HELP+([H('Joueurs','ae_kill','<numéro>','Tue un joueur : il réapparaît aussitôt, sans perdre de point.')] if i=='teeworldsae' else [])
   elif i in('quake3','openarena'): d['cmdHelp']=Q3_HELP
   elif i in('cod2','cod4','cod6'): d['cmdHelp']=COD_HELP
   elif (d.get('control') or {}).get('type')=='rcon': d['cmdHelp']=SRC_HELP+(CSS_HELP if i=='css' else [])

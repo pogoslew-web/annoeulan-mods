@@ -811,6 +811,11 @@ func (a *App) apiAction(r *http.Request) (any, error) {
 			return say(a.fill(id, g.Cmd.Kick, v))
 		}
 		return nil, bad("Ce joueur ne peut pas être exclu depuis le panneau")
+	case "slay": // tuer un joueur dans la partie (« kill » arrête le serveur)
+		if v := safeText(in.Value, 40); v != "" && v == in.Value && g.Cmd.Slay != "" {
+			return say(a.fill(id, g.Cmd.Slay, v))
+		}
+		return nil, bad("Ce joueur ne peut pas être tué depuis le panneau")
 	case "team": // « numéro équipe » : -1 spectateur, 0 rouge (ou joueur), 1 bleu
 		var pid, team int
 		if n, _ := fmt.Sscanf(in.Value, "%d %d", &pid, &team); n != 2 || pid < 0 || pid > 255 || team < -1 || team > 1 || g.Cmd.Team == "" {

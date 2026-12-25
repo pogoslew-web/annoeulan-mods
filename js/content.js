@@ -180,6 +180,74 @@
     var d = new Date(s);
     return isNaN(d) ? s : d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) + ' à ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   }
+  var TROPHY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a4 4 0 0 1-4 4M7 5H4v2a4 4 0 0 0 4 4"/></svg>';
+  var FULL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>';
+  function hueOf(s) { var h = 0; s = String(s).toLowerCase(); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360; return h; }
+  function av(n) { return '<i class="tb-av" style="--h:' + hueOf(n) + '" aria-hidden="true">' + esc((Array.from(n)[0] || '?').toUpperCase()) + '</i>'; }
+  /** Bannière du jeu, reprise de sa carte dans l'onglet Jeux LAN (image locale du site). */
+  function gameBg(id) {
+    if (!id || !/^[a-z0-9._-]+$/.test(id)) return '';
+    var a = document.querySelector('.game-card a[href="fiches/' + id + '.html"]'), c = a && a.closest('.game-card'), b = c && c.querySelector('.game-banner[data-bg]');
+    var u = b ? b.getAttribute('data-bg') : '';
+    if (!/^assets\/[\w\/.-]+$/.test(u)) return '';
+    try { return new URL(u, location.href).href; } catch (e) { return ''; }
+  }
+  function roundName(r, R) { var l = R - r; return l === 1 ? 'Finale' : l === 2 ? 'Demi-finales' : l === 3 ? 'Quarts de finale' : l === 4 ? 'Huitièmes de finale' : 'Tour ' + (r + 1); }
+  /** Lecture de l'arbre : numéros des matchs, progression, prochain match, celui du joueur, vainqueur. */
+  function bkInfo(rounds, me) {
+    var R = rounds.length, lm = (me || '').toLowerCase(), o = { R: R, total: 0, played: 0, next: null, mine: null, out: false, champ: '', nums: [] }, num = 0;
+    function isMe(n) { return lm && (n || '').toLowerCase() === lm; }
+    rounds.forEach(function (col, r) {
+      o.nums[r] = [];
+      col.forEach(function (m, i) {
+        if (m.bye) { o.nums[r][i] = 0; return; }
+        o.nums[r][i] = ++num; o.total++;
+        if (m.w) { o.played++; if ((isMe(m.a) || isMe(m.b)) && !isMe(m.w)) o.out = true; return; }
+        if (!m.a || !m.b) return;
+        if (!o.next) o.next = { r: r, i: i, m: m };
+        if (!o.mine && (isMe(m.a) || isMe(m.b))) o.mine = { r: r, i: i, m: m };
+      });
+    });
+    o.champ = (rounds[R - 1] && rounds[R - 1][0] && rounds[R - 1][0].w) || '';
+    return o;
+  }
+  function slot(n, m, lm) {
+    if (!n) return '<div class="tb-slot tbd"><i class="tb-av" aria-hidden="true">?</i><span class="tb-n">À déterminer</span></div>';
+    var st = m.bye ? ' win' : m.w ? (m.w === n ? ' win' : ' lose') : '';
+    return '<div class="tb-slot' + st + (lm && n.toLowerCase() === lm ? ' me' : '') + '">' + av(n) + '<span class="tb-n">' + esc(n) + '</span>' +
+      (m.bye ? '' : st === ' win' ? '<b class="tb-res" title="Victoire">V</b>' : st === ' lose' ? '<b class="tb-res" title="Défaite">D</b>' : '') + '</div>';
+  }
+  /** Arbre en grille : un match du tour r occupe 2^r lignes, les traits de liaison sont dessinés en CSS. */
+  function bracketHtml(t, me, info) {
+    var rounds = t.bracket, R = rounds.length, M0 = rounds[0].length, lm = (me || '').toLowerCase(), h = '';
+    rounds.forEach(function (col, r) {
+      var span = Math.pow(2, r), real = col.filter(function (m) { return !m.bye; }).length;
+      h += '<div class="tb-rh" style="grid-column:' + (r + 1) + '">' + roundName(r, R) + '<small>' + real + ' match' + (real > 1 ? 's' : '') + '</small></div>';
+      col.forEach(function (m, i) {
+        var st = m.bye ? 'bye' : m.w ? 'done' : (m.a && m.b) ? 'ready' : 'wait';
+        var nx = info.next && info.next.r === r && info.next.i === i;
+        h += '<div class="tb-cell ' + (i % 2 ? 'odd' : 'even') + (r ? ' in' : '') + (r === R - 1 ? ' final' : '') + (m.w ? ' won' : '') + (m.a && m.b || m.bye ? ' fed' : '') + '" style="grid-column:' + (r + 1) + ';grid-row:' + (2 + i * span) + ' / span ' + span + '">' +
+          (m.bye ? '<div class="tb-match bye" title="Pas d’adversaire au premier tour : qualifié d’office">' + slot(m.a, m, lm).replace('</div>', '<small class="tb-bye">exempté</small></div>') + '</div></div>' :
+          '<div class="tb-match ' + st + (nx ? ' next' : '') + '"><div class="tb-mh"><span>Match ' + info.nums[r][i] + '</span><em>' +
+          (nx ? 'Prochain match' : st === 'done' ? 'Terminé' : st === 'ready' ? 'À jouer' : 'En attente') + '</em></div>' + slot(m.a, m, lm) + slot(m.b, m, lm) + '</div></div>');
+      });
+    });
+    h += '<div class="tb-rh" style="grid-column:' + (R + 1) + '">Vainqueur<small>&nbsp;</small></div>' +
+      '<div class="tb-cell champ" style="grid-column:' + (R + 1) + ';grid-row:2 / span ' + M0 + '"><div class="tb-champ' + (info.champ ? ' on' : '') + '">' + TROPHY +
+      (info.champ ? av(info.champ) + '<strong>' + esc(info.champ) + '</strong><span>Champion du tournoi</span>' : '<strong>?</strong><span>Finale à venir</span>') + '</div></div>';
+    return '<div class="tb-scroll" data-tid="' + esc(t.id) + '"><div class="tb-grid" style="--cols:' + (R + 1) + ';--rows:' + M0 + '" role="group" aria-label="Arbre du tournoi ' + esc(t.name) + '">' + h + '</div></div>';
+  }
+  /** Message en tête de l'arbre : vainqueur, ton prochain match, ton élimination, ou le prochain match. */
+  function callout(info, me) {
+    var R = info.R;
+    function vs(x) { return '<span class="tb-vs">' + av(x.m.a) + esc(x.m.a) + '<i>contre</i>' + av(x.m.b) + esc(x.m.b) + '</span>'; }
+    if (info.champ) return '<div class="tb-call gold">' + TROPHY + '<div><small>Tournoi terminé</small><b>' + esc(info.champ) + '</b> remporte le tournoi !</div></div>';
+    var out = '';
+    if (info.mine) out += '<div class="tb-call me"><div><small>Ton prochain match · ' + roundName(info.mine.r, R) + '</small>' + vs(info.mine) + '</div></div>';
+    else if (info.out && me) out += '<div class="tb-call"><div><small>Ton parcours</small>Tu es éliminé·e. Merci d’avoir joué, place au spectacle !</div></div>';
+    if (info.next && (!info.mine || info.next.m !== info.mine.m)) out += '<div class="tb-call"><div><small>Prochain match · ' + roundName(info.next.r, R) + '</small>' + vs(info.next) + '</div></div>';
+    return out ? '<div class="tb-calls">' + out + '</div>' : '';
+  }
   function tournaments(list) {
     var page = document.querySelector('#view-tournament .tourn-page');
     if (!page) return;
@@ -195,9 +263,13 @@
     var stat = document.querySelector('.home-stat[onclick*="view-tournament"]');
     if (stat) { var num = stat.querySelector('strong, .num, b, span'); if (num && /^\d+$/.test(num.textContent.trim())) num.textContent = list.length; }
     if (!list.length) { page.innerHTML = '<div class="tourn-empty"><p>Aucun tournoi en cours pour le moment.</p><p style="margin-top:10px;font-size:0.8rem;">L’organisateur en créera depuis le panneau d’administration.</p></div>'; return; }
+    var scroll = {};                                             // garde la position de défilement de chaque arbre
+    [].forEach.call(page.querySelectorAll('.tb-scroll[data-tid]'), function (el) { scroll[el.dataset.tid] = el.scrollLeft; });
+    var focus = page.dataset.focus || '';
     page.innerHTML = '<div class="al-tourns">' + list.map(function (t) {
       var mine = me && t.players.some(function (p) { return p.toLowerCase() === me.toLowerCase(); });
       var full = t.max > 0 && t.players.length >= t.max;
+      var info = t.bracket && t.bracket.length && t.bracket[0].length ? bkInfo(t.bracket, me) : null;
       var form = '';
       if (t.status === 'open' && isStatic) {
         form = full ? '<p class="al-t-full">Complet</p>' : '<p class="vt-muted">Inscriptions auprès de l’organisateur' + (t.max ? ' (' + (t.max - t.players.length) + ' place' + (t.max - t.players.length > 1 ? 's' : '') + ' restante' + (t.max - t.players.length > 1 ? 's' : '') + ')' : '') + '.</p>';
@@ -207,43 +279,45 @@
           : full ? '<p class="al-t-full">Complet</p>'
             : '<form class="al-t-row" data-reg="' + esc(t.id) + '">' + (me ? '<span class="vt-muted">Pseudo : <strong>' + esc(me) + '</strong></span>' : '') + '<button class="vt-btn">' + (me ? 'M’inscrire' : 'Choisir mon pseudo et m’inscrire') + '</button></form>';
       }
-      return '<article class="al-t vt-card' + (t.bracket ? ' al-t-wide' : '') + '"><header class="vt-card-head"><h3>' + esc(t.name) + '</h3><span class="vt-pill ' + (t.status === 'open' ? 'open' : 'closed') + '">' + esc(ST[t.status] || t.status) + '</span></header><div class="vt-card-body">' +
-        '<div class="al-t-meta">' + (t.game_name ? '<span>🎮 ' + (t.game ? '<a href="fiches/' + esc(t.game) + '.html">' + esc(t.game_name) + '</a>' : esc(t.game_name)) + '</span>' : '') +
-        (t.date ? '<span>🗓 ' + esc(fmtDate(t.date)) + '</span>' : '') + (t.format ? '<span>⚔ ' + esc(t.format) + '</span>' : '') +
-        '<span>👥 ' + t.players.length + (t.max ? ' / ' + t.max : '') + ' inscrit' + (t.players.length > 1 ? 's' : '') + '</span></div>' +
-        (t.winner ? '<p class="al-t-win">🏆 Vainqueur : <strong>' + esc(t.winner) + '</strong></p>' : '') +
-        (t.bracket ? bracketHtml(t.bracket, me) : '') +
-        (t.description ? '<p class="vt-muted" style="white-space:pre-line">' + esc(t.description) + '</p>' : '') +
-        (t.players.length ? '<div class="vt-people">' + t.players.map(function (p) { return '<span class="vt-person' + (me && p.toLowerCase() === me.toLowerCase() ? ' me' : '') + '"><i>' + esc(p.charAt(0).toUpperCase()) + '</i>' + esc(p) + '</span>'; }).join('') + '</div>' : '') +
+      var bg = gameBg(t.game);
+      var chips = (t.date ? '<span class="tb-chip">🗓 ' + esc(fmtDate(t.date)) + '</span>' : '') + (t.format ? '<span class="tb-chip">⚔ ' + esc(t.format) + '</span>' : '') +
+        '<span class="tb-chip">👥 ' + t.players.length + (t.max ? ' / ' + t.max : '') + ' inscrit' + (t.players.length > 1 ? 's' : '') + '</span>' +
+        (t.winner && !info ? '<span class="tb-chip gold">🏆 ' + esc(t.winner) + '</span>' : '');
+      var prog = info ? '<div class="tb-prog"><div class="tb-prog-t"><span>' + (info.champ ? 'Tournoi terminé' : info.next ? 'Phase en cours : <b>' + roundName(info.next.r, info.R) + '</b>' : 'En attente des résultats') + '</span><span><b>' + info.played + '</b> / ' + info.total + ' matchs joués</span></div>' +
+        '<div class="tb-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + info.total + '" aria-valuenow="' + info.played + '"><i style="width:' + Math.round(100 * info.played / Math.max(1, info.total)) + '%"></i></div></div>' : '';
+      var people = t.players.length ? '<div class="vt-people">' + t.players.map(function (p) { return '<span class="vt-person' + (me && p.toLowerCase() === me.toLowerCase() ? ' me' : '') + '"><i>' + esc(p.charAt(0).toUpperCase()) + '</i>' + esc(p) + '</span>'; }).join('') + '</div>' : '';
+      return '<article class="al-t vt-card tb' + (info ? ' al-t-wide' : '') + (focus === t.id ? ' focus' : '') + '" data-t="' + esc(t.id) + '">' +
+        '<div class="tb-hero' + (bg ? ' has-bg' : '') + '"' + (bg ? ' style="--tb-img:url(\'' + esc(bg) + '\')"' : '') + '><div class="tb-hero-in"><div class="tb-hero-l">' +
+        '<p class="tb-eyebrow">Tournoi' + (t.game_name ? ' · ' + (t.game ? '<a href="fiches/' + esc(t.game) + '.html">' + esc(t.game_name) + '</a>' : esc(t.game_name)) : '') + '</p>' +
+        '<h3>' + esc(t.name) + '</h3><div class="tb-chips">' + chips + '</div></div><div class="tb-hero-r"><span class="tb-status s-' + esc(t.status) + '">' + esc(ST[t.status] || t.status) + '</span>' +
+        (info ? '<button type="button" class="tb-full" data-tfull="' + esc(t.id) + '" title="Afficher l’arbre en plein écran (TV, vidéoprojecteur)">' + FULL + '<span>' + (document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran') + '</span></button>' : '') + '</div></div>' + prog + '</div>' +
+        '<div class="vt-card-body tb-body">' +
+        (info ? callout(info, me) + bracketHtml(t, me, info) : '') +
+        (t.description ? '<p class="vt-muted tb-desc">' + esc(t.description) + '</p>' : '') +
+        (info ? (people ? '<details class="tb-people"><summary>Inscrits (' + t.players.length + ')</summary>' + people + '</details>' : '') : people) +
         form + '<p class="al-t-msg vt-muted" data-msg="' + esc(t.id) + '"></p></div></article>';
     }).join('') + '</div>';
+    [].forEach.call(page.querySelectorAll('.tb-scroll[data-tid]'), function (el) {
+      if (el.scrollWidth <= el.clientWidth) return;
+      if (el.dataset.tid in scroll) { el.style.scrollBehavior = 'auto'; el.scrollLeft = scroll[el.dataset.tid]; el.style.scrollBehavior = ''; return; }
+      var nx = el.querySelector('.tb-match.next');                // première fois : le prochain match est visible
+      if (nx) { var c = nx.parentNode; if (c.offsetLeft + c.offsetWidth > el.clientWidth) el.scrollLeft = c.offsetLeft - 24; }
+    });
   }
-  /* arbre du tournoi (élimination directe), en lecture : les résultats sont saisis par l'organisateur */
-  function roundName(r, R) { var l = R - r; return l === 1 ? 'Finale' : l === 2 ? 'Demi-finales' : l === 3 ? 'Quarts de finale' : l === 4 ? 'Huitièmes de finale' : 'Tour ' + (r + 1); }
-  function bracketHtml(rounds, me) {
-    var R = rounds.length, lm = (me || '').toLowerCase(), next = null, mineNext = null;
-    rounds.forEach(function (col, r) { col.forEach(function (m) {
-      if (m.bye || m.w || !m.a || !m.b) return;
-      if (!next) next = { m: m, r: r };
-      if (!mineNext && lm && (m.a.toLowerCase() === lm || m.b.toLowerCase() === lm)) mineNext = { m: m, r: r };
-    }); });
-    function p(n, m, cls) {
-      if (!n) return '<div class="bk-p tbd">à déterminer</div>';
-      var st = m.w ? (m.w === n ? ' win' : ' lose') : '';
-      return '<div class="bk-p' + st + (cls || '') + (lm && n.toLowerCase() === lm ? ' me' : '') + '">' + esc(n) + (st === ' win' ? ' <span aria-label="gagnant">✓</span>' : '') + '</div>';
-    }
-    var cols = rounds.map(function (col, r) {
-      return '<div class="bk-col"><h4>' + roundName(r, R) + '</h4><div class="bk-ms">' + col.map(function (m) {
-        if (m.bye) return '<div class="bk-m done">' + p(m.a, { w: m.a }) + '<div class="bk-p bye">qualifié d’office</div></div>';
-        var live = next && next.m === m;
-        return '<div class="bk-m' + (m.w ? ' done' : '') + (live ? ' live' : '') + '">' + p(m.a, m) + p(m.b, m) + '</div>';
-      }).join('') + '</div></div>';
-    }).join('');
-    var champ = rounds[R - 1] && rounds[R - 1][0] && rounds[R - 1][0].w;
-    var info = champ ? '' : (mineNext ? '<p class="bk-next me">🎮 Ton prochain match (' + roundName(mineNext.r, R).toLowerCase() + ') : <b>' + esc(mineNext.m.a) + '</b> contre <b>' + esc(mineNext.m.b) + '</b></p>' : '') +
-      (next && next !== mineNext && (!mineNext || next.m !== mineNext.m) ? '<p class="bk-next">⏭ Prochain match (' + roundName(next.r, R).toLowerCase() + ') : <b>' + esc(next.m.a) + '</b> contre <b>' + esc(next.m.b) + '</b></p>' : '');
-    return '<div class="al-bk">' + info + '<div class="bk" role="group" aria-label="Arbre du tournoi">' + cols + '</div></div>';
-  }
+  /* plein écran : l'arbre d'un tournoi seul, pour la TV ou le vidéoprojecteur (reste en plein écran pendant les mises à jour) */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-tfull]'); if (!b) return;
+    var page = document.querySelector('#view-tournament .tourn-page'); if (!page) return;
+    if (document.fullscreenElement) { document.exitFullscreen(); return; }
+    page.dataset.focus = b.dataset.tfull;
+    [].forEach.call(page.querySelectorAll('.al-t'), function (a) { a.classList.toggle('focus', a.dataset.t === b.dataset.tfull); });
+    if (page.requestFullscreen) page.requestFullscreen().catch(function () { delete page.dataset.focus; });
+  });
+  document.addEventListener('fullscreenchange', function () {
+    var page = document.querySelector('#view-tournament .tourn-page');
+    if (page && document.fullscreenElement !== page) { delete page.dataset.focus; [].forEach.call(page.querySelectorAll('.al-t.focus'), function (a) { a.classList.remove('focus'); }); }
+    [].forEach.call(document.querySelectorAll('.tb-full span'), function (s) { s.textContent = document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran'; });
+  });
   document.addEventListener('submit', function (e) {
     var f = e.target.closest('form[data-reg]'); if (!f) return;
     e.preventDefault();

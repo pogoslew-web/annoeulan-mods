@@ -124,9 +124,8 @@ try {
             if ($action === 'unregister') {
                 if ($t['status'] !== 'open') return 'Les inscriptions sont fermées : demande à l’organisateur.';
                 if ($idx === null) return 'Ce pseudo n’est pas inscrit.';
-                // seul l'appareil qui a inscrit ce pseudo peut le désinscrire (l'orga le peut depuis le panneau)
-                $by = $t['players'][$idx]['by'] ?? '';
-                if ($by !== '' && $by !== al_voter()) return 'Seul l’appareil qui a inscrit ce pseudo peut le désinscrire : demande à l’organisateur.';
+                // le nom vient du pseudo protégé de l'appareil (vérifié par le serveur) : seul son propriétaire peut le désinscrire,
+                // depuis n'importe quel PC (l'orga le peut aussi depuis le panneau)
                 array_splice($t['players'], $idx, 1);
                 return '';
             }

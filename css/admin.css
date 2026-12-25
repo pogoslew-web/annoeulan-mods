@@ -106,18 +106,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--cyan);bo
 .pl-tools{gap:10px;margin-bottom:6px}.pl-tools select{width:auto}
 .warn-text{color:#fbbf24}
 
-/* arbre de tournoi */
-.bk{display:flex;gap:22px;overflow-x:auto;padding:6px 2px 14px;margin:8px 0 12px}
-.bk-col{display:flex;flex-direction:column;gap:8px;min-width:190px}
-.bk-ms{flex:1;display:flex;flex-direction:column;justify-content:space-around;gap:12px}
-.bk-col h4{margin:0 0 2px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted,#9aa3b5)}
-.bk-m{border:1px solid var(--line,#252c3a);border-radius:8px;overflow:hidden;background:rgba(255,255,255,.02)}
-.bk-m.done{border-color:rgba(122,162,255,.4)}
-.bk-f{margin:0}
-.bk-p{display:block;width:100%;text-align:left;padding:8px 10px;font:inherit;font-size:14px;color:inherit;background:none;border:0;border-bottom:1px solid var(--line,#252c3a)}
-.bk-m>.bk-p:last-child,.bk-m>.bk-f:last-child .bk-p{border-bottom:0}
-.bk-p.pick{cursor:pointer}.bk-p.pick:hover{background:rgba(122,162,255,.15)}
-.bk-p.win{font-weight:700;color:#7aa2ff}.bk-p.lose{opacity:.45;text-decoration:line-through}
-.bk-p.tbd,.bk-p.bye{color:var(--muted,#9aa3b5);font-style:italic;font-size:13px}
-.bk-undo{display:block;width:100%;padding:3px 10px;border:0;background:none;color:var(--muted,#9aa3b5);font-size:11px;text-align:right;cursor:pointer}
-.bk-undo:hover{color:#f87171}
+
+/* tournois : carte de suppression à part, tournoi ouvert mis en évidence dans la liste */
+.card.danger-zone{border-color:rgba(248,113,113,.35)}
+.card.danger-zone h2{color:#fca5a5}
+.item.current{border-color:var(--accent,#7aa2ff);box-shadow:inset 3px 0 0 var(--accent,#7aa2ff)}

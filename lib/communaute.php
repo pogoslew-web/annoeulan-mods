@@ -12,6 +12,7 @@
 const AL_RESERVED = ['orga', 'organisation', 'organisateur', 'admin', 'administrateur', 'administration', 'annoeulan', 'annoeu',
     'systeme', 'serveur', 'server', 'moderateur', 'moderation', 'modo', 'bot', 'annoeubot', 'staff', 'root'];
 const AL_CHAT_KEEP = 600;          // messages gardés (tous salons)
+const AL_CHAT_HOURS = 24;          // un message disparaît du chat après 24 h : chaque LAN repart d'un chat vide
 const AL_CHAT_MAX = 500;           // caractères par message
 const AL_EDIT_SECONDS = 900;       // modification / suppression de son message pendant 15 min
 const AL_UPLOAD_MAX = 104857600;   // 100 Mo par fichier
@@ -317,17 +318,22 @@ function al_chat_defaults(&$d) {
             ['id' => 'joueurs', 'name' => 'Cherche joueurs', 'desc' => 'Monter une partie, trouver une équipe', 'org' => false],
             ['id' => 'annonces', 'name' => 'Annonces', 'desc' => 'Messages de l’organisation', 'org' => true],
         ]];
-    // messages de l'ancien chat (avant les salons) : rangés dans « Général »
-    foreach ($d['messages'] as &$m) {
-        if (!isset($m['ch'])) { $m['ch'] = 'general'; $m['dev'] = !empty($m['org']) ? 'org' : (string)($m['by'] ?? ''); unset($m['by']); }
-        $m['id'] = (int)$m['id']; $m['text'] = (string)($m['text'] ?? '');
-    }
-    unset($m, $d['presence'], $d['blocked']);
+}
+/** Retire les messages de plus de AL_CHAT_HOURS heures (et l'épingle d'un message retiré). Vrai si quelque chose a changé. */
+function al_chat_prune(&$d) {
+    $limit = time() - AL_CHAT_HOURS * 3600; $n = count($d['messages']);
+    if (!$n || (int)($d['messages'][0]['at'] ?? 0) >= $limit) return false;       // messages rangés du plus ancien au plus récent
+    $d['messages'] = array_values(array_filter($d['messages'], function ($m) use ($limit) { return (int)($m['at'] ?? 0) >= $limit; }));
+    if ($d['pinned'] && !in_array((int)$d['pinned'], array_map(function ($m) { return (int)$m['id']; }, $d['messages']), true)) $d['pinned'] = 0;
+    return count($d['messages']) !== $n;
 }
 function al_chat_data($reset = false) {
     static $c = null;
     if ($reset) { $c = null; return []; }
-    if ($c === null) { $c = al_read('chat'); al_chat_defaults($c); }
+    if ($c === null) {
+        $c = al_read('chat'); al_chat_defaults($c);
+        if (al_chat_prune($c)) { al_chat_update(function () { return true; }); $c = al_read('chat'); al_chat_defaults($c); }   // vieux messages : effacés pour de bon, les clients se mettent à jour
+    }
     return $c;
 }
 function al_chat_rev_file() { return al_data_dir() . '/chat.rev'; }
@@ -337,6 +343,7 @@ function al_chat_update(callable $fn) {
     $rev = 0;
     $r = al_update('chat', function (&$d) use ($fn, &$rev) {
         al_chat_defaults($d);
+        al_chat_prune($d);                                     // les vieux messages partent à chaque écriture
         $res = $fn($d);
         if ($res !== false) { $d['rev']++; }
         $rev = $d['rev'];

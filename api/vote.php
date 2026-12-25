@@ -68,7 +68,9 @@ $action = $_POST['action'] ?? $_GET['action'] ?? 'state';
 $cid    = clean_id($_POST['cid'] ?? $_GET['cid'] ?? '');
 // Pseudo du site (api/pseudo.php) : l'identifiant et le nom viennent du serveur, pas du navigateur
 $me = ($AL && function_exists('al_me')) ? al_me() : null;
-if ($me && $me['dev'] !== '') $cid = $me['dev'];
+// En LAN, l'identifiant vient TOUJOURS du serveur (appareil reconnu) : un « cid » envoyé par le navigateur est ignoré,
+// sinon il suffirait d'en changer pour voter plusieurs fois.
+if ($AL) $cid = ($me && $me['dev'] !== '') ? $me['dev'] : null;
 if ($AL && !al_is_lan_ip(al_client_ip())) out(['ok' => false, 'error' => 'Disponible uniquement sur le réseau de la LAN'], 403);
 if ($me && $me['banned'] && $action !== 'state') out(['ok' => false, 'error' => al_write_block(false)], 403);
 $changed = false;
@@ -79,12 +81,18 @@ foreach ($state['players'] as $id => $p) {
 }
 $name_of = function ($id) use (&$state) { return $state['players'][$id]['name'] ?? 'Quelqu’un'; };
 
-if ($action !== 'state' && !$cid) out(['ok' => false, 'error' => 'Identifiant manquant'], 400);
+if ($action !== 'state' && !$cid) out(['ok' => false, 'error' => $AL ? 'Appareil non reconnu : recharge la page.' : 'Identifiant manquant'], 400);
 $admin_only = $AL && !empty(al_site()['settings']['vote_admin_only']);
 $is_admin = $AL && al_is_admin();
 if ($admin_only && !$is_admin && in_array($action, ['start_vote', 'close_vote', 'reset', 'draw'], true)) {
     flock($fp, LOCK_UN); fclose($fp);
     out(['ok' => false, 'error' => 'Réservé à l’organisateur : connecte-toi au panneau d’administration sur cet appareil.'], 403);
+}
+
+// voter, lancer, clore ou tirer au sort : pseudo protégé obligatoire (l'organisateur connecté au panneau peut toujours)
+if ($AL && $me && in_array($action, ['vote', 'start_vote', 'close_vote', 'draw', 'reset'], true) && !$is_admin) {
+    $blk = al_write_block();
+    if ($blk !== '') { flock($fp, LOCK_UN); fclose($fp); out(['ok' => false, 'error' => $blk, 'need_pseudo' => true], 403); }
 }
 
 switch ($action) {

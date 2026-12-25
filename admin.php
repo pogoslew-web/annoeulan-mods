@@ -355,7 +355,7 @@ try {
             $wins = []; $newT = [];
             foreach (al_site()['tournaments'] as $t) {
                 if (($t['winner'] ?? '') === '' || in_array($t['id'], $tids, true)) continue;
-                $wins[] = ['name' => $t['name'], 'game' => $t['game_name'] ?? '' ?: ($catalog[$t['game']]['name'] ?? (string)$t['game']), 'winner' => $t['winner'], 'players' => count((array)$t['players'])];
+                $wins[] = ['name' => $t['name'], 'game' => ($t['game_name'] ?? '') ?: ($catalog[$t['game']]['name'] ?? (string)$t['game']), 'winner' => $t['winner'], 'players' => count((array)$t['players'])];
                 $newT[] = $t['id'];
             }
             $vote = null; $s = $vs['session'];
@@ -691,7 +691,7 @@ case 'chat':
     $here = al_presence_list()['online'];
     $chn = []; foreach ($chat['channels'] as $c) $chn[$c['id']] = $c['name'];
     $opts = ''; foreach ($chn as $k => $v) $opts .= '<option value="' . h($k) . '"' . ($k === 'annonces' ? ' selected' : '') . '>' . h($v) . '</option>';
-    $body .= '<section class="card"><h2>Chat de la LAN</h2><p class="muted">Le chat est accessible à tous les joueurs du réseau de la LAN : bouton « Chat » en bas à droite du site, ou page <code>chat.html</code> (fenêtre à superposer au jeu). Il n’existe pas sur le site en ligne. Modération complète (exclusions, renommage, salons, mots filtrés, mode lent, commentaires, fichiers) : <a href="/lan-admin/#moderation">panneau du serveur</a>.</p><p>'
+    $body .= '<section class="card"><h2>Chat de la LAN</h2><p class="muted">Le chat est accessible à tous les joueurs du réseau de la LAN : bouton « Chat » en bas à droite du site, ou page <code>chat.html</code> (fenêtre à superposer au jeu). Il n’existe pas sur le site en ligne. Les messages disparaissent tout seuls après 24 h : chaque LAN repart d’un chat vide (« Clôturer la LAN » le garde avant dans un fichier texte). Modération complète (exclusions, renommage, salons, mots filtrés, mode lent, commentaires, fichiers) : <a href="/lan-admin/#moderation">panneau du serveur</a>.</p><p>'
         . ($chat['on'] ? '<span class="pill open">Ouvert</span>' : '<span class="pill closed">Fermé</span>') . ' ' . count($here) . ' joueur' . (count($here) > 1 ? 's' : '') . ' sur le chat'
         . ($here ? ' : ' . h(implode(', ', $here)) : '') . ($chat['slow'] ? ' · mode lent ' . (int)$chat['slow'] . ' s' : '') . '</p><div class="row">'
         . $form('chat_toggle', '<input type="hidden" name="on" value="' . ($chat['on'] ? '' : '1') . '"><button class="btn ' . ($chat['on'] ? 'ghost' : '') . '">' . ($chat['on'] ? 'Fermer le chat' : 'Ouvrir le chat') . '</button>')
@@ -718,6 +718,17 @@ case 'tournaments':
     $e = $edit ?: ['id' => '', 'name' => '', 'game' => '', 'game_name' => '', 'date' => '', 'format' => '', 'description' => '', 'max' => 0, 'status' => 'open', 'hidden' => false, 'players' => [], 'winner' => ''];
     $gopts = ['' => '— Autre jeu (préciser) —'];
     foreach ($catalog as $id => $c) if ($c['cat'] === 'lan') $gopts[$id] = $c['name'];
+    // liste triée : en cours, inscriptions ouvertes, fermées, terminés
+    $rankT = ['running' => 0, 'open' => 1, 'closed' => 2, 'done' => 3];
+    $sorted = $site['tournaments'];
+    usort($sorted, function ($a, $b) use ($rankT) { return [$rankT[$a['status']] ?? 9, $a['date'] ?: '9'] <=> [$rankT[$b['status']] ?? 9, $b['date'] ?: '9']; });
+    $listHtml = '<section class="card"><h2>Tous les tournois (' . count($sorted) . ')</h2>';
+    if (!$sorted) $listHtml .= '<p class="muted">Aucun tournoi. Le site affiche « Aucun tournoi en cours ».</p>';
+    foreach ($sorted as $t) $listHtml .= '<article class="item' . ($edit && $t['id'] === $edit['id'] ? ' current' : '') . '"><div><span class="pill ' . h($t['status']) . '">' . h($TSTATUS[$t['status']] ?? $t['status']) . '</span>' . (!empty($t['hidden']) ? ' <span class="pill">Masqué</span>' : '') . '<h3>' . h($t['name']) . '</h3><p class="muted">'
+        . h(trim(($t['game_name'] ?: '') . ($t['date'] ? ' · ' . date('d/m H:i', strtotime($t['date'])) : '') . ' · ' . count($t['players']) . ' inscrit(s)' . ($t['winner'] ? ' · 🏆 ' . $t['winner'] : ''), ' ·')) . '</p></div>'
+        . '<div class="actions"><a class="btn ghost small" href="' . self_url(['p' => 'tournaments', 'edit' => $t['id']]) . '">Gérer</a></div></article>';
+    $listHtml .= '</section>';
+    if (!$edit) $body .= $listHtml;
     $body .= '<section class="card"><h2>' . ($edit ? 'Tournoi : ' . h($e['name']) : 'Créer un tournoi') . '</h2>' . $form('tour_save',
         '<input type="hidden" name="id" value="' . h($e['id']) . '"><label>Nom<input name="name" maxlength="80" required value="' . h($e['name']) . '" placeholder="Ex. : Coupe Worms du samedi"></label>'
         . '<div class="row"><label class="grow">Jeu<select name="game">' . opts($gopts, $e['game']) . '</select></label><label class="grow">Autre jeu<input name="game_free" maxlength="60" value="' . h($e['game'] === '' ? $e['game_name'] : '') . '"></label></div>'
@@ -727,14 +738,14 @@ case 'tournaments':
         . '<div class="row"><label class="grow">Statut<select name="status">' . opts($TSTATUS, $e['status']) . '</select></label><label class="check"><input type="checkbox" name="hidden" value="1"' . (!empty($e['hidden']) ? ' checked' : '') . '> Masquer sur le site</label></div>'
         . '<div class="row"><button class="btn">' . ($edit ? 'Enregistrer' : 'Créer le tournoi') . '</button>' . ($edit ? '<a class="btn ghost" href="' . self_url(['p' => 'tournaments']) . '">Fermer</a>' : '') . '</div>');
     if ($edit) {
-        $body .= '<h3>Inscrits (' . count($e['players']) . ($e['max'] ? ' / ' . (int)$e['max'] : '') . ')</h3>';
+        $body .= '</section><section class="card" id="inscrits"><h2>Inscrits (' . count($e['players']) . ($e['max'] ? ' / ' . (int)$e['max'] : '') . ')</h2>';
         $body .= $e['players'] ? '<div class="chips">' . implode('', array_map(function ($p) use ($form, $e) {
             return '<span class="chip">' . h($p['name']) . $form('tour_player_remove', '<input type="hidden" name="id" value="' . h($e['id']) . '"><input type="hidden" name="player" value="' . h($p['name']) . '"><button class="x" aria-label="Retirer ' . h($p['name']) . '">×</button>', ' class="inline"') . '</span>';
         }, $e['players'])) . '</div>' : '<p class="muted">Aucun inscrit pour l’instant. Les joueurs s’inscrivent depuis l’onglet Tournois du site.</p>';
         $body .= $form('tour_player_add', '<input type="hidden" name="id" value="' . h($e['id']) . '"><div class="row"><input class="grow" name="player" maxlength="24" placeholder="Pseudo à inscrire" required><button class="btn ghost">Inscrire</button></div>');
         // ---- arbre du tournoi ----
         $hid = '<input type="hidden" name="id" value="' . h($e['id']) . '">';
-        $body .= '<h3 id="arbre">Arbre du tournoi</h3>';
+        $body .= '</section><section class="card" id="arbre"><h2>Arbre du tournoi</h2>';
         if (empty($e['bracket'])) {
             $body .= '<p class="muted">Quand les inscriptions sont finies, « Générer les matchs » tire au sort les duels parmi les inscrits (élimination directe). '
                 . 'Ensuite, clique sur le gagnant de chaque match : il passe au tour suivant, et le gagnant de la finale devient le vainqueur du tournoi. Le site affiche l’arbre en direct.</p>'
@@ -746,38 +757,18 @@ case 'tournaments':
             $inP = array_map(function ($p) { return $p['name']; }, $e['players']);
             $diff = array_merge(array_diff($inP, $inB), array_diff($inB, $inP));
             if ($diff) $body .= '<p class="flash err">Les inscrits ont changé depuis le tirage (' . h(implode(', ', $diff)) . ') : regénère les matchs si ces joueurs doivent jouer.</p>';
-            $body .= '<p class="muted small">Clique sur le nom du gagnant de chaque match. « annuler » efface un résultat (les tours suivants se recalculent).</p><div class="bk">';
-            foreach ($rounds as $r => $col) {
-                $body .= '<div class="bk-col"><h4>' . h(al_bracket_round_name($r, $R)) . '</h4><div class="bk-ms">';
-                foreach ($col as $i => $m) {
-                    $body .= '<div class="bk-m' . ($m['w'] !== '' ? ' done' : '') . '">';
-                    if (!empty($m['bye'])) { $body .= '<div class="bk-p win">' . h($m['a']) . '</div><div class="bk-p bye">qualifié d’office</div></div>'; continue; }
-                    foreach (['a', 'b'] as $sd) {
-                        $nm = $m[$sd]; $cls = $m['w'] === '' ? '' : ($m['w'] === $nm ? ' win' : ' lose');
-                        if ($nm === '') { $body .= '<div class="bk-p tbd">à déterminer</div>'; continue; }
-                        $body .= ($m['a'] !== '' && $m['b'] !== '' && $m['w'] === '')
-                            ? $form('tour_bracket_win', $hid . '<input type="hidden" name="r" value="' . $r . '"><input type="hidden" name="i" value="' . $i . '"><input type="hidden" name="w" value="' . $sd . '"><button class="bk-p pick" title="' . h($nm) . ' gagne ce match">' . h($nm) . '</button>', ' class="bk-f"')
-                            : '<div class="bk-p' . $cls . '">' . h($nm) . ($cls === ' win' ? ' ✓' : '') . '</div>';
-                    }
-                    if ($m['w'] !== '') $body .= $form('tour_bracket_win', $hid . '<input type="hidden" name="r" value="' . $r . '"><input type="hidden" name="i" value="' . $i . '"><input type="hidden" name="w" value=""><button class="bk-undo">annuler</button>', ' class="bk-f"');
-                    $body .= '</div>';
-                }
-                $body .= '</div></div>';
-            }
-            $body .= '</div><div class="row">' . $form('tour_bracket_make', $hid . '<button class="btn ghost small">Refaire le tirage</button>', $confirm('Refaire le tirage au sort ? Tous les résultats de l’arbre seront effacés.'))
+            $body .= '<p class="muted small">Clique sur le nom du gagnant de chaque match : il passe au tour suivant. « Annuler » efface un résultat (les tours suivants se recalculent). Le site affiche le même arbre, mis à jour toutes les 8 s.</p>';
+            $body .= bracket_admin($e, $form);
+            $body .= '<div class="row">' . $form('tour_bracket_make', $hid . '<button class="btn ghost small">Refaire le tirage</button>', $confirm('Refaire le tirage au sort ? Tous les résultats de l’arbre seront effacés.'))
                 . $form('tour_bracket_reset', $hid . '<button class="btn ghost small danger">Supprimer l’arbre</button>', $confirm('Supprimer l’arbre de ce tournoi ? Les inscriptions sont gardées.')) . '</div>';
         }
         $wopts = ['' => '— Pas encore de vainqueur —'];
         foreach ($e['players'] as $p) $wopts[$p['name']] = $p['name'];
-        $body .= '<h3>Vainqueur</h3>' . (!empty($e['bracket']) ? '<p class="muted small">Rempli automatiquement par la finale de l’arbre ; tu peux aussi le choisir à la main.</p>' : '') . $form('tour_winner', '<input type="hidden" name="id" value="' . h($e['id']) . '"><div class="row"><select class="grow" name="player">' . opts($wopts, $e['winner']) . '</select><button class="btn ghost">Valider</button></div>');
-        $body .= $form('tour_delete', '<input type="hidden" name="id" value="' . h($e['id']) . '"><button class="btn danger">Supprimer ce tournoi</button>', $confirm('Supprimer définitivement ce tournoi et ses inscriptions ?'));
+        $body .= '</section><section class="card"><h2>Vainqueur</h2>' . (!empty($e['bracket']) ? '<p class="muted small">Rempli automatiquement par la finale de l’arbre ; tu peux aussi le choisir à la main.</p>' : '') . $form('tour_winner', '<input type="hidden" name="id" value="' . h($e['id']) . '"><div class="row"><select class="grow" name="player">' . opts($wopts, $e['winner']) . '</select><button class="btn ghost">Valider</button></div>');
+        $body .= '</section><section class="card danger-zone"><h2>Supprimer le tournoi</h2><p class="muted">Efface le tournoi, ses inscriptions et son arbre. Le bilan d’une LAN déjà clôturée n’est pas touché.</p>' . $form('tour_delete', '<input type="hidden" name="id" value="' . h($e['id']) . '"><button class="btn danger">Supprimer ce tournoi</button>', $confirm('Supprimer définitivement ce tournoi et ses inscriptions ?'));
     }
-    $body .= '</section><section class="card"><h2>Tous les tournois</h2>';
-    if (!$site['tournaments']) $body .= '<p class="muted">Aucun tournoi. Le site affiche « Aucun tournoi en cours ».</p>';
-    foreach ($site['tournaments'] as $t) $body .= '<article class="item"><div><span class="pill ' . h($t['status']) . '">' . h($TSTATUS[$t['status']] ?? $t['status']) . '</span>' . (!empty($t['hidden']) ? ' <span class="pill">Masqué</span>' : '') . '<h3>' . h($t['name']) . '</h3><p class="muted">'
-        . h(trim(($t['game_name'] ?: '') . ($t['date'] ? ' · ' . date('d/m H:i', strtotime($t['date'])) : '') . ' · ' . count($t['players']) . ' inscrit(s)' . ($t['winner'] ? ' · 🏆 ' . $t['winner'] : ''), ' ·')) . '</p></div>'
-        . '<div class="actions"><a class="btn ghost small" href="' . self_url(['p' => 'tournaments', 'edit' => $t['id']]) . '">Gérer</a></div></article>';
     $body .= '</section>';
+    if ($edit) $body .= $listHtml;
     break;
 
 case 'vote':
@@ -894,6 +885,55 @@ page_shell($NAV[$page], '<header class="top"><a class="brand" href="' . self_url
     . $form('logout', '<button class="btn ghost small">Déconnexion</button>') . '</div></header><nav class="tabs">' . $nav . '</nav><main class="wrap"><h1>' . h($NAV[$page]) . '</h1><p class="lead">' . h($DESC[$page]) . '</p>' . flash() . $body . '</main>');
 
 /* ---------- gabarit ---------- */
+/** Arbre du tournoi dans l'administration : même rendu que le site (css/bracket.css), un clic sur un joueur le désigne gagnant. */
+function bracket_admin(array $t, callable $form) {
+    $rounds = $t['bracket']['rounds']; $R = count($rounds); $M0 = count($rounds[0]);
+    $hid = '<input type="hidden" name="id" value="' . h($t['id']) . '">';
+    $hue = function ($n) { $x = 0; $n = mb_strtolower($n); foreach (preg_split('//u', $n, -1, PREG_SPLIT_NO_EMPTY) as $c) $x = ($x * 31 + mb_ord($c)) % 360; return $x; };
+    $av = function ($n) use ($hue) { return '<i class="tb-av" style="--h:' . $hue($n) . '" aria-hidden="true">' . h(mb_strtoupper(mb_substr($n, 0, 1))) . '</i>'; };
+    $num = 0; $nums = []; $next = null; $played = 0; $total = 0;
+    foreach ($rounds as $r => $col) foreach ($col as $i => $m) {
+        if (!empty($m['bye'])) continue;
+        $nums[$r][$i] = ++$num; $total++;
+        if ($m['w'] !== '') $played++; elseif ($m['a'] !== '' && $m['b'] !== '' && !$next) $next = [$r, $i];
+    }
+    $champ = (string)($rounds[$R - 1][0]['w'] ?? '');
+    $h = '';
+    foreach ($rounds as $r => $col) {
+        $span = 2 ** $r; $real = count(array_filter($col, function ($m) { return empty($m['bye']); }));
+        $h .= '<div class="tb-rh" style="grid-column:' . ($r + 1) . '">' . h(al_bracket_round_name($r, $R)) . '<small>' . $real . ' match' . ($real > 1 ? 's' : '') . '</small></div>';
+        foreach ($col as $i => $m) {
+            $bye = !empty($m['bye']);
+            $st = $bye ? 'bye' : ($m['w'] !== '' ? 'done' : ($m['a'] !== '' && $m['b'] !== '' ? 'ready' : 'wait'));
+            $isNext = $next === [$r, $i];
+            $pos = '<input type="hidden" name="r" value="' . $r . '"><input type="hidden" name="i" value="' . $i . '">';
+            $head = '<div class="tb-mh"><span>' . ($bye ? 'Exempté' : 'Match ' . $nums[$r][$i]) . '</span>'
+                . ($st === 'done' ? $form('tour_bracket_win', $hid . $pos . '<input type="hidden" name="w" value=""><button class="tb-undo" title="Effacer ce résultat">Annuler</button>', ' class="tb-f"')
+                    : '<em>' . ($isNext ? 'Prochain match' : ($st === 'ready' ? 'À jouer' : ($st === 'wait' ? 'En attente' : 'Qualifié d’office'))) . '</em>') . '</div>';
+            if ($bye) {
+                $h .= '<div class="tb-cell ' . ($i % 2 ? 'odd' : 'even') . ($r ? ' in' : '') . ($r === $R - 1 ? ' final' : '') . ' won fed" style="grid-column:' . ($r + 1) . ';grid-row:' . (2 + $i * $span) . ' / span ' . $span . '">'
+                    . '<div class="tb-match bye" title="Pas d’adversaire au premier tour : qualifié d’office"><div class="tb-slot win">' . $av((string)$m['a']) . '<span class="tb-n">' . h($m['a']) . '</span><small class="tb-bye">exempté</small></div></div></div>';
+                continue;
+            }
+            $slots = '';
+            foreach (['a', 'b'] as $sd) {
+                $n = (string)$m[$sd];
+                if ($bye && $sd === 'b') { $slots .= '<div class="tb-slot bye"><i class="tb-av" aria-hidden="true">–</i><span class="tb-n">Pas d’adversaire</span></div>'; continue; }
+                if ($n === '') { $slots .= '<div class="tb-slot tbd"><i class="tb-av" aria-hidden="true">?</i><span class="tb-n">À déterminer</span></div>'; continue; }
+                if ($st === 'ready') { $slots .= $form('tour_bracket_win', $hid . $pos . '<input type="hidden" name="w" value="' . $sd . '"><button class="tb-slot pick" title="' . h($n) . ' gagne ce match">' . $av($n) . '<span class="tb-n">' . h($n) . '</span></button>', ' class="tb-f"'); continue; }
+                $cls = $bye ? ' win' : ($m['w'] === '' ? '' : ($m['w'] === $n ? ' win' : ' lose'));
+                $slots .= '<div class="tb-slot' . $cls . '">' . $av($n) . '<span class="tb-n">' . h($n) . '</span>' . (!$bye && $cls === ' win' ? '<b class="tb-res">V</b>' : ($cls === ' lose' ? '<b class="tb-res">D</b>' : '')) . '</div>';
+            }
+            $h .= '<div class="tb-cell ' . ($i % 2 ? 'odd' : 'even') . ($r ? ' in' : '') . ($r === $R - 1 ? ' final' : '') . ($m['w'] !== '' ? ' won' : '') . (($m['a'] !== '' && $m['b'] !== '') || $bye ? ' fed' : '')
+                . '" style="grid-column:' . ($r + 1) . ';grid-row:' . (2 + $i * $span) . ' / span ' . $span . '"><div class="tb-match ' . $st . ($isNext ? ' next' : '') . '">' . $head . $slots . '</div></div>';
+        }
+    }
+    $trophy = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a4 4 0 0 1-4 4M7 5H4v2a4 4 0 0 0 4 4"/></svg>';
+    $h .= '<div class="tb-rh" style="grid-column:' . ($R + 1) . '">Vainqueur<small>&nbsp;</small></div><div class="tb-cell champ" style="grid-column:' . ($R + 1) . ';grid-row:2 / span ' . $M0 . '"><div class="tb-champ' . ($champ !== '' ? ' on' : '') . '">' . $trophy
+        . ($champ !== '' ? $av($champ) . '<strong>' . h($champ) . '</strong><span>Champion du tournoi</span>' : '<strong>?</strong><span>Finale à venir</span>') . '</div></div>';
+    return '<div class="tb tb-admin"><p class="muted small"><b>' . $played . '</b> / ' . $total . ' matchs joués' . ($next ? ' · prochain : <b>' . h($rounds[$next[0]][$next[1]]['a']) . '</b> contre <b>' . h($rounds[$next[0]][$next[1]]['b']) . '</b> (' . h(mb_strtolower(al_bracket_round_name($next[0], $R))) . ')' : '') . '</p>'
+        . '<div class="tb-scroll"><div class="tb-grid" style="--cols:' . ($R + 1) . ';--rows:' . $M0 . '">' . $h . '</div></div></div>';
+}
 function opts($list, $sel) {
     $o = '';
     foreach ($list as $k => $v) $o .= '<option value="' . h($k) . '"' . ((string)$k === (string)$sel ? ' selected' : '') . '>' . h($v) . '</option>';
@@ -918,5 +958,5 @@ function flash() {
 }
 function page_shell($title, $content) {
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex">'
-        . '<meta name="theme-color" content="#0b0e14"><title>' . h($title) . ' — Administration Annoeu\'LAN</title><link rel="stylesheet" href="css/admin.css?v=12"><link rel="stylesheet" href="css/admin-dev.css?v=12"><script src="js/theme-dev.js?v=10"></script></head><body>' . $content . '</body></html>';
+        . '<meta name="theme-color" content="#0b0e14"><title>' . h($title) . ' — Administration Annoeu\'LAN</title><link rel="stylesheet" href="css/admin.css?v=13"><link rel="stylesheet" href="css/admin-dev.css?v=13"><link rel="stylesheet" href="css/bracket.css?v=1"><script src="js/theme-dev.js?v=10"></script></head><body>' . $content . '</body></html>';
 }

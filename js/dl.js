@@ -39,7 +39,10 @@
     else a.insertAdjacentElement('afterend', p);
   }
   function offline() {
-    if (!unavailable) {
+    if (a.hasAttribute('data-web')) {
+      a.onclick = function () { alert('Ce jeu se joue dans le navigateur pendant la LAN : ouvre le site de la LAN.'); return false; };
+      a.title = 'Se joue dans le navigateur, pendant la LAN'; a.textContent = 'Disponible pendant la LAN';
+    } else if (!unavailable) {
       a.removeAttribute('onclick');
       a.onclick = function () { alert('Le téléchargement se fait pendant la LAN, sur le réseau du serveur : ouvre cette fiche depuis le site de la LAN.'); return false; };
       a.title = 'Le téléchargement se fait depuis le serveur, pendant la LAN';
@@ -54,7 +57,13 @@
     .then(function (d) {
       if (!d || d.api !== 'annoeulan-jeux') throw new Error('nojson');
       a.removeAttribute('onclick');
-      if (d.found) {
+      if ('web' in d) {                             // se joue dans le navigateur : jamais de téléchargement
+        a.className = 'download' + (d.web ? '' : ' disabled'); a.removeAttribute('download');
+        a.href = d.web ? '../../teeworlds/' : '#'; a.onclick = d.web ? null : function () { return false; };
+        if (d.web) { a.target = '_blank'; a.rel = 'noopener'; }
+        a.title = d.web ? 'Jouer dans le navigateur, sans rien installer' : 'Pas encore installé sur le PC serveur';
+        a.textContent = d.web ? 'Jouer dans le navigateur' : 'Absent du serveur';
+      } else if (d.found) {
         if (unavailable) {                          // annoncé « indisponible » mais présent sur le serveur
           var l = document.createElement('a'); l.innerHTML = a.innerHTML; a.parentNode.replaceChild(l, a); a = l;
           var n = a.parentNode.querySelector('.notice'); if (n) n.hidden = true;

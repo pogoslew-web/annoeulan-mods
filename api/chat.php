@@ -51,8 +51,8 @@ function chat_state($ch, $extra = []) {
 
 /* ---------- liste des jeux (formulaire « Qui joue ? ») ---------- */
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' && !empty($_GET['games'])) {
-    $files = al_available_files(); $games = [];
-    foreach (al_catalog() as $g) $games[] = ['id' => $g['id'], 'name' => $g['name'], 'here' => isset($files[$g['id']])];
+    $files = al_available_files(); $web = al_web_games(); $games = [];
+    foreach (al_catalog() as $g) $games[] = ['id' => $g['id'], 'name' => $g['name'], 'here' => isset($files[$g['id']]) || !empty($web[$g['id']])];
     usort($games, function ($a, $b) { return [!$a['here'], al_lower($a['name'])] <=> [!$b['here'], al_lower($b['name'])]; });
     al_json(['ok' => true, 'api' => 'annoeulan-chat-games', 'games' => $games]);
 }

@@ -28,6 +28,12 @@ type shared struct {
 	Size int64  `json:"size"`
 	Game string `json:"game,omitempty"`
 	How  string `json:"how,omitempty"`
+	Kept bool   `json:"kept,omitempty"` // pas proposé aux joueurs
+}
+
+// Teeworlds se joue dans le navigateur : ses programmes ne sont jamais proposés aux joueurs.
+func webOnly(name, game string) bool {
+	return strings.HasPrefix(game, "teeworlds") || strings.HasPrefix(strings.ToLower(name), "teeworlds")
 }
 
 // Prep : préparation des serveurs à partir des zips, un par un.
@@ -223,14 +229,22 @@ func (a *App) shareList() []shared {
 				break
 			}
 		}
+		if s.Kept = webOnly(n, s.Game); s.Kept {
+			s.How = "Pas proposé aux joueurs : Teeworlds se joue dans le navigateur"
+		}
 		out = append(out, s)
 	}
 	return out
 }
 
+// playerFiles : ce que les joueurs peuvent télécharger.
+func (a *App) playerFiles() []shared {
+	return slices.DeleteFunc(a.shareList(), func(s shared) bool { return s.Kept })
+}
+
 func (a *App) serveShare(w http.ResponseWriter, r *http.Request) {
 	n := r.PathValue("name")
-	if !slices.ContainsFunc(a.shareList(), func(s shared) bool { return s.Name == n }) {
+	if !slices.ContainsFunc(a.playerFiles(), func(s shared) bool { return s.Name == n }) {
 		http.Error(w, "Ce fichier n'est plus proposé", 404)
 		return
 	}

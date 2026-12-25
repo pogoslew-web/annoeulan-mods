@@ -421,7 +421,7 @@ func (a *App) views(adminView bool) []serverView {
 }
 
 func (a *App) publicState(r *http.Request) any {
-	m := map[string]any{"files": a.shareList(), "site": a.defaultSite(), "servers": a.views(false), "local": isLocal(r), "admin": a.session(r), "ready": a.hasCode(), "now": time.Now().Unix()}
+	m := map[string]any{"files": a.playerFiles(), "site": a.defaultSite(), "servers": a.views(false), "local": isLocal(r), "admin": a.session(r), "ready": a.hasCode(), "now": time.Now().Unix()}
 	a.store.read(func(c *Config) { m["title"], m["message"] = c.Title, c.Message })
 	return m
 }

@@ -99,6 +99,7 @@
   /* ---------- état des jeux ---------- */
   var badgeSvg = {};
   ['sb-upcoming', 'sb-bug'].forEach(function (c) { var b = document.querySelector('.' + c + ' svg'); badgeSvg[c] = b ? b.outerHTML : ''; });
+  var playSvg = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/></svg>';
   var dlSvg = (function () { var b = document.querySelector('.btn-download svg'); return b ? b.outerHTML : ''; })();
   var original = new WeakMap();
   function games(over) {
@@ -145,12 +146,25 @@
     return 'util-' + n.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   };
   var fmtSize = function (b) { return b >= 1073741824 ? (b / 1073741824).toFixed(1).replace('.0', '') + ' Go' : Math.max(1, Math.round(b / 1048576)) + ' Mo'; };
-  function files(found, over) {
+  /* jeu qui se joue dans le navigateur (Teeworlds) : « Jouer », jamais de téléchargement */
+  function webGame(card, dl, on) {
+    var k = on ? 'y0' : 'n';
+    if (card.dataset.alFile === k && dl.dataset.alFile === k) return;
+    card.dataset.alFile = dl.dataset.alFile = k;
+    dl.removeAttribute('download'); dl.removeAttribute('onclick');
+    dl.className = 'btn btn-download' + (on ? '' : ' disabled');
+    dl.setAttribute('href', on ? '../teeworlds/' : '#');
+    if (on) { dl.target = '_blank'; dl.rel = 'noopener'; } else { dl.removeAttribute('target'); dl.setAttribute('onclick', 'return false;'); }
+    dl.title = on ? 'Jouer dans le navigateur, sans rien installer' : 'Pas encore installé sur le PC serveur';
+    dl.innerHTML = playSvg + (on ? ' Jouer' : ' Absent du serveur');
+  }
+  function files(found, over, web) {
     if (!found || typeof found !== 'object') return;
     [].forEach.call(document.querySelectorAll('.game-card'), function (card) {
       var dl = card.querySelector('.btn-download'); if (!dl) return;
       var id = gameId(card), o = over && over[id], size = found[id];
       if (o && (o.status === 'soon' || o.status === 'off' || o.status === 'hidden')) { dl.setAttribute('data-al-file', 'admin'); return; }   // choix de l'organisateur
+      if (id in web) return webGame(card, dl, web[id]);
       var k = size ? 'y' + size : 'n';
       if (card.dataset.alFile === k && dl.dataset.alFile === k) return;
       card.dataset.alFile = dl.dataset.alFile = k;
@@ -186,6 +200,7 @@
       dl.setAttribute('href', '#');
       dl.setAttribute('onclick', "alert('Le téléchargement se fait pendant la LAN, sur le réseau du serveur : ouvre le site de la LAN.');return false;");
       dl.title = 'Le téléchargement se fait depuis le serveur, pendant la LAN';
+      if (dl.closest('[data-web]')) { dl.title = 'Se joue dans le navigateur, pendant la LAN'; dl.setAttribute('onclick', "alert('Ce jeu se joue dans le navigateur pendant la LAN : ouvre le site de la LAN.');return false;"); }
       dl.innerHTML = dlSvg + ' Disponible pendant la LAN';
     });
     document.documentElement.classList.remove('al-check');
@@ -568,12 +583,12 @@
       games(d.games);
       if (d.settings && d.settings.server_ip) [].forEach.call(document.querySelectorAll('.srv-ip'), function (e) { e.textContent = d.settings.server_ip; });
     }
-    var tw = document.getElementById('nav-teeworlds'); if (tw) tw.hidden = !d.teeworlds;   // seulement si Teeworlds web est sur le PC serveur
+    var tw = document.getElementById('nav-teeworlds'); if (tw) tw.hidden = !(d.web && d.web['lan-teeworlds-2007']);   // seulement si Teeworlds web est sur le PC serveur
     // le reste (téléchargements, tournois, suggestions, vote) : seulement si quelque chose a changé
-    var all = JSON.stringify([d.files, d.games, d.tournaments, d.suggestions, d.comments, isStatic]);
+    var all = JSON.stringify([d.files, d.web, d.games, d.tournaments, d.suggestions, d.comments, isStatic]);
     if (all === lastAll) return;
     lastAll = all;
-    files(d.files, d.games);
+    files(d.files, d.games, d.web || {});
     tournaments(d.tournaments || []);
     if (SG) SG.update(Array.isArray(d.suggestions) ? d.suggestions : null, isStatic ? 'readonly' : 'lan');
     document.dispatchEvent(new CustomEvent('annoeulan:site', { detail: d }));

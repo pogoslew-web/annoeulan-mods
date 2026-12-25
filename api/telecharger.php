@@ -15,11 +15,14 @@ if (!al_is_lan_ip(al_client_ip())) al_json(['ok' => false, 'error' => 'Télécha
 $id = (string)($_GET['jeu'] ?? '');
 if (!preg_match('/^[a-z0-9][a-z0-9._-]{0,120}$/', $id)) al_json(['ok' => false, 'error' => 'Jeu inconnu.'], 400);
 $f = al_game_file($id);
+$web = al_web_games();   // joué dans le navigateur : pas de téléchargement
 
 if (isset($_GET['info'])) {
-    al_json(['ok' => true, 'api' => 'annoeulan-jeux', 'found' => (bool)$f, 'size' => $f ? $f['size'] : 0, 'name' => $f ? $f['name'] : '', 'speed' => al_dl_speed()]);
+    al_json(['ok' => true, 'api' => 'annoeulan-jeux', 'found' => (bool)$f, 'size' => $f ? $f['size'] : 0, 'name' => $f ? $f['name'] : '', 'speed' => al_dl_speed()]
+        + (isset($web[$id]) ? ['web' => $web[$id]] : []));
 }
 
+if (!empty($web[$id])) { header('Location: ../../teeworlds/', true, 302); exit; }
 if (!$f) {
     http_response_code(404);
     header('Content-Type: text/html; charset=utf-8');

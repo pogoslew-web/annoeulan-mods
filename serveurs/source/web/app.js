@@ -147,7 +147,7 @@ const addrOf = s => s.ip ? s.ip + (s.port ? ':' + s.port : '') : '';
 function address(s) { const a = addrOf(s); return a && el('div.addr.num', {}, el('span', {}, a), el('button.btn.mini', { 'data-k': 'copy', onclick: () => copy(a) }, 'Copier')); }
 const playWeb = s => s.web && el('a.btn.main', { 'data-k': 'play', href: `http://${location.hostname}:${s.port}/`, target: '_blank', rel: 'noopener' }, 'Jouer');
 const fileUrl = n => '/telecharger/' + encodeURIComponent(n);
-const fileList = l => el('ul.list', {}, l.map(f => el('li', {}, el('div.grow', { style: 'overflow-wrap:anywhere' }, el('b', {}, f.name), el('div.small.muted', {}, bytes(f.size) + (f.how ? '. ' + f.how : ''))), el('a.btn.mini', { href: fileUrl(f.name), download: f.name }, 'Télécharger'))));
+const fileList = l => el('ul.list', {}, l.map(f => el('li', {}, el('div.grow', { style: 'overflow-wrap:anywhere' }, el('b', {}, f.name), el('div.small.muted', {}, bytes(f.size) + (f.how ? '. ' + f.how : ''))), !f.kept && el('a.btn.mini', { href: fileUrl(f.name), download: f.name }, 'Télécharger'))));
 function publicCard(s) {
   const f = S.files.find(x => x.game === s.game);
   return el('article.card', {}, art(s), el('div.in', {}, el('h3', {}, s.name), facts(s), s.known ? playersLine(s) : null, s.list && el('div.small.muted', {}, s.list.join(', ')), address(s),

@@ -48,6 +48,7 @@ Ils voient les parties ouvertes, leur adresse et les fichiers à télécharger.
 FICHIERS POUR LES JOUEURS
 Tout fichier posé dans le dossier « telechargements » est proposé aux joueurs.
 Les zips qui restent ailleurs ne le sont pas.
+Teeworlds n'est jamais proposé en téléchargement : il se joue dans le navigateur.
 Jeux payants : chaque joueur doit avoir le sien.
 
 PANNEAU LAN DU SITE

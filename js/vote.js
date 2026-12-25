@@ -341,11 +341,11 @@
 
   // jeux réellement présents sur le serveur (détection du panneau) : le vote et le tirage ne proposent qu'eux par défaut
   document.addEventListener('annoeulan:site', function (e) {
-    var d = e.detail || {}, f = d.files, over = d.games || {};
+    var d = e.detail || {}, f = d.files, over = d.games || {}, web = d.web || {};
     if (!f || typeof f !== 'object') return;
     var changed = false;
     GAMES.forEach(function (g) {
-      var st = over[g.id] && over[g.id].status, av = !!f[g.id] && st !== 'soon' && st !== 'off' && st !== 'hidden';
+      var st = over[g.id] && over[g.id].status, av = !!(f[g.id] || web[g.id]) && st !== 'soon' && st !== 'off' && st !== 'hidden';
       if (g.available !== av) { g.available = av; changed = true; }
     });
     if (changed) render();

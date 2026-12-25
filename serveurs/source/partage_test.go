@@ -227,3 +227,22 @@ func TestJoinSite(t *testing.T) {
 		t.Error(l)
 	}
 }
+
+// Teeworlds se joue dans le navigateur : aucun de ses zips n'est proposé aux joueurs.
+func TestTeeworldsKept(t *testing.T) {
+	a := testApp(t)
+	dir := t.TempDir()
+	a.store.edit(func(c *Config) error { c.Share = dir; return nil })
+	for _, n := range []string{"Teeworlds-AnnoeuLan-windows.zip", "autre.zip"} {
+		os.WriteFile(filepath.Join(dir, n), []byte("x"), 0o644)
+	}
+	if l := a.playerFiles(); len(l) != 1 || l[0].Name != "autre.zip" || len(a.shareList()) != 2 {
+		t.Fatal(l)
+	}
+	h := a.routes()
+	for n, want := range map[string]int{"Teeworlds-AnnoeuLan-windows.zip": 404, "autre.zip": 200} {
+		if c, _, _ := do(h, call{method: "GET", path: "/telecharger/" + n, ip: "192.168.0.10"}); c != want {
+			t.Error(n, c)
+		}
+	}
+}

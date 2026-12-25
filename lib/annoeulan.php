@@ -503,7 +503,14 @@ function al_dl_start($t, $ip) {
     return $ok ? al_dl_take($n) : null;
 }
 
+/** Jeux qui se jouent dans le navigateur : jamais proposés au téléchargement, bouton « Jouer » à la place.
+ * id de la fiche => true si le jeu est installé sur ce PC. */
+function al_web_games() {
+    return ['lan-teeworlds-2007' => is_file(dirname(AL_ROOT) . '/teeworlds/index.php')];
+}
+
 function al_game_file($id) {
+    if (isset(al_web_games()[$id])) return null;
     $e = al_files_index()[$id] ?? null;
     if (!is_array($e) || empty($e['path'])) return null;
     $p = (string)$e['path'];

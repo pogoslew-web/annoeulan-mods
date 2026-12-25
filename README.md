@@ -121,6 +121,8 @@ Le bouton « Télécharger » n'est actif que si le jeu a été **trouvé sur le
 
 Il ouvre `/teeworlds/`, le jeu dans le navigateur ouvert par le panneau. Il n'apparaît que si Teeworlds web est installé sur le PC serveur (`www/teeworlds`), jamais sur le site en ligne.
 
+Teeworlds se joue seulement dans le navigateur : la carte et la fiche affichent « Jouer », et aucun zip Teeworlds n'est proposé aux joueurs, ni par le site (`al_web_games()` dans `lib/annoeulan.php`), ni par le panneau (`webOnly()` dans `serveurs/source/partage.go`).
+
 **Teeworlds web** : Panneau LAN > Serveurs de jeux > carte « Teeworlds » > Démarrer. Le panneau ouvre lui-même la page du jeu (`serveurs/source/twweb.go`, `pont.go`), les joueurs n'installent rien. Le jeu est dans le dossier `serveurs/teeworlds-web/`, fabriqué par le dépôt `teeworlds-annoeulan-version-web` (`telechargement/Teeworlds-Web-PanneauLAN.zip`) et absent de ce dépôt : décompresse ce zip dans `serveurs/` avant de lancer `installer-wamp.bat`. Sans lui, tout le reste marche comme avant.
 
 ## Panneau d'administration (LAN uniquement)

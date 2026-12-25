@@ -1,6 +1,6 @@
 # Annoeulan
 
-Tout le nécessaire pour une LAN **sans aucune connexion internet** : le site des joueurs, le panneau du serveur et les serveurs de jeux. Un seul dépôt, un seul installateur (`installer-wamp.bat`).
+Tout le nécessaire pour une LAN **sans aucune connexion internet** : le site des joueurs, le panneau du serveur et les serveurs de jeux. Un seul dépôt, trois archives indépendantes fabriquées par `serveurs/source/archives.sh` : **Teeworlds-Web**, **Panneau-LAN** et **Site-AnnoeuLan-Mods**. Chacune marche seule ; présentes sur le même PC, elles se trouvent toutes seules. Le même `installer-wamp.bat` n'installe que ce qui est à côté de lui.
 
 | Dossier | Rôle | Installé dans |
 |---|---|---|
@@ -100,6 +100,8 @@ Tout passe par un bloc `# >>> lan-admin` en tête des `.htaccess` : Apache le re
 
 ### Téléchargement des jeux (détection sur les disques)
 
+Sans le Panneau LAN, le site fait la même recherche lui-même (`api/analyse.php`, administration > *Jeux*). Le code commun est dans `disques.php`, le même fichier dans `lan-admin/` et dans `lib/`.
+
 Le bouton « Télécharger » n'est actif que si le jeu a été **trouvé sur le PC serveur** ; sinon il affiche « Absent du serveur ».
 - Dans le panneau **http://localhost/lan-admin/** > onglet *Jeux* : coche les disques à parcourir (C:, D:…), ajoute éventuellement des dossiers, puis **Analyser les disques**.
 - Chaque jeu est reconnu par le nom d'archive attendu (fiche), sa taille exacte ou son nom (ex. `Halo 2.rar`, `Age.of.Empires.II.HD.v5.8.zip`). Les dossiers Windows, Program Files et WAMP sont ignorés.
@@ -127,9 +129,9 @@ Teeworlds se joue seulement dans le navigateur : la carte et la fiche affichent 
 
 **Adresse et ports** : les joueurs ouvrent `http://<adresse du serveur>/teeworlds`, à ne pas confondre avec l'adresse seule, qui est celle du site. Chaque partie prend un port entre 8304 et 8310 ; un ancien serveur réglé sur un autre port est déplacé tout seul au démarrage.
 
-**Pseudo** : demandé une fois, au choix des jeux, puis donné tout seul aux jeux du navigateur (`js/core.js`, `serveurs/lien-teeworlds/index.php`). C'est la seule chose gardée dans le navigateur du joueur.
+**Pseudo** : demandé une fois, au choix des jeux, puis donné tout seul aux jeux du navigateur (`js/core.js`, `serveurs/source/lien/index.php`). C'est la seule chose gardée dans le navigateur du joueur.
 
-**Teeworlds web** : Panneau LAN > Serveurs de jeux > carte « Teeworlds » > Démarrer. Le panneau ouvre lui-même la page du jeu (`serveurs/source/twweb.go`, `pont.go`), les joueurs n'installent rien. Le jeu est dans le dossier `serveurs/teeworlds-web/`, fabriqué par le dépôt `teeworlds-annoeulan-version-web` (`telechargement/Teeworlds-Web-PanneauLAN.zip`) et absent de ce dépôt : décompresse ce zip dans `serveurs/` avant de lancer `installer-wamp.bat`. Sans lui, tout le reste marche comme avant.
+**Teeworlds web** : Panneau LAN > Serveurs de jeux > carte « Teeworlds » > Démarrer. Le panneau ouvre lui-même la page du jeu (`serveurs/source/twweb.go`, `pont.go`), les joueurs n'installent rien. Le jeu vient de `Teeworlds-Web.zip` (dépôt `teeworlds-annoeulan-version-web`), décompressé n'importe où sur le PC : le panneau le trouve tout seul. Il est absent de ce dépôt. Cette archive a aussi son propre programme, « Teeworlds Web.exe » : le même code, réduit à ce seul jeu (`-X main.edition=teeworlds`), sans WAMP ni panneau. Sans WAMP, il sert lui-même `http://<adresse>/teeworlds` (`lien.go`). Sans Teeworlds, tout le reste marche.
 
 ## Panneau d'administration (LAN uniquement)
 

@@ -1,7 +1,8 @@
 ﻿<#
   Annoeu'LAN — installation dans WampServer (lancé par installer-wamp.bat, en administrateur).
-  Un seul lancement installe ou met à jour TOUT : ce site, le panneau du serveur et le programme des serveurs de jeux.
-  Aucun autre site de www n'est touché. Aucun accès internet n'est utilisé.
+  Le même script sert aux deux archives, et n'installe que ce qui est à côté de lui :
+    Site-AnnoeuLan-Mods : le site.   Panneau-LAN : le panneau (lan-admin) et le programme des serveurs de jeux.
+  Aucune n'a besoin de l'autre. Aucun autre site de www n'est touché. Aucun accès internet n'est utilisé.
   1. copie le site dans www\<dossier> (les données de data\ déjà présentes sont conservées)
   2. ouvre Apache aux autres appareils du réseau (Require local -> Require all granted, avec sauvegarde)
   3. autorise le port 80 dans le pare-feu Windows (réseaux privés)
@@ -28,27 +29,50 @@ function Fin($code) {
   exit $code
 }
 
+# WampServer, ou qu'il soit : son service Windows d'abord, puis chaque disque (a la racine ou dans un dossier)
+function Trouver-Wamp {
+  try {
+    foreach ($s in @(Get-CimInstance Win32_Service -Filter "Name LIKE 'wampapache%'" -ErrorAction Stop)) {
+      if ("$($s.PathName)" -match '^"?(.+?)\\bin\\apache\\') { $d = $Matches[1]; if (Test-Path -LiteralPath (Join-Path $d 'www')) { return $d } }
+    }
+  } catch {}
+  $disques = @(Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue | Where-Object { $_.Name.Length -eq 1 -and -not $_.DisplayRoot } | Sort-Object Name | ForEach-Object { $_.Root })
+  foreach ($r in $disques) { foreach ($n in 'wamp64', 'wamp') { $d = Join-Path $r $n; if (Test-Path -LiteralPath (Join-Path $d 'www')) { return $d } } }
+  foreach ($r in $disques) {
+    foreach ($x in @(Get-ChildItem -LiteralPath $r -Directory -ErrorAction SilentlyContinue)) {
+      foreach ($n in 'wamp64', 'wamp') { $d = Join-Path $x.FullName $n; if (Test-Path -LiteralPath (Join-Path $d 'www') -ErrorAction SilentlyContinue) { return $d } }
+    }
+  }
+  return ''
+}
+
 Write-Host ''
 Write-Host '  ======================================================' -ForegroundColor Magenta
-Write-Host "    Annoeu'LAN - installation dans WampServer" -ForegroundColor Magenta
+Write-Host "    Annoeu'LAN - installation sur le PC serveur" -ForegroundColor Magenta
 Write-Host '  ======================================================' -ForegroundColor Magenta
 
 try {
   # ---------- 1. WampServer ----------
   Etape 'Recherche de WampServer'
-  if (-not $Wamp) {
-    foreach ($d in 'C:\wamp64', 'C:\wamp', 'D:\wamp64', 'D:\wamp', 'E:\wamp64', 'E:\wamp') {
-      if (Test-Path (Join-Path $d 'www')) { $Wamp = $d; break }
+  $aSite = Test-Path -LiteralPath (Join-Path $Site 'api\chat.php')
+  $aPanneau = Test-Path -LiteralPath (Join-Path $Site 'lan-admin\index.php')
+  $aServeurs = Test-Path -LiteralPath (Join-Path $Site 'serveurs\Serveurs AnnoeuLan.exe')
+  if (-not ($aSite -or $aPanneau -or $aServeurs)) { throw 'Rien a installer ici : decompresse toute l''archive (clic droit > Extraire tout), puis relance installer-wamp.bat.' }
+  if (-not $Wamp -and -not $Simulation) { $Wamp = Trouver-Wamp }
+  $aWamp = $Wamp -and (Test-Path -LiteralPath (Join-Path $Wamp 'www'))
+  if ($aWamp) { Ok "WampServer trouve : $Wamp" }
+  else {
+    Alerte 'WampServer est introuvable sur les disques de ce PC.'
+    if (-not $aServeurs) {
+      Info "Installe WampServer sur ce PC (son programme d'installation peut venir d'une cle USB),"
+      Info "lance-le une fois (icone verte), puis relance installer-wamp.bat."
+      Fin 1
     }
+    Info 'Les serveurs de jeux n''en ont pas besoin : ils sont installes sans lui.'
+    Info 'La gestion des sites (lan-admin) s''ajoutera si tu installes WampServer puis relances ce fichier.'
+    $Wamp = ''; $aSite = $false; $aPanneau = $false
   }
-  if (-not $Wamp -or -not (Test-Path (Join-Path $Wamp 'www'))) {
-    Alerte 'WampServer est introuvable (C:\wamp64 ou C:\wamp).'
-    Info "Installe WampServer sur ce PC (son programme d'installation peut venir d'une cle USB),"
-    Info "lance-le une fois (icone verte), puis relance installer-wamp.bat."
-    Fin 1
-  }
-  Ok "WampServer trouve : $Wamp"
-  $www = Join-Path $Wamp 'www'
+  $www = if ($aWamp) { Join-Path $Wamp 'www' } else { '' }
 
   # ---------- 2. site a installer ----------
   function Lire-Version($dir) {
@@ -60,7 +84,7 @@ try {
     return $v
   }
   $vSite = Lire-Version $Site
-  $sources = @([pscustomobject]@{ Src = $Site; Dossier = $(if ($Dossier) { $Dossier } elseif ($vSite.dossier) { $vSite.dossier } else { Split-Path -Leaf $Site }); V = $vSite })
+  $sources = @(); if ($aSite) { $sources = @([pscustomobject]@{ Src = $Site; Dossier = $(if ($Dossier) { $Dossier } elseif ($vSite.dossier) { $vSite.dossier } else { Split-Path -Leaf $Site }); V = $vSite }) }
   # anciens fichiers deplaces (css/, js/, api/) ou retires : supprimes de l'installation, les donnees restent
   $obsoletes = @('admin.js', 'chat.php', 'site.php', 'vote.php', 'telecharger.php', 'content.js', 'chat.js', 'dl.js', 'vote.js', 'mobile-nav.js', 'theme-dev.js',
     'content.css', 'chat.css', 'vote.css', 'mobile-nav.css', 'admin.css', 'theme-dev.css', 'admin-dev.css')
@@ -105,8 +129,8 @@ try {
   }
 
   # ---------- 2b. panneau du serveur ----------
-  $srcPanel = Join-Path $Site 'lan-admin'
-  $avantPanel = (Lire-Version (Join-Path $www 'lan-admin')).version
+  $srcPanel = if ($aPanneau) { Join-Path $Site 'lan-admin' } else { '' }
+  $avantPanel = if ($aPanneau) { (Lire-Version (Join-Path $www 'lan-admin')).version } else { '' }
   # jamais de retour en arriere : un panneau deja installe plus recent (venant de l autre depot) est garde tel quel
   $plusRecent = $false
   if ($srcPanel -and $avantPanel) { try { $plusRecent = [version]$avantPanel -gt [version](Lire-Version $srcPanel).version } catch {} }
@@ -147,9 +171,13 @@ try {
   # ---------- 2c. serveurs de jeux : a cote de www, pour que ses reglages ne soient jamais servis par Apache ----------
   $exeNom = 'Serveurs AnnoeuLan.exe'
   $srcServ = Join-Path $Site 'serveurs'
-  $destServ = Join-Path $Wamp 'serveurs-annoeulan'
+  # deja installe quelque part : on met a jour au meme endroit (reglages et jeux telecharges gardes)
+  $seul = Join-Path $(if ($env:SystemDrive) { $env:SystemDrive + '\' } else { [IO.Path]::GetTempPath() }) 'serveurs-annoeulan'
+  $destServ = if ($aWamp) { Join-Path $Wamp 'serveurs-annoeulan' } else { $seul }
+  if ($aWamp -and -not (Test-Path -LiteralPath (Join-Path $destServ $exeNom)) -and (Test-Path -LiteralPath (Join-Path $seul $exeNom)) -and -not $Simulation) { $destServ = $seul }
   $exeServ = Join-Path $destServ $exeNom
-  if (Test-Path -LiteralPath (Join-Path $srcServ $exeNom)) {
+  $relancer = $false
+  if ($aServeurs) {
     Etape "Serveurs de jeux ($destServ)"
     New-Item -ItemType Directory -Force -Path $destServ | Out-Null
     $avantServ = Lire-Version $destServ; $neufServ = Lire-Version $srcServ
@@ -166,27 +194,16 @@ try {
       $relancer = Test-Path -LiteralPath $ancien
     }
     foreach ($f in 'LISEZ-MOI.txt', 'AJOUTER-UN-JEU.txt', 'LICENCES.txt', 'VERSION') { Copy-Item -LiteralPath (Join-Path $srcServ $f) -Destination $destServ -Force }
-    # Teeworlds web : le jeu dans le navigateur, ouvert par le panneau (le dossier n'est pas dans tous les zips)
-    $srcTw = Join-Path $srcServ 'teeworlds-web'
-    $destTw = Join-Path $destServ 'teeworlds-web'
-    if (Test-Path -LiteralPath (Join-Path $srcTw 'page\index.html')) {
-      $enJeu = @(Get-Process -Name 'teeworlds_partie', 'Teeworlds-Web' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and (Split-Path -Parent $_.Path) -eq $destTw })
-      if ($enJeu.Count) { Alerte 'Une partie de Teeworlds web est en cours : elle n''est pas mise a jour. Arrete-la, puis relance cet installateur.' }
-      else {
-        New-Item -ItemType Directory -Force -Path $destTw | Out-Null
-        Get-ChildItem -LiteralPath $srcTw -Force | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $destTw -Recurse -Force }
-        # restes du module separe (avant 2.10.0) : le panneau fait maintenant tout lui-meme
-        foreach ($vieux in (Join-Path $destTw 'Teeworlds-Web.exe'), (Join-Path $destServ 'jeux\teeworldsweb.json')) { Remove-Item -LiteralPath $vieux -Force -ErrorAction SilentlyContinue }
-        Ok 'Teeworlds web installe : Panneau LAN > Serveurs de jeux > Teeworlds > Demarrer.'
-      }
-    }
-    if (Test-Path -LiteralPath (Join-Path $destTw 'page\index.html')) {
-      # lien des joueurs : http://<PC serveur>/teeworlds
-      $lien = Join-Path $www 'teeworlds'; $page = Join-Path $lien 'index.php'
-      if ((Test-Path -LiteralPath $lien) -and -not ((Test-Path -LiteralPath $page) -and ([IO.File]::ReadAllText($page) -match 'teeworldsweb'))) { Alerte "Le dossier $lien existe deja et n'est pas a nous : lien /teeworlds non installe." }
-      else { New-Item -ItemType Directory -Force -Path $lien | Out-Null; Copy-Item -LiteralPath (Join-Path $srcServ 'lien-teeworlds\index.php') -Destination $page -Force; Ok 'Lien des joueurs : /teeworlds' }
-    }
+    # restes du module separe d'avant 2.10.0
+    foreach ($vieux in (Join-Path $destServ 'teeworlds-web\Teeworlds-Web.exe'), (Join-Path $destServ 'jeux\teeworldsweb.json')) { Remove-Item -LiteralPath $vieux -Force -ErrorAction SilentlyContinue }
     Ok 'Programme installe. Ses reglages (donnees) et les jeux (telechargements) sont conserves.'
+    if (-not $Simulation) {
+      # sans cette regle, les autres PC verraient le site mais pas les parties (Teeworlds : ports 8304 a 8310)
+      $p = Start-Process -FilePath $exeServ -ArgumentList '-pare-feu' -WorkingDirectory $destServ -PassThru
+      if (-not $p.WaitForExit(20000)) { Alerte 'Pare-feu : a terminer dans Panneau LAN > Serveurs de jeux > Reglages > Autoriser dans le pare-feu.' }
+      elseif ($p.ExitCode -eq 0) { Ok 'Parties autorisees dans le pare-feu, en cable et en Wi-Fi (jamais internet).' }
+      else { Alerte 'Pare-feu : clique sur « Autoriser dans le pare-feu » dans les reglages des serveurs de jeux.' }
+    }
     if ($relancer) { Alerte 'Le programme est ouvert : quitte-le (icone pres de l''horloge) puis relance-le pour utiliser la nouvelle version.' }
     if (-not $Simulation) {
       try {
@@ -201,6 +218,7 @@ try {
     $installes += [pscustomobject]@{ Nom = 'serveurs de jeux'; Avant = $avantServ.version; Apres = $neufServ.version; Date = $neufServ.date }
   }
 
+  if ($aWamp) {
   # ---------- 3. acces depuis le reseau ----------
   Etape 'Ouverture d''Apache aux autres appareils du reseau'
   $confs = @()
@@ -319,11 +337,13 @@ try {
     }
   }
 
+  }   # fin de la partie WampServer
+
   # ---------- 6. test et adresses ----------
   Etape 'Verification'
-  $Dossier = $sources[0].Dossier
-  $local = "http://localhost/$Dossier/"
-  if (-not $Simulation) {
+  $aPanneauLa = $aWamp -and (Test-Path -LiteralPath (Join-Path $www 'lan-admin\index.php'))
+  $local = if ($sources.Count) { "http://localhost/$($sources[0].Dossier)/" } else { '' }
+  if (-not $Simulation -and $aWamp) {
     foreach ($s in $sources) {
       $u = "http://localhost/$($s.Dossier)/"
       try {
@@ -332,10 +352,21 @@ try {
       } catch { Alerte "Le site ne repond pas sur $u : verifie que l'icone WAMP est verte." }
     }
     # premiere ouverture du panneau : il protege tout de suite les pages admin de TOUS les sites du serveur
-    try {
+    if ($aPanneauLa) { try {
       $pan = Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 -Uri 'http://localhost/lan-admin/'
       if ($pan.Content -match 'Sites du serveur') { Ok 'Panneau du serveur actif : pages admin de tous les sites reservees a ce PC.' }
-    } catch { Alerte 'Le panneau http://localhost/lan-admin/ ne repond pas.' }
+    } catch { Alerte 'Le panneau http://localhost/lan-admin/ ne repond pas.' } }
+    # sans le panneau, le site cherche lui-meme les jeux a telecharger sur les disques (2 minutes au plus ici, la page d'administration finit)
+    if ($sources.Count -and -not $aPanneauLa) {
+      Etape 'Recherche des jeux sur les disques'
+      try {
+        $u = $local + 'api/analyse.php'; $t = @{ 'X-AnnoeuLan' = '1' }
+        $e = Invoke-WebRequest -UseBasicParsing -TimeoutSec 20 -Uri $u -Method Post -Headers $t -Body @{ a = 'lancer' } | ForEach-Object { $_.Content | ConvertFrom-Json }
+        $fin = (Get-Date).AddMinutes(2)
+        while ($e.ok -and -not $e.done -and (Get-Date) -lt $fin) { $e = Invoke-WebRequest -UseBasicParsing -TimeoutSec 60 -Uri $u -Method Post -Headers $t -Body @{ a = 'etape' } | ForEach-Object { $_.Content | ConvertFrom-Json }; if ($e.busy) { Start-Sleep -Milliseconds 700 } }
+        if ($e.done) { Ok "$($e.found) jeux et utilitaires trouves sur $($e.total)." } else { Info 'La recherche continuera a l''ouverture de la page d''administration.' }
+      } catch { Info 'Recherche a lancer depuis l''administration du site, page Jeux.' }
+    }
   }
   $ips = @(); $wifi = @()
   try {
@@ -366,20 +397,25 @@ try {
   foreach ($ip in $ips) {
     if ($ips.Count -gt 1 -or $wifi.Count) { Write-Host $(if ($wifi -contains $ip) { '    Par le Wi-Fi :' } else { '    Par le cable :' }) -ForegroundColor DarkGray }
     foreach ($s in $sources) { Write-Host "      http://$ip/$($s.Dossier)/" -ForegroundColor White }
-    if (Test-Path -LiteralPath (Join-Path $www 'teeworlds\index.php')) { Write-Host "      http://$ip/teeworlds  (Teeworlds, dans le navigateur)" -ForegroundColor White }
+    if ($aServeurs -and -not $sources.Count) { Write-Host "      http://${ip}:8090/  (parties en cours)" -ForegroundColor White }
+    if ($aWamp -and (Test-Path -LiteralPath (Join-Path $www 'teeworlds\index.php'))) { Write-Host "      http://$ip/teeworlds  (Teeworlds, dans le navigateur)" -ForegroundColor White }
   }
-  if ($ips.Count -gt 1) { Write-Host '    Couper le Wi-Fi ou le cable : Panneau LAN > Acces des joueurs' -ForegroundColor DarkGray }
+  if ($ips.Count -gt 1 -and $aServeurs) { Write-Host '    Couper le Wi-Fi ou le cable : Panneau LAN > Acces des joueurs' -ForegroundColor DarkGray }
   $nomPc = ($env:COMPUTERNAME -replace '[^A-Za-z0-9-]', '').ToLower()
-  if ($nomPc) {
+  if ($nomPc -and $sources.Count) {
     Write-Host '    Ou par le nom du PC (marche meme si le DHCP change l''adresse) :' -ForegroundColor DarkGray
     foreach ($s in $sources) { Write-Host "      http://$nomPc/$($s.Dossier)/" -ForegroundColor White }
   }
   foreach ($s in $sources) { Write-Host "    Administration de $($s.Dossier) (sur CE PC uniquement) : http://localhost/$($s.Dossier)/admin.php" -ForegroundColor Green }
-  Write-Host "    Panneau du serveur (sur CE PC uniquement) : http://localhost/lan-admin/" -ForegroundColor Green
-  if (Test-Path -LiteralPath $exeServ) { Write-Host "    Serveurs de jeux : dans le Panneau LAN (raccourci « Panneau LAN » du Bureau, ou $exeServ)" -ForegroundColor Green }
-  Write-Host "    Adresse affichee sur les sites : detectee toute seule (rien a saisir, meme si le DHCP la change)" -ForegroundColor Green
+  if ($aPanneauLa) { Write-Host "    Panneau du serveur (sur CE PC uniquement) : http://localhost/lan-admin/" -ForegroundColor Green }
+  if ($aServeurs) { Write-Host "    Serveurs de jeux : dans le Panneau LAN (raccourci « Panneau LAN » du Bureau, ou $exeServ)" -ForegroundColor Green }
+  if ($sources.Count) { Write-Host "    Adresse affichee sur les sites : detectee toute seule (rien a saisir, meme si le DHCP la change)" -ForegroundColor Green }
   Write-Host '  ======================================================' -ForegroundColor Green
-  if (-not $Simulation) { Start-Process $local }
+  if (-not $Simulation) {
+    if ($local) { Start-Process $local }
+    elseif ($relancer) { }
+    else { Start-Process 'explorer.exe' -ArgumentList "`"$exeServ`"" }   # par l'explorateur : lance sans les droits administrateur
+  }
   Fin 0
 }
 catch {

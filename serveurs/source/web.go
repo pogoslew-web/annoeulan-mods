@@ -132,7 +132,7 @@ func (a *App) routes() http.Handler {
 	}
 	api("GET /api/public", pub, func(r *http.Request) (any, error) { return a.publicState(r), nil })
 	api("GET /api/session", pub, func(r *http.Request) (any, error) {
-		return map[string]any{"admin": a.session(r), "local": isLocal(r), "ready": a.hasCode(), "site": isLocal(r) && a.siteDir() != ""}, nil
+		return map[string]any{"admin": a.session(r), "local": isLocal(r), "ready": a.hasCode(), "site": isLocal(r) && a.siteDir() != "", "solo": solo()}, nil
 	})
 	api("POST /api/setup", pub, a.apiSetup)
 	api("POST /api/login", pub, a.apiLogin)
@@ -185,6 +185,7 @@ func (a *App) routes() http.Handler {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("X-AnnoeuLan-Edition", edition)
 		h.Set("X-AnnoeuLan-Version", version) // le panneau LAN et une nouvelle version y reconnaissent une ancienne encore ouverte
 		// la page s'affiche dans le panneau LAN (http://localhost/lan-admin/), et nulle part ailleurs
 		anc := "'self' http://localhost:* http://127.0.0.1:*"

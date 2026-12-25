@@ -141,7 +141,7 @@ func TestLimitPerPlayer(t *testing.T) {
 }
 
 func TestPage(t *testing.T) {
-	s := httptest.NewServer(twHandler(twFiles, 8303))
+	s := httptest.NewServer(twHandler(twFiles, 8303, func(p int) twParty { return twParty{Port: p} }))
 	defer s.Close()
 	r, err := http.Get(s.URL + "/")
 	if err != nil || r.StatusCode != 200 || r.Header.Get("Cache-Control") != "no-store" {
@@ -156,13 +156,13 @@ func TestPage(t *testing.T) {
 }
 
 func TestTWAccess(t *testing.T) {
-	h := twHandler(twFiles, 8305)
+	h := twHandler(twFiles, 8305, func(p int) twParty { return twParty{Port: p} })
 	for _, c := range []struct {
 		ip, host, path string
 		code           int
 		body           string
 	}{
-		{"192.168.0.10", "192.168.0.1:8305", "/partie.json", 200, `{"port":8305}`},
+		{"192.168.0.10", "192.168.0.1:8305", "/partie.json", 200, `{"port":8305,"name":"","mode":"","map":"","players":0,"max":0}`},
 		{"169.254.7.9", "169.254.1.10:8305", "/", 200, "Teeworlds"},
 		{"127.0.0.1", "localhost:8305", "/", 200, "Teeworlds"},
 		{"127.0.0.1", "piege.example:8305", "/", 403, ""},

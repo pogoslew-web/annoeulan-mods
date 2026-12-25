@@ -1,0 +1,25 @@
+PANNEAU LAN
+===========
+
+Lancer et surveiller les serveurs de jeux, et gérer les sites de WAMP. Aucune connexion internet.
+
+INSTALLER
+1. Décompresse tout le zip : clic droit > Extraire tout.
+2. Double-clique sur « installer-wamp.bat » et accepte la demande de Windows.
+WampServer est trouvé tout seul, sur n'importe quel disque.
+Sans WampServer, les serveurs de jeux s'installent quand même (C:\serveurs-annoeulan) ;
+seule la gestion des sites n'est pas là.
+Déjà installé : relance le même fichier, les réglages sont gardés.
+
+UTILISER
+Double-clique sur « Panneau LAN » sur le Bureau.
+Les jeux sont cherchés tout seuls sur tous les disques. Ce qui manque est dans « Indisponibles ».
+
+TEEWORLDS
+Décompresse « Teeworlds-Web.zip » n'importe où sur ce PC : le panneau le trouve tout seul.
+La carte « Teeworlds » apparaît alors dans Serveurs. Sans lui, tout le reste marche.
+
+SITE DES JOUEURS
+Facultatif : « Site-AnnoeuLan-Mods.zip ». Installé avant ou après, il se relie tout seul.
+
+Mode d'emploi complet : serveurs\LISEZ-MOI.txt

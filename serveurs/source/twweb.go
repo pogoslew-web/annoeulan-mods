@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"net"
@@ -12,7 +13,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -29,31 +29,75 @@ var twTypes = map[string]string{
 	".wasm": "application/wasm", ".data": "application/octet-stream", ".png": "image/png", ".txt": "text/plain; charset=utf-8",
 }
 
-// twSetup : au démarrage, le jeu livré avec le panneau est prêt, avec un serveur à démarrer. Ce serveur n'est
-// créé qu'une fois : supprimé par l'organisateur, il ne revient pas.
-func (a *App) twSetup(dir string) {
-	a.dropRetired()
+// twSetup : les dossiers « teeworlds-web » trouvés sur ce PC sont prêts, avec un serveur à démarrer. Ce serveur n'est
+// créé qu'une fois : supprimé par l'organisateur, il ne revient pas. Dossier déplacé : le serveur suit.
+func (a *App) twSetup(dirs ...string) {
 	g := a.games[twGame]
-	if g == nil || g.findExe(dir) == "" {
+	if g == nil {
 		return
 	}
-	create := false
-	a.store.edit(func(c *Config) error {
-		if c.Installs == nil {
-			c.Installs = map[string][]string{}
+	a.store.read(func(c *Config) { dirs = append(slices.Clone(dirs), c.Installs[twGame]...) })
+	if solo() && len(dirs) > 1 {
+		dirs = dirs[:1] // le sien, et lui seul
+	}
+	var ok []string
+	for _, d := range dirs {
+		if g.findExe(d) != "" && !slices.Contains(ok, d) {
+			ok = append(ok, d)
 		}
-		addInstall(c, twGame, dir)
+	}
+	if len(ok) == 0 {
+		return
+	}
+	create, moved := false, false
+	a.store.read(func(c *Config) {
 		create = !c.TWWeb && !slices.ContainsFunc(c.Servers, func(s *Server) bool { return s.Game == twGame })
-		c.TWWeb = true
-		return nil
+		moved = slices.ContainsFunc(c.Servers, func(s *Server) bool { return s.Game == twGame && !slices.Contains(ok, s.Install) })
 	})
+	if known := a.installs(twGame); create || moved || len(known) != len(ok) || slices.ContainsFunc(ok, func(d string) bool { return !slices.Contains(known, d) }) {
+		a.store.edit(func(c *Config) error {
+			c.Installs[twGame], c.TWWeb = ok, true
+			for _, s := range c.Servers {
+				if s.Game == twGame && !slices.Contains(ok, s.Install) {
+					s.Install = ok[0]
+				}
+			}
+			return nil
+		})
+	}
 	if !create {
 		return
 	}
-	in := Server{Game: twGame, Install: dir, Public: true, AutoRestart: true, Settings: map[string]any{}, Ports: a.freePorts(g, "")}
+	in := Server{Game: twGame, Install: ok[0], Public: true, AutoRestart: true, AutoStart: solo(), Settings: map[string]any{}, Ports: a.freePorts(g, "")}
 	if _, err := a.saveServer(in, "", true); err != nil {
 		a.mon.event("warn", "", "Teeworlds web : "+err.Error())
 	}
+}
+
+func (a *App) installs(game string) (l []string) {
+	a.store.read(func(c *Config) { l = slices.Clone(c.Installs[game]) })
+	return l
+}
+
+// twNear : les endroits où l'on décompresse d'habitude « Teeworlds-Web.zip », regardés dès le démarrage. Les autres
+// dossiers des disques sont parcourus ensuite par la recherche automatique.
+func twNear(exe string) []string {
+	base := []string{filepath.Dir(filepath.Dir(exe)), filepath.Dir(filepath.Dir(filepath.Dir(exe)))}
+	base = append(base, drives()...)
+	if h, err := os.UserHomeDir(); err == nil {
+		for _, d := range []string{"Desktop", "Bureau", "Downloads", "Documents", "OneDrive*/Desktop", "OneDrive*/Bureau", "OneDrive*/Documents"} {
+			l, _ := filepath.Glob(filepath.Join(globEscape(h), filepath.FromSlash(d)))
+			base = append(base, l...)
+		}
+	}
+	var out []string
+	for _, d := range base {
+		for _, p := range []string{"teeworlds-web", "*/teeworlds-web", "*/*/teeworlds-web"} {
+			l, _ := filepath.Glob(filepath.Join(globEscape(d), filepath.FromSlash(p)))
+			out = append(out, l...)
+		}
+	}
+	return out
 }
 
 // dropRetired retire du panneau les Teeworlds en .exe. Leurs dossiers et leurs zips restent sur le disque, et
@@ -175,7 +219,7 @@ func (a *App) twOpen(port int, dir string) (func(), error) {
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	s := &http.Server{Handler: a.openOnly(twHandler(root.FS(), port)), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 32 << 10,
+	s := &http.Server{Handler: a.openOnly(twHandler(root.FS(), port, a.twInfo)), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 32 << 10,
 		BaseContext: func(net.Listener) context.Context { return ctx }}
 	go s.Serve(l)
 	return func() {
@@ -213,12 +257,12 @@ func (a *App) openOnly(h http.Handler) http.Handler {
 	})
 }
 
-func twHandler(files fs.FS, port int) http.Handler {
+func twHandler(files fs.FS, port int, info func(int) twParty) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /pont", newBridge(uint16(port), uint16(port)))
 	mux.HandleFunc("GET /partie.json", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprintf(w, `{"port":%d}`, port)
+		json.NewEncoder(w).Encode(info(port))
 	})
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		n := strings.TrimPrefix(r.URL.Path, "/")
@@ -270,28 +314,4 @@ func onLAN(a netip.Addr) bool {
 		n, ok := x.(*net.IPNet)
 		return ok && n.Contains(a.AsSlice())
 	})
-}
-
-// twLink : la page http://<PC serveur>/teeworlds est installée et WAMP répond. Regardé toutes les 10 secondes au plus.
-func (a *App) twLink() bool {
-	d := a.siteDir()
-	if d == "" || !exists(filepath.Join(d, "teeworlds", "index.php")) {
-		return false
-	}
-	twSite.Lock()
-	defer twSite.Unlock()
-	if time.Since(twSite.at) > 10*time.Second {
-		c, err := net.DialTimeout("tcp4", "127.0.0.1:80", 200*time.Millisecond)
-		if err == nil {
-			c.Close()
-		}
-		twSite.at, twSite.on = time.Now(), err == nil
-	}
-	return twSite.on
-}
-
-var twSite struct {
-	sync.Mutex
-	at time.Time
-	on bool
 }

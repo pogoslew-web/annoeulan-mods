@@ -698,7 +698,9 @@ case 'games':
     $dls = al_read('downloads');
     $fmt = function ($b) { return $b >= 1073741824 ? number_format($b / 1073741824, 1, ',', ' ') . ' Go' : number_format(max(1, $b / 1048576), 0, ',', ' ') . ' Mo'; };
     $body .= '<section class="card"><h2>État des jeux</h2><p class="muted">Change la disponibilité affichée sur le site (badge et bouton de téléchargement), ajoute une note, ou masque un jeu. « Comme sur le site » garde l’état d’origine.</p>'
-        . '<p><span class="pill open">' . count(array_intersect_key($files, $catalog)) . ' / ' . count($catalog) . ' jeux trouvés sur les disques du serveur</span> <span class="muted small">Le bouton « Télécharger » n’apparaît que pour les jeux trouvés. Pour relancer la recherche ou associer un fichier : <a href="/lan-admin/#jeux">panneau du serveur, partie Jeux</a>.</span></p>'
+        . '<p><span class="pill open">' . count(array_intersect_key($files, $catalog)) . ' / ' . count($catalog) . ' jeux trouvés sur les disques du serveur</span> <span class="muted small">Le bouton « Télécharger » n’apparaît que pour les jeux trouvés. ' . (al_has_panel() ? 'Pour relancer la recherche ou associer un fichier : <a href="/lan-admin/#jeux">panneau du serveur, partie Jeux</a>.' : 'La recherche se fait toute seule, sur tous les disques de ce PC.') . '</span></p>'
+        . (al_has_panel() ? '' : '<form id="analyse" class="analyse"><p class="an-t muted">' . (is_file(al_file('jeux')) ? 'Dernière recherche : ' . fr_date(filemtime(al_file('jeux'))) . '.' : 'Aucune recherche faite pour l’instant.') . '</p><div class="an-b"><i></i></div>'
+            . '<label>Dossiers en plus (facultatif, un par ligne)<textarea rows="2" placeholder="D:\\Jeux">' . h(implode("\n", (array)(al_read('analyse-reglages')['scan_folders'] ?? []))) . '</textarea></label><button class="btn small">Chercher maintenant</button></form>')
         . '<input class="search" type="search" placeholder="Filtrer les jeux…" oninput="var q=this.value.toLowerCase();document.querySelectorAll(\'.game-row\').forEach(function(r){r.hidden=r.dataset.n.indexOf(q)<0})">';
     $rows = '';
     foreach (['lan' => 'Jeux LAN', 'solo' => 'Jeux solo'] as $cat => $label) {
@@ -958,7 +960,7 @@ foreach ($GROUPS as $g => $keys) {
     foreach ($keys as $k) $nav .= '<a href="' . self_url(['p' => $k]) . '"' . ($k === $page ? ' class="on" aria-current="page"' : '') . '>' . h($NAV[$k]) . '</a>';
 }
 page_shell($NAV[$page], '<header class="top"><a class="brand" href="' . self_url() . '">ANNOEU<span>\'LAN</span> <em>admin</em></a><div class="top-r"><a class="btn ghost small" href="index.html" target="_blank">Voir le site</a>'
-    . $form('logout', '<button class="btn ghost small">Déconnexion</button>') . '</div></header><nav class="tabs">' . $nav . '</nav><main class="wrap"><h1>' . h($NAV[$page]) . '</h1><p class="lead">' . h($DESC[$page]) . '</p>' . flash() . $body . '</main>');
+    . $form('logout', '<button class="btn ghost small">Déconnexion</button>') . '</div></header><nav class="tabs">' . $nav . '</nav><main class="wrap"><h1>' . h($NAV[$page]) . '</h1><p class="lead">' . h($DESC[$page]) . '</p>' . flash() . $body . '</main>' . (al_has_panel() ? '' : '<script src="js/admin-analyse.js?v=d762d749"></script>'));
 
 /* ---------- gabarit ---------- */
 /** Arbre du tournoi dans l'administration : même rendu que le site (css/bracket.css), un clic sur un joueur le désigne gagnant. */
@@ -1072,5 +1074,5 @@ function flash() {
 }
 function page_shell($title, $content) {
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex">'
-        . '<meta name="theme-color" content="#0b0e14"><title>' . h($title) . ' — Administration Annoeu\'LAN</title><link rel="stylesheet" href="css/admin.css?v=a5720fa9"><link rel="stylesheet" href="css/admin-dev.css?v=29dfae8e"><link rel="stylesheet" href="css/bracket.css?v=c3feabc9"><script src="js/theme-dev.js?v=6e3cf69a"></script></head><body>' . $content . '</body></html>';
+        . '<meta name="theme-color" content="#0b0e14"><title>' . h($title) . ' — Administration Annoeu\'LAN</title><link rel="stylesheet" href="css/admin.css?v=005cff35"><link rel="stylesheet" href="css/admin-dev.css?v=29dfae8e"><link rel="stylesheet" href="css/bracket.css?v=c3feabc9"><script src="js/theme-dev.js?v=6e3cf69a"></script></head><body>' . $content . '</body></html>';
 }

@@ -1,0 +1,33 @@
+TEEWORLDS WEB
+=============
+
+Le jeu Teeworlds dans le navigateur. Ce dossier suffit : ni WAMP, ni site, ni internet.
+
+LANCER
+1. Décompresse tout le zip : clic droit > Extraire tout. N'importe quel disque convient.
+2. Double-clique sur « Teeworlds Web.exe ».
+   Windows peut dire « éditeur inconnu » : Informations complémentaires > Exécuter quand même.
+3. Windows demande une autorisation : réponds Oui. Sans elle, les autres PC ne voient pas la partie.
+La partie démarre et la page de gestion s'ouvre.
+
+LES JOUEURS
+Sur la carte du serveur, donne-leur l'adresse affichée, par exemple http://192.168.1.20/teeworlds
+Rien à installer chez eux : un navigateur, un clavier et une souris.
+Câble et Wi-Fi sont détectés tout seuls. Chaque joueur prend l'adresse de sa connexion.
+Si l'adresse courte n'est pas libre, la carte affiche une adresse avec un numéro de 8304 à 8310.
+
+CHANGER DE MODE, DE CARTE, DE CLASSES
+Serveurs > Gérer. Les joueurs restent dans la partie.
+
+ÇA NE MARCHE PAS SUR UN AUTRE PC
+- Réglages > Autoriser dans le pare-feu.
+- Même réseau ? Évite le Wi-Fi « invité » de la box : il isole les appareils entre eux.
+
+AVEC LES AUTRES PROGRAMMES
+Le site AnnoeuLan Mods affiche les parties ouvertes ici, s'il est sur ce PC.
+Le Panneau LAN trouve le dossier « teeworlds-web » et peut lancer le jeu à la place de ce programme.
+Un seul des deux suffit ; ouverts ensemble, ils prennent des ports différents.
+
+FERMER
+Icône près de l'horloge, clic droit > Tout arrêter et quitter.
+Les réglages sont dans le dossier « donnees ». Pour déplacer le jeu, déplace tout le dossier.

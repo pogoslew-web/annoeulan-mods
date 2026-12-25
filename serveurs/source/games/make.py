@@ -329,10 +329,10 @@ tw('teeworldsae','Teeworlds AnnoeuLan',['data/ui/gametypes/zone.png'],['teeworld
   [s('classes','Les six classes','bool',True),s('instant','Changer de classe tout de suite','bool',False,live='sv_ae_instant_class {{if .v}}1{{else}}0{{end}}'),s('bots','Compléter avec des bots jusqu\'à','int',0,min=0,max=16,live='sv_ae_bots {{.v}}'),s('botlevel','Niveau des bots','select','2',options=opts((1,'Facile'),(2,'Normal'),(3,'Difficile')),live='sv_ae_bot_level {{.v}}')],
   'sv_ae_classes {{if .classes}}1{{else}}0{{end}}\nsv_ae_instant_class {{if .instant}}1{{else}}0{{end}}\nsv_ae_bots {{.bots}}\nsv_ae_bot_level {{.botlevel}}\n',install='Le zip « Teeworlds AnnoeuLan » décompressé.',about='Le mod à six classes.')
 next(g for g in D if g['id']=='teeworldsae')['cmd']['slay']='ae_kill {{.v}}'   # Edition 4 et plus : tue sans retirer de point
-# le même jeu dans le navigateur (dossier teeworlds-web livré avec le panneau, page ouverte par twweb.go) : le serveur n'écoute que sur ce PC
+# le même jeu dans le navigateur (dossier teeworlds-web de Teeworlds-Web.zip, trouvé sur les disques, page ouverte par twweb.go) : le serveur n'écoute que sur ce PC
 import copy
 W=copy.deepcopy(next(g for g in D if g['id']=='teeworldsae'))
-W.update(id='teeworldsweb',name='Teeworlds web',exe=['teeworlds_partie.exe'],linux=['teeworlds_partie'],marker=['page/index.html'],joinText='Rien à installer : ouvre cette adresse dans ton navigateur.',install='Livré avec le panneau, dans le dossier « teeworlds-web ».',about='Le mod à six classes, joué dans une page web. Rien à installer chez les joueurs.')
+W.update(id='teeworldsweb',name='Teeworlds web',exe=['teeworlds_partie.exe'],linux=['teeworlds_partie'],marker=['page/index.html'],joinText='Rien à installer : ouvre cette adresse dans ton navigateur.',install='Décompresse « Teeworlds-Web.zip » n\'importe où sur ce PC : le panneau le trouve tout seul.',about='Le mod à six classes, joué dans une page web. Rien à installer chez les joueurs.')
 W['ports'][0].update(label='Port du jeu et de la page',proto='udp+tcp',default=8304)   # toujours de 8304 à 8310
 for x in W['settings']: x.update({'name':dict(default='Teeworlds'),'max':dict(max=16),'perip':dict(label='Joueurs par PC',max=16)}.get(x['key'],{}))
 # le mode, les classes et les cartes changent pendant la partie : la carte est rechargée, les joueurs restent connectés

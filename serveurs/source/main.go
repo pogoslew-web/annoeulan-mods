@@ -20,8 +20,20 @@ import (
 	"serveurs-annoeulan/query"
 )
 
-const version = "2.12.0"
-const title = "Serveurs AnnoeuLan"
+const version = "2.13.0"
+
+// edition : « teeworlds » pour Teeworlds Web.exe (fabriquer.sh), le même programme réduit à ce seul jeu. Vide : tous les jeux.
+var edition = ""
+
+func solo() bool { return edition == "teeworlds" }
+
+var title = "Serveurs AnnoeuLan"
+
+func init() {
+	if solo() {
+		title = "Teeworlds Web"
+	}
+}
 
 var quitOnce sync.Once
 
@@ -38,15 +50,23 @@ func main() {
 	if err := os.MkdirAll(*dir, 0o755); err != nil {
 		fatal("Impossible d'écrire dans " + *dir + ".\nMets le dossier ailleurs, par exemple D:\\Serveurs AnnoeuLan.")
 	}
+	tw := filepath.Join(filepath.Dir(exe), "teeworlds-web")
+	if solo() && !exists(filepath.Join(tw, "page", "index.html")) {
+		fatal("Le dossier « teeworlds-web » n'est pas à côté de ce programme.\nDécompresse tout le zip (clic droit > Extraire tout), puis relance Teeworlds Web.")
+	}
 	st, err := openStore(*dir)
 	if err != nil {
 		fatal("Le fichier de réglages est illisible :\n" + err.Error())
 	}
-	if *port == 0 {
+	auto := *port == 0
+	if auto {
 		*port = st.c.Port
 	}
 	a := &App{store: st, live: map[string]*Live{}, hosted: map[string]*query.Info{}, quit: make(chan struct{}), port: *port, fails: map[string]*failCount{}}
 	a.games, a.order, a.gerrs = loadGames(filepath.Join(filepath.Dir(exe), "jeux"))
+	if solo() {
+		a.games, a.order, a.gerrs = map[string]*Game{twGame: a.games[twGame]}, []string{twGame}, []string{}
+	}
 	if *fw {
 		if err := a.applyFirewall(); err != nil {
 			fatal("Pare-feu : " + err.Error())
@@ -59,7 +79,7 @@ func main() {
 		if r, e := (&http.Client{Timeout: 2 * time.Second}).Get(home + "api/session"); e == nil {
 			b, _ := io.ReadAll(io.LimitReader(r.Body, 200))
 			r.Body.Close()
-			if len(b) > 0 && b[0] == '{' { // déjà lancé
+			if len(b) > 0 && b[0] == '{' && r.Header.Get("X-AnnoeuLan-Edition") == edition { // déjà lancé
 				// une version plus ancienne est encore ouverte (par exemple après une mise à jour) : on prend sa place
 				if older(r.Header.Get("X-AnnoeuLan-Version"), version) && takeOver(home, r.Header.Get("X-AnnoeuLan-Version") != "", exe) {
 					l, err = listenWait(*port)
@@ -70,6 +90,12 @@ func main() {
 					return
 				}
 			}
+		}
+	}
+	for i := 0; err != nil && auto && i < 20; i++ { // pris par un autre programme : le premier port libre après lui
+		*port++
+		if l, err = net.Listen("tcp4", fmt.Sprintf(":%d", *port)); err == nil {
+			a.port = *port
 		}
 	}
 	if err != nil {
@@ -83,14 +109,22 @@ func main() {
 	for _, e := range a.gerrs {
 		a.mon.event("warn", "", "Fiche de jeu : "+e)
 	}
-	a.twSetup(filepath.Join(filepath.Dir(exe), "teeworlds-web"))
-	a.autoSite()
+	a.dropRetired()
+	if solo() {
+		a.twSetup(tw)
+	} else {
+		a.twSetup(append([]string{tw}, twNear(exe)...)...)
+		a.autoSite()
+	}
+	go a.twLoop()
 	go a.twPages()
 	go a.mon.loop()
 	go a.watch()
 	go a.watchHosted()
-	go a.autoScan()
-	go a.beacon()
+	if !solo() {
+		go a.beacon()
+		go a.autoScan()
+	}
 	go a.watchNets()
 	srv := &http.Server{Handler: a.routes(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 32 << 10}
 	go srv.Serve(l)
@@ -119,6 +153,7 @@ func main() {
 	go func() { <-sig; a.shutdown(true) }()
 	if !*quiet {
 		go openBrowser(a.panelURL())
+		go a.askFirewall(exe)
 	}
 	if *noTray {
 		<-a.quit

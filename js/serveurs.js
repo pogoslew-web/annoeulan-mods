@@ -1,5 +1,5 @@
 /* Annoeu'LAN — accueil : bloc « Parties en cours » (api/serveurs.php).
- * Absent tant que le programme « Serveurs AnnoeuLan » n'est pas lancé, et sur le site en ligne. */
+ * Absent tant que ni « Serveurs AnnoeuLan » ni « Teeworlds Web » n'est lancé, et sur le site en ligne. */
 (function () {
   'use strict';
   var AL = window.AL, main = document.querySelector('#view-home .home-main');
@@ -24,7 +24,7 @@
       main.insertBefore(box, main.firstChild);
     }
     box.hidden = false;
-    box.innerHTML = '<div class="gs-head"><h3 class="section-heading">' + ICON + ' Parties en cours</h3><a class="gs-btn gs-all" href="http://' + esc(location.hostname) + ':' + d.port + '/">Voir les serveurs</a></div>' +
+    box.innerHTML = '<div class="gs-head"><h3 class="section-heading">' + ICON + ' Parties en cours</h3>' + (d.port ? '<a class="gs-btn gs-all" href="http://' + esc(location.hostname) + ':' + d.port + '/">Voir les serveurs</a>' : '') + '</div>' +
       (d.servers.length ? '<ul class="gs-list">' + d.servers.map(card).join('') + '</ul>' : '<p class="al-empty">Aucune partie ouverte pour le moment.</p>');
   }
   function tick() {

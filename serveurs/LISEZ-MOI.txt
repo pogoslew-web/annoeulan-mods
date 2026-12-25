@@ -5,23 +5,24 @@ AUCUNE CONNEXION INTERNET
 Ce programme n'en utilise jamais. C'est toi qui fournis les jeux.
 
 INSTALLER
-1. Lance installer-wamp.bat, dans le dossier du site. Il met le programme dans
+1. Lance installer-wamp.bat, dans le dossier Panneau-LAN. Il met le programme dans
    C:\wamp64\serveurs-annoeulan et un raccourci « Panneau LAN » sur le Bureau :
    il lance ce programme (icône près de l'horloge) et ouvre le Panneau LAN,
    onglet « Serveurs de jeux ». Les jeux du PC sont cherchés tout seuls.
-   Sans WAMP : copie ce dossier où tu veux (pas dans « Program Files »).
+   Sans WAMP, il le met dans C:\serveurs-annoeulan.
 2. Double-clique sur le raccourci.
    Windows peut dire « éditeur inconnu » : Informations complémentaires > Exécuter quand même.
 3. Le Panneau LAN s'ouvre, onglet « Serveurs de jeux ». Sur le PC serveur, aucun code à taper.
    Choisis quand même le code organisateur (Réglages) : il sert à gérer depuis un autre PC
    (arrêter un serveur, console, messages). Créer et lancer un serveur : PC serveur seulement.
-4. Réglages > Autoriser dans le pare-feu. À refaire quand tu ajoutes un jeu.
+4. L'installateur autorise le programme dans le pare-feu. Quand tu ajoutes un jeu :
+   Réglages > Autoriser dans le pare-feu.
 
 TEEWORLDS WEB (DANS LE NAVIGATEUR)
+Décompresse « Teeworlds-Web.zip » n'importe où sur ce PC : le panneau le trouve tout seul.
 Serveurs > carte « Teeworlds » > Démarrer. Les joueurs ouvrent http://<PC serveur>/teeworlds
 ou le bouton « Teeworlds » du site : rien à installer ni à télécharger chez eux.
-Le panneau doit rester ouvert pendant la partie. Le dossier « teeworlds-web » vient avec le
-programme : rien à y ouvrir. Sur le PC serveur, joue avec http://localhost/teeworlds pour
+Le panneau doit rester ouvert pendant la partie. Sur le PC serveur, joue avec http://localhost/teeworlds pour
 avoir le bouton « Tuer ».
 L'adresse seule, sans « /teeworlds », est celle du site. Ports des parties : 8304 à 8310.
 Le pseudo est demandé une seule fois, puis gardé par le navigateur du joueur.

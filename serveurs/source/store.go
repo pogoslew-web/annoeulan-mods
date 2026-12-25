@@ -67,9 +67,10 @@ type Config struct {
 	Servers   []*Server           `json:"servers"`
 	Hosted    []*Hosted           `json:"hosted"`
 	Firewall  []string            `json:"firewall"`
-	WWW       string              `json:"www"`   // dossier www de WAMP, quand le panneau LAN y est installé
-	Share     string              `json:"share"` // dossier des téléchargements ; vide : à côté des réglages
-	TWWeb     bool                `json:"twWeb"` // le serveur Teeworlds web a déjà été créé une fois
+	FwAsked   string              `json:"fwAsked"` // programme pour lequel Windows a déjà demandé l'autorisation
+	WWW       string              `json:"www"`     // dossier www de WAMP, quand le panneau LAN y est installé
+	Share     string              `json:"share"`   // dossier des téléchargements ; vide : à côté des réglages
+	TWWeb     bool                `json:"twWeb"`   // le serveur Teeworlds web a déjà été créé une fois
 	Templates []*Template         `json:"templates"`
 	Alerts    struct {
 		CPU  int `json:"cpu"`
@@ -86,8 +87,11 @@ type Store struct {
 
 func openStore(dir string) (*Store, error) {
 	s := &Store{dir: dir}
-	s.c = Config{Title: "Serveurs AnnoeuLan", Port: 8090, Sessions: map[string]int64{}, Installs: map[string][]string{}}
+	s.c = Config{Title: title, Port: 8090, Sessions: map[string]int64{}, Installs: map[string][]string{}}
 	s.c.Alerts.CPU, s.c.Alerts.RAM, s.c.Alerts.Disk = 90, 90, 5
+	if solo() {
+		s.c.Port = 8091 // les deux programmes peuvent être ouverts ensemble
+	}
 	b, err := os.ReadFile(filepath.Join(dir, "config.json"))
 	if errors.Is(err, os.ErrNotExist) {
 		return s, nil

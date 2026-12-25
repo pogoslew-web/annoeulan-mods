@@ -111,3 +111,9 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--cyan);bo
 .card.danger-zone{border-color:rgba(248,113,113,.35)}
 .card.danger-zone h2{color:#fca5a5}
 .item.current{border-color:var(--accent,#7aa2ff);box-shadow:inset 3px 0 0 var(--accent,#7aa2ff)}
+
+/* recherche des jeux sur les disques, sans le Panneau LAN */
+.analyse{margin:12px 0 18px;max-width:640px}
+.analyse .an-t{overflow-wrap:anywhere}
+.analyse .an-b{height:6px;border-radius:3px;background:rgba(127,140,170,.2);overflow:hidden;margin:6px 0 12px}
+.analyse .an-b i{display:block;height:100%;width:0;background:#7aa2ff;transition:width .3s}

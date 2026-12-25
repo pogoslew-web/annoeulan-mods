@@ -18,7 +18,10 @@ Il se relie au panneau LAN du site (`lan-admin/`, à la racine du dépôt).
 | `web.go`, `local.go` | page web, sécurité, actions réservées au PC serveur |
 | `partage.go` | fichiers proposés aux joueurs, serveurs préparés à partir des zips |
 | `site.go` | liaison avec le panneau LAN du site |
+| `twweb.go`, `pont.go` | Teeworlds dans le navigateur |
+| `lien.go`, `lien/index.php` | l'adresse des joueurs `/teeworlds`, avec ou sans WAMP |
 | `web/` | l'interface |
+| `archives.sh`, `archives/` | les trois archives à donner et leurs modes d'emploi |
 
 ## Fabriquer
 ```

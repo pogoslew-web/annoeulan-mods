@@ -244,6 +244,35 @@ function al_serveurs_api($path, $payload = null, $timeout = 8) {
     if (is_array($d) && isset($d['error'])) return ['ok' => false, 'data' => $d, 'error' => (string)$d['error']];
     return ['ok' => true, 'data' => $d, 'error' => ''];
 }
+/** Parties de Teeworlds web ouvertes sur ce PC, quel que soit le programme qui les a lancées (Teeworlds Web, Panneau LAN) :
+ *  leur page répond sur les ports 8304 à 8310. Tous les ports sont essayés en même temps, 0,4 s au plus. */
+function al_tw_parties() {
+    $wait = []; $buf = []; $sent = []; $l = [];
+    for ($p = 8304; $p <= 8310; $p++) {
+        $s = @stream_socket_client("tcp://127.0.0.1:$p", $e, $m, 0.4, STREAM_CLIENT_CONNECT | STREAM_CLIENT_ASYNC_CONNECT);
+        if ($s) { stream_set_blocking($s, false); $wait[$p] = $s; $buf[$p] = ''; }
+    }
+    $end = microtime(true) + 0.4;
+    while ($wait && ($left = $end - microtime(true)) > 0) {
+        $r = array_intersect_key($wait, $sent); $w = array_diff_key($wait, $sent); $x = null;
+        if (!@stream_select($r, $w, $x, 0, (int)($left * 1e6))) break;
+        foreach ($w as $p => $s) {
+            if (@fwrite($s, "GET /partie.json HTTP/1.0\r\nHost: localhost:$p\r\n\r\n")) $sent[$p] = true;
+            else { fclose($s); unset($wait[$p]); }
+        }
+        foreach ($r as $p => $s) {
+            $t = @fread($s, 8192);
+            if ($t !== false && $t !== '' && strlen($buf[$p]) < 16384) { $buf[$p] .= $t; continue; }
+            fclose($s); unset($wait[$p]);
+        }
+    }
+    foreach ($buf as $p => $t) {
+        if (!preg_match('#^HTTP/1\.[01] 200 #', $t)) continue;
+        $d = json_decode((string)substr((string)strstr($t, "\r\n\r\n"), 4), true);
+        if (is_array($d) && (int)($d['port'] ?? 0) === $p) $l[$p] = $d;
+    }
+    return $l;
+}
 /** Nom (tag) du serveur d'un match : « tournoi-<id>-<tour>-<match> » ; sans tour ni match : tous ceux du tournoi. */
 function al_match_tag($tid, $r = null, $i = null) {
     $t = 'tournoi-' . substr(preg_replace('/[^a-z0-9]/', '', strtolower((string)$tid)), 0, 24) . '-';
@@ -430,13 +459,20 @@ function al_log($msg) {
     });
 }
 
-/* ---------- jeux présents sur le serveur (détectés par le panneau www/lan-admin) ---------- */
+/* ---------- jeux présents sur le serveur (détectés par le panneau www/lan-admin, sinon par le site : api/analyse.php) ---------- */
 
-/** Index écrit par http://localhost/lan-admin/ (analyse des disques) : id du jeu => chemin du fichier. */
+/** Le Panneau LAN est installé à côté du site : c'est lui qui cherche les jeux. Sinon le site le fait seul. */
+function al_has_panel() { return is_file(dirname(AL_ROOT) . '/lan-admin/index.php'); }
+/** Liste des jeux trouvés : celle du panneau, sinon celle du site. */
+function al_files_src() {
+    $f = dirname(AL_ROOT) . '/lan-admin/data/jeux.json.php';
+    return al_has_panel() && is_file($f) ? $f : al_file('jeux');
+}
+/** id du jeu => chemin du fichier. */
 function al_files_index() {
     static $idx = null;
     if ($idx !== null) return $idx;
-    $f = dirname(AL_ROOT) . '/lan-admin/data/jeux.json.php';
+    $f = al_files_src();
     $d = is_file($f) ? al_decode((string)@file_get_contents($f)) : [];
     return $idx = (is_array($d['games'] ?? null) ? $d['games'] : []);
 }
@@ -541,7 +577,7 @@ function al_game_file($id) {
 function al_available_files($fresh = false) {
     static $mem = null;
     if ($mem !== null && !$fresh) return $mem;
-    $src = dirname(AL_ROOT) . '/lan-admin/data/jeux.json.php';
+    $src = al_files_src();
     $stamp = is_file($src) ? (int)@filemtime($src) . '-' . (int)@filesize($src) : '';
     if (!$fresh) {
         $c = al_read('cache-dispo');

@@ -33,10 +33,12 @@ func findWWW() string {
 		}
 	}
 	for _, d := range drives() {
-		for _, n := range []string{"wamp64", "wamp"} {
-			p := filepath.Join(d, n, "www")
-			if st, err := os.Stat(p); err == nil && st.IsDir() {
-				return p
+		for _, n := range []string{"wamp64", "wamp", "*/wamp64", "*/wamp"} { // rangé dans un dossier, par exemple D:\Programmes\wamp64
+			l, _ := filepath.Glob(filepath.Join(d, filepath.FromSlash(n), "www"))
+			for _, p := range l {
+				if st, err := os.Stat(p); err == nil && st.IsDir() {
+					return p
+				}
 			}
 		}
 	}
@@ -45,6 +47,9 @@ func findWWW() string {
 
 // siteDir : dossier www relié, vide si le panneau LAN n'y est pas.
 func (a *App) siteDir() string {
+	if solo() { // Teeworlds Web ne touche à aucun autre programme
+		return ""
+	}
 	d := ""
 	a.store.read(func(c *Config) { d = c.WWW })
 	if d != "" {
@@ -116,7 +121,7 @@ func replaceFile(p string, b []byte) error {
 // joinSite relie les deux panneaux.
 func (a *App) joinSite(www string) error {
 	if !exists(filepath.Join(www, "lan-admin", "index.php")) {
-		return bad("Le panneau LAN n'est pas dans " + www + " : lance d'abord installer-wamp.bat")
+		return bad("Le panneau LAN n'est pas dans " + www + " : lance d'abord installer-wamp.bat du dossier Panneau-LAN")
 	}
 	if err := a.store.edit(func(c *Config) error { c.WWW = www; return nil }); err != nil {
 		return err

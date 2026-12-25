@@ -219,7 +219,7 @@ func autostartGet() bool {
 		return false
 	}
 	defer k.Close()
-	v, _, err := k.GetStringValue("ServeursAnnoeuLan")
+	v, _, err := k.GetStringValue(strings.ReplaceAll(title, " ", ""))
 	exe, _ := os.Executable()
 	return err == nil && strings.Contains(v, exe)
 }
@@ -230,14 +230,14 @@ func autostartSet(on bool) error {
 	}
 	defer k.Close()
 	if !on {
-		k.DeleteValue("ServeursAnnoeuLan")
+		k.DeleteValue(strings.ReplaceAll(title, " ", ""))
 		return nil
 	}
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	return k.SetStringValue("ServeursAnnoeuLan", `"`+exe+`" -discret`)
+	return k.SetStringValue(strings.ReplaceAll(title, " ", ""), `"`+exe+`" -discret`)
 }
 
 // elevateFirewall relance le panneau en administrateur, juste pour les règles du pare-feu.

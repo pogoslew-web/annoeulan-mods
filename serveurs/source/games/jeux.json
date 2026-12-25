@@ -5646,7 +5646,7 @@
    "slay": "ae_kill {{.v}}",
    "reload": "reload"
   },
-  "install": "Livré avec le panneau, dans le dossier « teeworlds-web ».",
+  "install": "Décompresse « Teeworlds-Web.zip » n'importe où sur ce PC : le panneau le trouve tout seul.",
   "about": "Le mod à six classes, joué dans une page web. Rien à installer chez les joueurs.",
   "net": "yes",
   "cmdHelp": [

@@ -140,6 +140,7 @@ func (a *App) startScan(roots []string) error {
 			c.Zips = slices.DeleteFunc(c.Zips, func(p string) bool { return !exists(p) })
 			return nil
 		})
+		a.twSetup() // Teeworlds web trouvé : prêt à démarrer
 		s.mu.Lock()
 		if !s.stop {
 			s.last = time.Now()

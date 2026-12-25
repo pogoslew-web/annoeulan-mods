@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"serveurs-annoeulan/query"
@@ -72,7 +73,8 @@ type Live struct {
 }
 
 type App struct {
-	siteMu sync.Mutex // une seule écriture à la fois dans www\.htaccess
+	lienOn atomic.Bool // IP/teeworlds répond aux joueurs
+	siteMu sync.Mutex  // une seule écriture à la fois dans www\.htaccess
 	store  *Store
 	games  map[string]*Game
 	order  []string
@@ -882,8 +884,14 @@ func (a *App) lanPorts(s *Server, g *Game) *Server {
 	})
 	bad := false
 	for _, p := range g.Ports {
-		if p.Lan > p.Default && (cur[p.Key] < p.Default || cur[p.Key] > p.Lan || busy[cur[p.Key]]) {
-			bad = true
+		if p.Lan <= p.Default {
+			continue
+		}
+		bad = bad || cur[p.Key] < p.Default || cur[p.Key] > p.Lan || busy[cur[p.Key]]
+		for i := 0; !bad && !portFree(cur[p.Key], p.Proto, "127.0.0.1"); i++ { // un port met parfois une seconde à se libérer
+			if bad = i == 9; !bad { // pris par un autre programme (Teeworlds Web et ce panneau ouverts ensemble, par exemple)
+				time.Sleep(300 * time.Millisecond)
+			}
 		}
 	}
 	if !bad {

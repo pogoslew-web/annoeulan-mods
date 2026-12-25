@@ -1,0 +1,25 @@
+SITE ANNOEU'LAN MODS
+====================
+
+Le site des joueurs : jeux, téléchargements, chat, vote, tournois. Aucune connexion internet.
+
+INSTALLER
+1. WampServer doit être installé, et lancé une fois (icône verte).
+2. Décompresse tout le zip : clic droit > Extraire tout.
+3. Double-clique sur « installer-wamp.bat » et accepte la demande de Windows.
+WampServer est trouvé tout seul, sur n'importe quel disque.
+Le site s'ouvre à la fin et la fenêtre donne l'adresse pour les joueurs.
+Déjà installé : relance le même fichier, le chat, les pseudos et les réglages sont gardés.
+
+LES JEUX À TÉLÉCHARGER
+Le site les cherche tout seul sur tous les disques. Le bouton « Télécharger » n'apparaît que
+pour les jeux trouvés. Tu ajoutes un jeu : page d'administration > Jeux > Chercher maintenant.
+
+ADMINISTRATION
+Sur le PC serveur : http://localhost/annoeulan-mods/admin.php
+Tu choisis ton code à la première ouverture.
+
+FACULTATIF
+Teeworlds-Web.zip : le bouton « Teeworlds » apparaît dans le menu du site.
+Panneau-LAN.zip : les parties des autres jeux s'affichent sur l'accueil.
+Ajoutés avant ou après, ils se relient tout seuls.

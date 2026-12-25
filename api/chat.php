@@ -123,7 +123,7 @@ try {
             al_chat_update(function (&$d) use ($id, $dev, $action, $text, &$err) {
                 foreach ($d['messages'] as $i => &$m) {
                     if ($m['id'] !== $id) continue;
-                    if (($m['dev'] ?? '') !== $dev) { $err = 'Ce n’est pas ton message.'; return false; }
+                    if (!al_owns($m['dev'] ?? '')) { $err = 'Ce n’est pas ton message.'; return false; }
                     if (time() - $m['at'] > AL_EDIT_SECONDS) { $err = 'Trop tard : un message se modifie pendant 15 minutes.'; return false; }
                     if ($action === 'del') { array_splice($d['messages'], $i, 1); if ((int)$d['pinned'] === $id) $d['pinned'] = 0; }
                     else { $m['text'] = $text; $m['ed'] = time(); }

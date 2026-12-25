@@ -102,3 +102,6 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--cyan);bo
   .grid2{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
 }
 @media (min-width:1700px){.wrap>.card,.wrap>section{max-width:none}}
+
+.pl-tools{gap:10px;margin-bottom:6px}.pl-tools select{width:auto}
+.warn-text{color:#fbbf24}

@@ -110,6 +110,12 @@
       '.al-f{display:block;margin:0 0 10px}.al-f[hidden]{display:none}.al-f span{display:block;margin:0 0 4px;font-size:13px;color:#c5ccd8;font-weight:600}' +
       '.al-show{display:flex;align-items:center;gap:6px;font-size:13px;color:#a3abbb;cursor:pointer}.al-show input{width:auto}' +
       '.al-hint{margin:8px 0 0!important;font-size:12.5px!important;color:#8b93a5!important}' +
+      '.al-me-badge{display:inline-flex;align-items:center;gap:7px;max-width:220px;height:34px;padding:0 12px 0 4px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:inherit;font:600 13px/1 inherit;cursor:pointer;white-space:nowrap;flex:none}' +
+      '.top-inner .al-me-badge{margin-left:auto}.al-me-badge:hover{border-color:var(--ch-a,#7aa2ff)}.al-me-badge span{overflow:hidden;text-overflow:ellipsis}.al-me-badge small{font-size:11px}' +
+      '.al-me-av{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;font-style:normal;font-weight:700;font-size:12px;background:hsl(var(--h,220) 45% 32%);color:#fff;flex:none}' +
+      '.al-me-badge.empty .al-me-av{background:rgba(255,255,255,.12)}.al-me-badge.warn{border-color:rgba(251,191,36,.55)}.al-me-warn{color:#fbbf24}' +
+      'html[data-theme=light] .al-me-badge{border-color:rgba(0,0,0,.15);background:#fff}' +
+      '@media (max-width:1100px){.al-me-badge{padding:0 3px;gap:0}.al-me-badge span,.al-me-badge small{display:none}.al-me-badge.warn .al-me-av{box-shadow:0 0 0 2px #fbbf24}}' +
       '.al-toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2500;max-width:min(460px,92vw);display:flex;flex-direction:column;gap:3px;text-align:left;padding:12px 16px;border-radius:12px;border:1px solid var(--ch-a,#7aa2ff);background:#121722;color:#e6e9ef;font:14px/1.4 "Segoe UI",Arial,sans-serif;cursor:pointer;box-shadow:0 12px 30px rgba(0,0,0,.5)}.al-toast span{color:#a3abbb;font-size:13px}';
     document.head.appendChild(s);
   }
@@ -184,6 +190,33 @@
   }
   /** Garantit un pseudo protégé : le renvoie tout de suite, sinon ouvre la fenêtre (choix du pseudo ou ajout du code ; '' si annulé). */
   function ensureName(why) { return state.name && state.protected ? Promise.resolve(state.name) : askName(why); }
+
+  /* ---------- badge « mon pseudo » dans la barre du haut (toutes les pages) ---------- */
+  function badge() {
+    if (ONLINE_SITE) return;
+    var host = document.querySelector('.sidebar') || document.querySelector('.top-inner');
+    if (!host) return;
+    css();
+    var b = document.querySelector('.al-me-badge');
+    if (!b) {
+      b = document.createElement('button');
+      b.type = 'button'; b.className = 'al-me-badge';
+      b.addEventListener('click', function () { askName('', state.name && !state.protected ? 'claim' : undefined); });
+      var th = host.querySelector('.dv-theme-btn');
+      if (th) host.insertBefore(b, th); else host.appendChild(b);
+    }
+    var n = state.name, h = hue(n || '?');
+    b.classList.toggle('warn', !!n && !state.protected);
+    b.classList.toggle('empty', !n);
+    b.setAttribute('aria-label', n ? 'Mon pseudo : ' + n : 'Choisir mon pseudo');
+    b.title = !n ? 'Choisir ton pseudo, ou récupérer celui que tu as déjà (avec son code secret)'
+      : state.protected ? 'Ton pseudo, protégé par ton code secret : clic pour le changer ou changer le code'
+      : 'Ton pseudo n’est pas protégé : clic pour ajouter un code secret';
+    b.innerHTML = !n ? '<i class="al-me-av">?</i><span>Choisir mon pseudo</span>'
+      : '<i class="al-me-av" style="--h:' + h + '">' + esc(Array.from(n)[0] || '?').toUpperCase() + '</i><span>' + esc(n) + '</span>' + (state.protected ? '<small aria-label="protégé">🔒</small>' : '<small class="al-me-warn">à protéger</small>');
+  }
+  listeners.push(badge);
+  lan.then(function (ok) { if (ok) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', badge); else badge(); } });
 
   window.AL = {
     root: ROOT.href, store: store, dev: dev, api: api, lan: lan, online: ONLINE_SITE,

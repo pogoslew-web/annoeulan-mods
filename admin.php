@@ -329,6 +329,50 @@ try {
             });
             al_log(($id ? 'Tournoi modifié : ' : 'Tournoi créé : ') . $name);
             redirect(['p' => 'tournaments', 'edit' => $newId], $id ? 'Tournoi enregistré.' : 'Tournoi créé.');
+        case 'lan_close':                                           // fin de LAN : bilan gardé dans « Nos LAN »
+            $prevLans = (array)(al_site()['lans'] ?? []);
+            $since = max(time() - 48 * 3600, (int)($prevLans[0]['at'] ?? 0));
+            $tids = []; $vids = [];
+            foreach ($prevLans as $l) { $tids = array_merge($tids, (array)($l['tids'] ?? [])); if (!empty($l['vote_id'])) $vids[] = $l['vote_id']; }
+            $names = [];
+            foreach ((array)(al_pseudos()['users'] ?? []) as $u) if (($u['name'] ?? '') !== '' && (int)($u['seen'] ?? 0) >= $since) $names[] = $u['name'];
+            natcasesort($names); $names = array_values($names);
+            $vs = al_read('vote-state') + ['players' => [], 'session' => null];
+            foreach ((array)$vs['players'] as $pl) if ((int)($pl['seen'] ?? 0) >= $since && !in_array($pl['name'], $names, true)) $names[] = $pl['name'];
+            $wins = []; $newT = [];
+            foreach (al_site()['tournaments'] as $t) {
+                if (($t['winner'] ?? '') === '' || in_array($t['id'], $tids, true)) continue;
+                $wins[] = ['name' => $t['name'], 'game' => $t['game_name'] ?? '' ?: ($catalog[$t['game']]['name'] ?? (string)$t['game']), 'winner' => $t['winner'], 'players' => count((array)$t['players'])];
+                $newT[] = $t['id'];
+            }
+            $vote = null; $s = $vs['session'];
+            if ($s && ($s['status'] ?? '') === 'closed' && !empty($s['winner']) && !in_array($s['id'] ?? '', $vids, true))
+                $vote = ['id' => $s['id'] ?? '', 'game' => $catalog[$s['winner']]['name'] ?? (string)$s['winner'], 'votes' => count((array)($s['votes'] ?? []))];
+            $msgs = 0; foreach ((array)(al_chat_data()['messages'] ?? []) as $m) if ((int)($m['at'] ?? 0) >= $since && empty($m['sys'])) $msgs++;
+            $title = al_cut(trim((string)post('title')), 80); if ($title === '') $title = 'LAN du ' . date('d/m/Y');
+            $entry = ['id' => al_id(), 'at' => time(), 'date' => date('Y-m-d'), 'title' => $title, 'note' => al_cut(trim((string)post('note')), 600),
+                'players' => $names, 'tournaments' => $wins, 'vote' => $vote ? ['game' => $vote['game'], 'votes' => $vote['votes']] : null, 'messages' => $msgs,
+                'tids' => $newT, 'vote_id' => $vote['id'] ?? ''];
+            al_site_update(function (&$d) use ($entry) { $d['lans'] = array_values(array_merge([$entry], (array)($d['lans'] ?? []))); });
+            al_log('LAN clôturée : ' . $title);
+            redirect(['p' => 'lans'], 'LAN clôturée : « ' . $title . ' » est maintenant dans l’onglet Nos LAN du site (' . count($names) . ' joueur' . (count($names) > 1 ? 's' : '') . ', ' . count($wins) . ' tournoi' . (count($wins) > 1 ? 's' : '') . ').');
+        case 'lan_save':
+        case 'lan_delete':
+            $lid = preg_replace('/[^a-z0-9_]/i', '', (string)post('id'));
+            $title = al_cut(trim((string)post('title')), 80); $note = al_cut(trim((string)post('note')), 600);
+            $dt = DateTime::createFromFormat('Y-m-d', (string)post('date'));
+            $found = al_site_update(function (&$d) use ($lid, $action, $title, $note, $dt) {
+                foreach ((array)($d['lans'] ?? []) as $i => $l) {
+                    if (($l['id'] ?? '') !== $lid) continue;
+                    if ($action === 'lan_delete') array_splice($d['lans'], $i, 1);
+                    else { if ($title !== '') $d['lans'][$i]['title'] = $title; $d['lans'][$i]['note'] = $note; if ($dt) $d['lans'][$i]['date'] = $dt->format('Y-m-d'); }
+                    return true;
+                }
+                return false;
+            });
+            if (!$found) redirect(['p' => 'lans'], 'Session introuvable.', 'err');
+            al_log($action === 'lan_delete' ? 'Session retirée de Nos LAN' : 'Session de Nos LAN modifiée');
+            redirect(['p' => 'lans'], $action === 'lan_delete' ? 'Session retirée de l’onglet Nos LAN.' : 'Session enregistrée.');
         case 'tour_delete':
             $id = (string)post('id');
             al_site_update(function (&$d) use ($id) { $d['tournaments'] = array_values(array_filter($d['tournaments'], function ($t) use ($id) { return $t['id'] !== $id; })); });
@@ -440,9 +484,9 @@ $form = function ($action, $inner, $attrs = '') use ($tok) { return '<form metho
 $confirm = function ($msg) { return ' onsubmit="return confirm(\'' . h(addslashes($msg)) . '\')"'; };
 
 $NAV = ['dashboard' => 'Tableau de bord', 'chat' => 'Chat', 'vote' => 'Vote', 'tournaments' => 'Tournois', 'players' => 'Joueurs',
-    'announce' => 'Annonce', 'news' => 'Actualités', 'rules' => 'Règles', 'games' => 'Jeux', 'suggestions' => 'Suggestions', 'settings' => 'Réglages'];
+    'announce' => 'Annonce', 'news' => 'Actualités', 'rules' => 'Règles', 'games' => 'Jeux', 'suggestions' => 'Suggestions', 'lans' => 'Nos LAN', 'settings' => 'Réglages'];
 // menu rangé par moment d'utilisation
-$GROUPS = ['Pendant la LAN' => ['dashboard', 'chat', 'vote', 'tournaments', 'players'], 'Contenu du site' => ['announce', 'news', 'rules', 'games', 'suggestions'], 'Configuration' => ['settings']];
+$GROUPS = ['Pendant la LAN' => ['dashboard', 'chat', 'vote', 'tournaments', 'players'], 'Contenu du site' => ['announce', 'news', 'rules', 'games', 'suggestions', 'lans'], 'Configuration' => ['settings']];
 $DESC = [
     'dashboard' => 'Vue d’ensemble : qui est là, ce qui est en cours, et l’annonce rapide.',
     'chat' => 'Allumer ou couper le chat, écrire au nom de l’organisation, supprimer ou épingler des messages.',
@@ -454,6 +498,7 @@ $DESC = [
     'rules' => 'Les règles de l’onglet Règles, dans l’ordre d’affichage.',
     'games' => 'Disponibilité de chaque jeu sur le site (badge, bouton Télécharger, jeu à venir).',
     'suggestions' => 'Les jeux proposés par les joueurs, avec leurs votes.',
+    'lans' => 'Les LAN passées, affichées dans l’onglet « Nos LAN » du site. « Clôturer la LAN » y ajoute le bilan de la session en un clic.',
     'settings' => 'Réglages du site, code administrateur, sauvegarde et journal.',
 ];
 if (!isset($NAV[$page])) $page = 'dashboard';
@@ -461,6 +506,8 @@ $body = '';
 
 switch ($page) {
 case 'dashboard':
+    $pseudoStat = [0, 0];
+    foreach ((array)(al_pseudos()['users'] ?? []) as $u) if (($u['name'] ?? '') !== '') { $pseudoStat[0]++; if (empty($u['pin'])) $pseudoStat[1]++; }
     $sess = $vote['session'];
     $openT = count(array_filter($site['tournaments'], function ($t) { return $t['status'] === 'open' && empty($t['hidden']); }));
     $over = count((array)$site['games']);
@@ -470,6 +517,7 @@ case 'dashboard':
         . '<a class="stat" href="' . self_url(['p' => 'tournaments']) . '"><b>' . $openT . '</b><span>tournoi' . ($openT > 1 ? 's' : '') . ' ouvert' . ($openT > 1 ? 's' : '') . '</span></a>'
         . '<a class="stat" href="' . self_url(['p' => 'news']) . '"><b>' . (is_array($site['news']) ? count($site['news']) : 'Site') . '</b><span>actualités</span></a>'
         . '<a class="stat" href="' . self_url(['p' => 'games']) . '"><b>' . $over . '</b><span>jeu' . ($over > 1 ? 'x' : '') . ' modifié' . ($over > 1 ? 's' : '') . '</span></a>'
+        . '<a class="stat" href="' . self_url(['p' => 'players']) . '"><b>' . $pseudoStat[0] . '</b><span>pseudo' . ($pseudoStat[0] > 1 ? 's' : '') . ($pseudoStat[1] ? ' · <span class="warn-text">' . $pseudoStat[1] . ' sans code</span>' : ' · tous protégés') . '</span></a>'
         . '<a class="stat" href="' . self_url(['p' => 'announce']) . '"><b>' . ($site['announcement']['on'] ? 'Affichée' : 'Masquée') . '</b><span>annonce</span></a>'
         . '</div>';
     $body .= '<div class="grid2"><section class="card"><h2>Annonce rapide</h2>' . $form('announce',
@@ -478,6 +526,7 @@ case 'dashboard':
         . '<label class="check"><input type="checkbox" name="on" value="1"' . ($site['announcement']['on'] ? ' checked' : '') . '> Afficher</label><button class="btn">Enregistrer</button></div>') . '</section>';
     $body .= '<section class="card"><h2>Joueurs connectés</h2>' . ($online ? '<div class="chips">' . implode('', array_map(function ($n) { return '<span class="chip">' . h($n) . '</span>'; }, $online)) . '</div>' : '<p class="muted">Personne n’est connecté à l’onglet Vote pour l’instant.</p>')
         . ($sess && $sess['status'] === 'open' ? '<p>Vote en cours : ' . count((array)$sess['votes']) . ' vote(s).</p>' . $form('vote_close', '<button class="btn">Clore le vote maintenant</button>') : '') . '</section></div>';
+    $body .= '<section class="card"><h2>Fin de la LAN</h2><p class="muted">En fin de soirée, « Clôturer la LAN » ajoute le bilan (joueurs, vainqueurs des tournois, jeu choisi au vote) à l’onglet Nos LAN du site.</p><a class="btn" href="' . self_url(['p' => 'lans']) . '#cloturer">Clôturer la LAN…</a></section>';
     $log = array_slice(al_read('admin-log'), 0, 8);
     $body .= '<section class="card"><h2>Dernières actions</h2>' . log_table($log) . '<a class="link" href="' . self_url(['p' => 'settings']) . '#journal">Tout le journal →</a></section>';
     break;
@@ -660,6 +709,28 @@ case 'vote':
         . $form('vote_wipe', '<button class="btn danger">Tout remettre à zéro (joueurs, vote, tirage)</button>', $confirm('Remettre à zéro les joueurs, le vote et le tirage ?')) . '</section>';
     break;
 
+case 'lans':
+    $lans = (array)($site['lans'] ?? []);
+    $since = max(time() - 48 * 3600, (int)($lans[0]['at'] ?? 0));
+    $nb = 0; foreach ((array)(al_pseudos()['users'] ?? []) as $u) if (($u['name'] ?? '') !== '' && (int)($u['seen'] ?? 0) >= $since) $nb++;
+    $tw = count(array_filter($site['tournaments'], function ($t) use ($lans) { $ids = []; foreach ($lans as $l) $ids = array_merge($ids, (array)($l['tids'] ?? [])); return ($t['winner'] ?? '') !== '' && !in_array($t['id'], $ids, true); }));
+    $body .= '<section class="card" id="cloturer"><h2>Clôturer la LAN</h2><p class="muted">À faire à la fin de la soirée : le bilan est ajouté à l’onglet « Nos LAN » du site. '
+        . 'Pour l’instant : <b>' . $nb . '</b> joueur' . ($nb > 1 ? 's' : '') . ' venu' . ($nb > 1 ? 's' : '') . ' depuis ' . ($lans ? 'la dernière clôture' : '48 h') . ', <b>' . $tw . '</b> tournoi' . ($tw > 1 ? 's' : '') . ' avec un vainqueur, le résultat du dernier vote et le nombre de messages du chat. Rien n’est effacé.</p>'
+        . $form('lan_close', '<div class="row"><label class="grow">Titre<input name="title" maxlength="80" placeholder="LAN du ' . date('d/m/Y') . '"></label></div>'
+        . '<label>Petit mot (facultatif)<textarea name="note" rows="2" maxlength="600" placeholder="Ex. : 18 joueurs, ambiance au top, pizza à 21 h !"></textarea></label><button class="btn">Clôturer la LAN</button>', $confirm('Clôturer la LAN et ajouter son bilan à l’onglet Nos LAN ?')) . '</section>';
+    $body .= '<section class="card"><h2>LAN passées (' . count($lans) . ')</h2>';
+    if (!$lans) $body .= '<p class="muted">Aucune pour l’instant : l’onglet Nos LAN du site affiche son message d’attente.</p>';
+    foreach ($lans as $l) {
+        $w = implode(' · ', array_map(function ($t) { return '🏆 ' . h($t['name']) . ' : ' . h($t['winner']); }, (array)($l['tournaments'] ?? [])));
+        $body .= '<article class="item"><div style="flex:1;min-width:0"><span class="date">' . h(date('d/m/Y', strtotime($l['date']))) . '</span><h3>' . h($l['title']) . '</h3><p class="muted">'
+            . count((array)$l['players']) . ' joueur' . (count((array)$l['players']) > 1 ? 's' : '') . ($w !== '' ? ' · ' . $w : '') . (!empty($l['vote']) ? ' · 🗳 ' . h($l['vote']['game']) : '') . ' · ' . (int)($l['messages'] ?? 0) . ' messages</p>'
+            . '<details><summary class="link">Modifier</summary>' . $form('lan_save', '<input type="hidden" name="id" value="' . h($l['id']) . '"><div class="row"><label class="grow">Titre<input name="title" maxlength="80" value="' . h($l['title']) . '"></label><label>Date<input type="date" name="date" value="' . h($l['date']) . '"></label></div>'
+            . '<label>Petit mot<textarea name="note" rows="2" maxlength="600">' . h($l['note'] ?? '') . '</textarea></label><button class="btn ghost">Enregistrer</button>') . '</details></div><div class="actions">'
+            . $form('lan_delete', '<input type="hidden" name="id" value="' . h($l['id']) . '"><button class="btn ghost small danger">Retirer</button>', $confirm('Retirer « ' . $l['title'] . ' » de l’onglet Nos LAN ?')) . '</div></article>';
+    }
+    $body .= '</section>';
+    break;
+
 case 'players':
     $p = al_pseudos(); $now = time(); $rows = [];
     $on = array_flip(array_map('mb_strtolower', $online));
@@ -673,9 +744,13 @@ case 'players':
     $body .= '<section class="card"><h2>Pseudos (' . count($rows) . ')</h2>';
     if (!$rows) $body .= '<p class="muted">Aucun pseudo pour l’instant.</p>';
     else {
-        $body .= '<div class="table"><table><thead><tr><th>Pseudo</th><th>Protection</th><th>Dernière visite</th><th>Adresse</th><th></th></tr></thead><tbody>';
+        $body .= '<div class="row pl-tools"><input type="search" id="pl-q" placeholder="Rechercher un pseudo ou une adresse…" aria-label="Rechercher un pseudo ou une adresse" class="grow">'
+            . '<select id="pl-f" aria-label="Filtrer"><option value="">Tous</option><option value="on">En ligne</option><option value="nocode">Sans code</option><option value="code">Protégés par un code</option></select>'
+            . '<select id="pl-s" aria-label="Trier"><option value="seen">Dernière visite (récent)</option><option value="name">Pseudo (A → Z)</option><option value="since">Arrivée (récent)</option></select></div><p class="muted small" id="pl-n" aria-live="polite"></p>';
+        $body .= '<div class="table"><table id="pl-t"><thead><tr><th>Pseudo</th><th>Protection</th><th>Dernière visite</th><th>Adresse</th><th></th></tr></thead><tbody>';
         foreach ($rows as $u) {
-            $body .= '<tr><td><b>' . h($u['name']) . '</b>' . (isset($on[mb_strtolower($u['name'])]) ? ' <span class="pill open">en ligne</span>' : '') . '</td>'
+            $isOn = isset($on[mb_strtolower($u['name'])]);
+            $body .= '<tr data-n="' . h(mb_strtolower($u['name'] . ' ' . ($u['ip'] ?? ''))) . '" data-name="' . h(mb_strtolower($u['name'])) . '" data-seen="' . (int)($u['seen'] ?? 0) . '" data-since="' . (int)($u['at'] ?? 0) . '" data-code="' . (!empty($u['pin']) ? 1 : 0) . '" data-on="' . ($isOn ? 1 : 0) . '"><td><b>' . h($u['name']) . '</b>' . (isset($on[mb_strtolower($u['name'])]) ? ' <span class="pill open">en ligne</span>' : '') . '</td>'
                 . '<td>' . (!empty($u['pin']) ? '🔒 code secret' : '<span class="muted">sans code</span>') . '</td>'
                 . '<td>' . (!empty($u['seen']) ? fr_date((int)$u['seen']) : '—') . '</td><td><code>' . h($u['ip'] ?? '') . '</code></td><td class="actions">'
                 . (!empty($u['pin']) ? $form('player_code_reset', '<input type="hidden" name="dev" value="' . h($u['dev']) . '"><button class="btn ghost small">Réinitialiser le code</button>', $confirm('Réinitialiser le code secret de « ' . $u['name'] . ' » ? Il gardera son pseudo et choisira un nouveau code.')) : '')
@@ -683,6 +758,12 @@ case 'players':
                 . '</td></tr>';
         }
         $body .= '</tbody></table></div>';
+        // recherche, filtre et tri sans recharger la page (rien ne part sur le réseau)
+        $body .= '<script>(function(){var q=document.getElementById("pl-q"),f=document.getElementById("pl-f"),s=document.getElementById("pl-s"),tb=document.querySelector("#pl-t tbody"),n=document.getElementById("pl-n"),rows=[].slice.call(tb.rows);'
+            . 'function run(){var t=q.value.trim().toLowerCase(),k=f.value,v=0;rows.sort(function(a,b){var x=s.value;return x==="name"?a.dataset.name.localeCompare(b.dataset.name,"fr"):(+b.dataset[x])-(+a.dataset[x]);});'
+            . 'rows.forEach(function(r){var ok=(!t||r.dataset.n.indexOf(t)>=0)&&(!k||(k==="on"&&r.dataset.on==="1")||(k==="code"&&r.dataset.code==="1")||(k==="nocode"&&r.dataset.code==="0"));r.hidden=!ok;if(ok)v++;tb.appendChild(r);});'
+            . 'n.textContent=v+" pseudo"+(v>1?"s":"")+" affiché"+(v>1?"s":"")+" sur "+rows.length+".";}'
+            . 'q.addEventListener("input",run);f.addEventListener("change",run);s.addEventListener("change",run);run();})();</script>';
     }
     $body .= '</section>';
     break;
@@ -736,5 +817,5 @@ function flash() {
 }
 function page_shell($title, $content) {
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex">'
-        . '<meta name="theme-color" content="#0b0e14"><title>' . h($title) . ' — Administration Annoeu\'LAN</title><link rel="stylesheet" href="css/admin.css?v=11"><link rel="stylesheet" href="css/admin-dev.css?v=11"><script src="js/theme-dev.js?v=10"></script></head><body>' . $content . '</body></html>';
+        . '<meta name="theme-color" content="#0b0e14"><title>' . h($title) . ' — Administration Annoeu\'LAN</title><link rel="stylesheet" href="css/admin.css?v=12"><link rel="stylesheet" href="css/admin-dev.css?v=12"><script src="js/theme-dev.js?v=10"></script></head><body>' . $content . '</body></html>';
 }

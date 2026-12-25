@@ -383,16 +383,37 @@
     };
   })();
 
+  /* ---------- Nos LAN : sessions clôturées depuis l'admin (le message d'attente reste si la liste est vide) ---------- */
+  function lans(list) {
+    var wrap = document.querySelector('#view-lans .lans-wrap');
+    if (!wrap || !Array.isArray(list)) return;
+    var empty = wrap.querySelector('.lans-empty'), box = wrap.querySelector('.lans-list');
+    if (empty) empty.hidden = list.length > 0;
+    if (!list.length) { if (box) box.remove(); return; }
+    if (!box) { box = document.createElement('div'); box.className = 'lans-list'; wrap.appendChild(box); }
+    box.innerHTML = list.map(function (l) {
+      var d = (l.date || '').split('-'), n = (l.players || []).length;
+      return '<article class="lan-card card-in"><div class="lan-head"><span class="lan-date">' + esc(d.length === 3 ? d[2] + '/' + d[1] + '/' + d[0] : l.date) + '</span><h3>' + esc(l.title) + '</h3></div>' +
+        (l.note ? '<p class="lan-note">' + esc(l.note).replace(/\\n|\n/g, '<br>') + '</p>' : '') +
+        '<ul class="lan-facts">' + (n ? '<li><b>' + n + '</b> joueur' + (n > 1 ? 's' : '') + '</li>' : '') + (l.tournaments && l.tournaments.length ? '<li><b>' + l.tournaments.length + '</b> tournoi' + (l.tournaments.length > 1 ? 's' : '') + '</li>' : '') +
+        (l.messages ? '<li><b>' + l.messages + '</b> message' + (l.messages > 1 ? 's' : '') + ' dans le chat</li>' : '') + '</ul>' +
+        (l.tournaments && l.tournaments.length ? '<ul class="lan-wins">' + l.tournaments.map(function (t) { return '<li><span class="lan-cup">🏆</span><span><b>' + esc(t.winner) + '</b> remporte ' + esc(t.name) + (t.game && t.game !== t.name ? ' <small>(' + esc(t.game) + ')</small>' : '') + '</span></li>'; }).join('') + '</ul>' : '') +
+        (l.vote ? '<p class="lan-vote">🗳 Jeu choisi au vote : <b>' + esc(l.vote.game) + '</b>' + (l.vote.votes ? ' <small>(' + l.vote.votes + ' vote' + (l.vote.votes > 1 ? 's' : '') + ')</small>' : '') + '</p>' : '') +
+        (n ? '<details class="lan-players"><summary>Les joueurs présents</summary><p>' + l.players.map(esc).join(' · ') + '</p></details>' : '') + '</article>';
+    }).join('');
+  }
+
   /* ---------- tout appliquer ---------- */
   function apply(d) {
     if (!d || d.api !== 'annoeulan-site') return;
     data = d;
-    var key = JSON.stringify([d.announcement, d.news, d.rules, d.games, d.settings]);
+    var key = JSON.stringify([d.announcement, d.news, d.rules, d.games, d.settings, d.lans]);
     if (key !== lastKey) {
       lastKey = key;
       announce(d.announcement);
       news(d.news);
       rules(d.rules);
+      lans(d.lans);
       games(d.games);
       if (d.settings && d.settings.server_ip) [].forEach.call(document.querySelectorAll('.srv-ip'), function (e) { e.textContent = d.settings.server_ip; });
     }

@@ -129,12 +129,35 @@ function al_adopt_previous() {
         $p['users'][$dev] = $p['users'][$from] + ['changes' => []];
         unset($p['users'][$from]);
         $p['keys'][$p['users'][$dev]['key'] ?? al_pseudo_key($p['users'][$dev]['name'])] = $dev;
+        al_note_move($p, $from, $dev);
         if (!empty($p['sanctions'][$from])) { $p['sanctions'][$dev] = $p['sanctions'][$from]; unset($p['sanctions'][$from]); }
     });
     al_me(true);
 }
 function al_pseudos() { return al_read('pseudos') + ['users' => [], 'keys' => [], 'sanctions' => [], 'ips' => [], 'fails' => []]; }
 
+/**
+ * Le message/commentaire/fichier écrit par l'appareil $owner est-il à moi ? Oui si c'est mon appareil, ou un ancien
+ * appareil dont le pseudo est passé sur le mien (ancien jeton repris, ou pseudo récupéré avec son code) : le joueur garde
+ * la main sur ce qu'il a écrit avant, sur tous les sites.
+ */
+function al_owns($owner) {
+    static $moved = null;
+    $dev = al_dev_id(); $owner = (string)$owner;
+    if ($dev === '' || $owner === '' || $owner === 'org') return false;
+    if ($owner === $dev) return true;
+    if ($moved === null) $moved = (array)(al_pseudos()['moved'] ?? []);
+    for ($i = 0; $i < 12 && isset($moved[$owner]); $i++) { $owner = (string)$moved[$owner]['to']; if ($owner === $dev) return true; }
+    return false;
+}
+/** Note qu'un pseudo est passé d'un appareil à un autre (dans le registre, à l'intérieur d'un al_update). */
+function al_note_move(&$p, $from, $to) {
+    if ($from === '' || $to === '' || $from === $to) return;
+    $p['moved'] = (array)($p['moved'] ?? []);
+    unset($p['moved'][$to]);                                       // l'appareil d'arrivée redevient le propriétaire final
+    $p['moved'][$from] = ['to' => $to, 'at' => time()];
+    if (count($p['moved']) > 5000) $p['moved'] = array_slice($p['moved'], -5000, null, true);
+}
 /** Appareil courant : dev, pseudo, sanctions. */
 function al_me($fresh = false) {
     static $me = null;
@@ -219,6 +242,7 @@ function al_claim($name, $code = '', $recover = false) {
                 if (($p['users'][$dev]['name'] ?? '') !== '' && isset($p['keys'][$p['users'][$dev]['key'] ?? ''])) unset($p['keys'][$p['users'][$dev]['key']]);
                 unset($p['users'][$owner]);
                 $p['users'][$dev] = $mine; $p['keys'][$mine['key']] = $dev;
+                al_note_move($p, $owner, $dev);
                 $info = 'Pseudo récupéré sur cet appareil.';
                 return '';
             }
@@ -328,7 +352,7 @@ function al_chat_public($m, $dev) {
     $rx = [];
     foreach ((array)($m['rx'] ?? []) as $e => $who) $rx[] = ['e' => $e, 'n' => count($who), 'me' => isset($who[$dev]), 'who' => array_values(array_slice($who, 0, 12))];
     $o = ['id' => $m['id'], 'ch' => $m['ch'], 'name' => $m['name'], 'text' => $m['text'], 'at' => $m['at'], 'ed' => (int)($m['ed'] ?? 0),
-        'org' => !empty($m['org']), 'sys' => !empty($m['sys']), 'mine' => $dev !== '' && ($m['dev'] ?? '') === $dev, 'rx' => $rx];
+        'org' => !empty($m['org']), 'sys' => !empty($m['sys']), 'mine' => $dev !== '' && al_owns($m['dev'] ?? ''), 'rx' => $rx];
     if (!empty($m['re'])) $o['re'] = $m['re'];
     if (!empty($m['inv'])) {
         $j = (array)($m['inv']['joined'] ?? []);

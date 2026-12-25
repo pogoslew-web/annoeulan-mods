@@ -144,6 +144,14 @@ L'appareil est reconnu par un identifiant aléatoire gardé dans le navigateur, 
 
 **Protection contre l'usurpation** : chaque pseudo est protégé par un **code secret** (4 à 32 caractères, gardé chiffré sur le serveur) choisi avec le pseudo. Personne ne peut prendre un pseudo protégé, ni un pseudo qui lui ressemble (`B0b`, `Bob`, `BOOB`, `rnomo`/`momo`…). Sur un autre appareil ou navigateur, le joueur retrouve son pseudo avec **« Récupérer mon pseudo »** et son code (l'ancien appareil le perd) ; 5 codes faux bloquent les essais 15 minutes. Le code est **obligatoire** pour écrire dans le chat, commenter, voter, proposer un jeu ou s'inscrire à un tournoi : un pseudo créé avant les codes ouvre d'office la fenêtre pour en ajouter un (bouton « Protéger » dans le chat). Code oublié : page **Joueurs** de l'administration du site ou partie Modération du panneau du serveur, « Réinitialiser le code secret ».
 
+**Badge du pseudo** en haut à droite de chaque page (accueil et fiches) : pseudo du joueur et 🔒 s'il est protégé ; un clic ouvre la fenêtre pour choisir, changer, protéger ou récupérer son pseudo. Les messages, commentaires et fichiers écrits avant restent modifiables par leur auteur quand il retrouve son pseudo sur un autre appareil (ou après la mise à jour de l'identifiant d'appareil).
+
+## Fin de LAN : onglet « Nos LAN »
+
+Dans l'administration, page **Nos LAN** (ou raccourci « Clôturer la LAN… » du tableau de bord) : en fin de soirée, **Clôturer la LAN** ajoute le bilan de la session à l'onglet « Nos LAN » du site : date, titre, petit mot, joueurs venus, vainqueurs des tournois, jeu choisi au vote et nombre de messages du chat. Rien n'est effacé ; chaque session peut ensuite être modifiée ou retirée. Tant qu'aucune LAN n'est clôturée, l'onglet garde son message d'attente.
+
+Page **Joueurs** de l'administration : recherche (pseudo ou adresse), filtre (en ligne, sans code, protégés) et tri ; le tableau de bord indique le nombre de pseudos et ceux sans code.
+
 ## Commentaires et fichiers (fiches des jeux)
 
 En bas de chaque fiche, section **Commentaires** (lien « Commentaires (n) » en haut de la fiche) : astuces, configs, sauvegardes, captures… Réponses, « Utile », modification (15 min) et suppression de ses commentaires, signalement, tri.

@@ -40,7 +40,7 @@ function cm_state($page, $extra = []) {
         foreach ((array)($m['files'] ?? []) as $fid) if (isset($up[$fid])) $files[] = al_file_public($fid, $up[$fid]);
         $likes = (array)($m['likes'] ?? []);
         $list[] = ['id' => $m['id'], 're' => $m['re'] ?? '', 'name' => $m['name'], 'text' => $m['text'], 'at' => $m['at'], 'ed' => (int)($m['ed'] ?? 0),
-            'org' => !empty($m['org']), 'mine' => $me['dev'] !== '' && $m['dev'] === $me['dev'], 'files' => $files,
+            'org' => !empty($m['org']), 'mine' => $me['dev'] !== '' && al_owns($m['dev']), 'files' => $files,
             'likes' => count($likes), 'liked' => in_array($me['dev'], $likes, true)];
     }
     return array_merge(['ok' => true, 'api' => 'annoeulan-comments', 'page' => $page, 'on' => (bool)$set['on'], 'uploads' => (bool)$set['uploads'],
@@ -169,7 +169,7 @@ try {
                         $c['list'][$i]['likes'] = array_values($l);
                         return '';
                     }
-                    if ($m['dev'] !== $dev) return 'Ce n’est pas ton commentaire.';
+                    if (!al_owns($m['dev'])) return 'Ce n’est pas ton commentaire.';
                     if ($action === 'del') { $own = $m; return ''; }
                     if (time() - $m['at'] > AL_EDIT_SECONDS) return 'Trop tard : un commentaire se modifie pendant 15 minutes.';
                     if ($text === '' && empty($m['files'])) return 'Commentaire vide.';

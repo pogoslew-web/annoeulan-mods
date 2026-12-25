@@ -116,3 +116,18 @@ a.sg-badge:hover{background:rgba(74,222,128,.2)}
 /* cadres de l'accueil : le texte ne colle plus au bord */
 #view-home .home-section{padding:18px 20px}#view-home .session-item{padding:12px 14px}
 @media (max-width:600px){#view-home .home-section{padding:14px}}
+
+/* ---------- Nos LAN : sessions clôturées depuis l'administration ---------- */
+.lans-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:16px;align-items:start}
+.lan-card{border:1px solid var(--border,#252c3a);border-radius:12px;background:var(--bg-card,#12161f);padding:18px 20px}
+.lan-card .lan-head{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}
+.lan-card h3{margin:0;font-size:1.1rem}
+.lan-date{font-family:var(--font-mono,monospace);font-size:.75rem;color:var(--neon-cyan,#7aa2ff)}
+.lan-note{margin:0 0 10px;color:var(--text-muted,#9aa3b5);font-size:.9rem}
+.lan-facts{display:flex;flex-wrap:wrap;gap:6px 16px;list-style:none;margin:0 0 10px;padding:0;font-size:.85rem;color:var(--text-muted,#9aa3b5)}
+.lan-facts b{color:var(--text,#e6e9ef)}
+.lan-wins{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:6px;font-size:.9rem}
+.lan-wins li{display:flex;gap:8px;align-items:baseline}.lan-wins small{color:var(--text-muted,#9aa3b5)}
+.lan-vote{margin:0 0 10px;font-size:.9rem}
+.lan-players summary{cursor:pointer;font-size:.85rem;color:var(--text-muted,#9aa3b5)}
+.lan-players p{margin:8px 0 0;font-size:.85rem;line-height:1.6}

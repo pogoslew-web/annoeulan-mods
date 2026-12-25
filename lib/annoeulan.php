@@ -284,6 +284,7 @@ function al_site_defaults() {
         'rules' => null,         // null = garder les règles d'origine du site
         'games' => (object)[],   // id => ['status' => dispo|soon|off|bug|hidden, 'note' => '']
         'tournaments' => [],
+        'lans' => [],            // sessions passées (onglet « Nos LAN »), ajoutées par « Clôturer la LAN » dans l'admin
         'suggestions' => null,   // null = garder les suggestions d'origine du site
         'settings' => ['server_ip' => '', 'vote_admin_only' => false, 'next_lan' => '', 'lan_name' => ''],
     ];

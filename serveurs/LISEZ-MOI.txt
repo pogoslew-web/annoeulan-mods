@@ -19,6 +19,8 @@ INSTALLER
 5. Teeworlds AnnoeuLan : par défaut, seul le PC serveur lance les parties (chez les joueurs,
    « Héberger une partie » disparaît). Pour les autoriser : page Serveurs, interrupteur
    « Les joueurs peuvent héberger une partie ». Le jeu le demande au panneau (UDP 8302).
+   Le panneau donne aussi aux jeux le numéro du zip Teeworlds AnnoeuLan décompressé sur le
+   PC serveur : un joueur qui a un zip plus ancien est prévenu de télécharger le nouveau.
 
 FOURNIR LES JEUX
 1. Copie tes zips ou tes dossiers de jeux sur un disque du PC serveur.

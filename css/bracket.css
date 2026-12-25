@@ -150,3 +150,10 @@ html[data-theme=light] .tourn-page:fullscreen{background:#f6f7f9}
 /* vitesse : les tournois hors de l'écran ne sont dessinés qu'en s'en approchant (plein écran : toujours dessiné) */
 .al-tourns>.al-t.tb~.al-t.tb{content-visibility:auto;contain-intrinsic-size:auto 620px}
 :fullscreen .al-t.tb{content-visibility:visible}
+/* serveur du match (lancé depuis l'administration, adresse visible sur le site) */
+.tb-srv{display:flex;align-items:center;gap:6px;white-space:nowrap;margin:0;padding:6px 10px 8px;border-top:1px solid var(--tb-line);font-size:12px;color:var(--tb-muted)}
+.tb-srv b{color:var(--tb-ink,#e8ecf3);font-family:var(--font-mono,ui-monospace,monospace);user-select:all}
+.tb-srv .tb-f{margin-left:auto}.tb-srv button{border:1px solid var(--tb-line);background:none;border-radius:6px;padding:3px 8px;color:inherit;font:600 11px/1.2 inherit;cursor:pointer}
+.tb-srv .tb-go{margin:0;width:100%;color:var(--tb-acc,#8fd18f)}
+.tb-srv button:hover{border-color:currentColor}
+.srv-box{margin:4px 0 14px;padding:12px 14px;border:1px solid var(--tb-line,rgba(255,255,255,.12));border-radius:12px}.srv-box h3{margin:0 0 6px;font-size:15px}.srv-box form{margin:8px 0 0}

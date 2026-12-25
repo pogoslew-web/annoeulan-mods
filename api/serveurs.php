@@ -9,10 +9,9 @@ if (!al_is_lan_ip(al_client_ip())) al_json(['ok' => false, 'error' => 'Disponibl
 
 function serveurs_lire() {
     // port écrit par le programme quand il se relie au panneau lan-admin
-    $conf = al_decode((string)@file_get_contents(dirname(AL_ROOT) . '/lan-admin/data/serveurs.json.php'));
-    $port = (int)($conf['port'] ?? 0);
+    $port = al_serveurs_port();
     $off = ['on' => false, 'port' => 0, 'servers' => []];
-    if ($port < 1024 || $port > 65535) return $off;
+    if (!$port) return $off;
     $ctx = stream_context_create(['http' => ['timeout' => 1.5, 'header' => "Host: localhost:$port\r\n"]]);
     $d = json_decode((string)@file_get_contents("http://127.0.0.1:$port/api/public", false, $ctx, 0, 1048576), true);
     if (!is_array($d) || !is_array($d['servers'] ?? null)) return $off;

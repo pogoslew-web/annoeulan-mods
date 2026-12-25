@@ -5214,6 +5214,8 @@
    "map": "change_map {{.v}}",
    "say": "say {{.v}}",
    "kick": "kick {{.v}}",
+   "broadcast": "broadcast {{.v}}",
+   "team": "set_team {{.id}} {{.team}}",
    "players": {
     "cmd": "status",
     "re": "id=(?P<id>\\d+) addr=\\S+ (?:.* )?name='(?P<name>.*)' score=(?P<score>-?\\d+)"
@@ -5533,6 +5535,8 @@
    "map": "change_map {{.v}}",
    "say": "say {{.v}}",
    "kick": "kick {{.v}}",
+   "broadcast": "broadcast {{.v}}",
+   "team": "set_team {{.id}} {{.team}}",
    "players": {
     "cmd": "status",
     "re": "id=(?P<id>\\d+) addr=\\S+ (?:.* )?name='(?P<name>.*)' score=(?P<score>-?\\d+)"

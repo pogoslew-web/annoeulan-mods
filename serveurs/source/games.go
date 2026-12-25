@@ -85,12 +85,15 @@ type File struct {
 	Text   string   `json:"text"`
 }
 type Commands struct {
-	Stop    string `json:"stop,omitempty"`
-	Map     string `json:"map,omitempty"`
-	Say     string `json:"say,omitempty"`
-	Kick    string `json:"kick,omitempty"`
-	Next    string `json:"next,omitempty"`
-	Players *struct {
+	Stop string `json:"stop,omitempty"`
+	Map  string `json:"map,omitempty"`
+	Say  string `json:"say,omitempty"`
+	Kick string `json:"kick,omitempty"`
+	Next string `json:"next,omitempty"`
+	// Broadcast : message en grand au milieu de l'écran (sinon Say) ; Team : {{.id}} {{.team}}, -1 spectateur
+	Broadcast string `json:"broadcast,omitempty"`
+	Team      string `json:"team,omitempty"`
+	Players   *struct {
 		Cmd string `json:"cmd"`
 		Re  string `json:"re"`
 		Bot string `json:"bot,omitempty"`

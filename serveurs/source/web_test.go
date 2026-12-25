@@ -281,14 +281,14 @@ func TestOwnPollHidden(t *testing.T) {
 }
 
 func TestBeaconAnswer(t *testing.T) {
-	if r := beaconAnswer([]byte("AELAN?"), false); string(r) != "AELAN1 host=0" {
+	if r := beaconAnswer([]byte("AELAN?"), false, 0); string(r) != "AELAN1 host=0" {
 		t.Errorf("%q", r)
 	}
-	if r := beaconAnswer([]byte("AELAN? 1"), true); string(r) != "AELAN1 host=1" {
+	if r := beaconAnswer([]byte("AELAN? 1"), true, 0); string(r) != "AELAN1 host=1" {
 		t.Errorf("%q", r)
 	}
 	for _, q := range []string{"", "AELAN", "\xff\xff\xff\xffgie3", "AELAN1 host=1"} {
-		if r := beaconAnswer([]byte(q), true); r != nil {
+		if r := beaconAnswer([]byte(q), true, 3); r != nil {
 			t.Errorf("%q : réponse inattendue %q", q, r)
 		}
 	}

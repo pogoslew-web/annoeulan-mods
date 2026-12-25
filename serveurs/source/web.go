@@ -161,6 +161,8 @@ func (a *App) routes() http.Handler {
 	api("GET /api/servers/{id}/players", admin, func(r *http.Request) (any, error) { return a.players(r.PathValue("id")) })
 	api("POST /api/servers/{id}/{action}", admin, a.apiAction)
 	api("POST /api/hosted", admin, a.apiHosted)
+	api("POST /api/broadcast", admin, a.apiBroadcast)
+	api("GET /api/templates", admin, func(r *http.Request) (any, error) { return a.templates(), nil })
 	api("DELETE /api/hosted/{id}", admin, func(r *http.Request) (any, error) {
 		id := r.PathValue("id")
 		return nil, a.store.edit(func(c *Config) error {
@@ -598,8 +600,11 @@ func (a *App) apiSave(r *http.Request) (any, error) {
 	if err := body(r, &in); err != nil {
 		return nil, err
 	}
-	loc := isLocal(r)
-	id := r.PathValue("id")
+	return a.saveServer(in, r.PathValue("id"), isLocal(r))
+}
+
+// saveServer crée (id vide) ou modifie un serveur, avec toutes les vérifications.
+func (a *App) saveServer(in Server, id string, loc bool) (any, error) {
 	old := a.store.get(id)
 	if id != "" && old == nil {
 		return nil, httpError{404, "Ce serveur n'existe plus"}
@@ -607,9 +612,9 @@ func (a *App) apiSave(r *http.Request) (any, error) {
 	if old == nil && !loc {
 		return nil, errOnlyHere
 	}
-	s := &Server{ID: id, Game: in.Game, Install: in.Install, AutoStart: in.AutoStart, AutoRestart: in.AutoRestart, Public: in.Public, Window: in.Window, Args: strings.TrimSpace(in.Args), Settings: map[string]any{}, Ports: map[string]int{}}
+	s := &Server{ID: id, Game: in.Game, Install: in.Install, AutoStart: in.AutoStart, AutoRestart: in.AutoRestart, Public: in.Public, Window: in.Window, Args: strings.TrimSpace(in.Args), Settings: map[string]any{}, Ports: map[string]int{}, Tag: in.Tag}
 	if old != nil {
-		s.Game, s.Secret = old.Game, old.Secret
+		s.Game, s.Secret, s.Tag = old.Game, old.Secret, old.Tag
 	} else {
 		s.ID, s.Secret = randomHex(4), randomHex(10)
 	}
@@ -725,16 +730,19 @@ func (a *App) apiSave(r *http.Request) (any, error) {
 }
 
 func (a *App) apiDelete(r *http.Request) (any, error) {
-	id := r.PathValue("id")
+	return nil, a.deleteServer(r.PathValue("id"))
+}
+
+func (a *App) deleteServer(id string) error {
 	a.mu.Lock()
 	running := a.lv(id).Run != nil
 	a.lv(id).Want = false
 	a.mu.Unlock()
 	if running {
-		return nil, bad("Arrête d'abord ce serveur")
+		return bad("Arrête d'abord ce serveur")
 	}
 	if s := a.store.get(id); s == nil {
-		return nil, httpError{404, "Ce serveur n'existe plus"}
+		return httpError{404, "Ce serveur n'existe plus"}
 	} else {
 		a.mon.event("info", "", "« "+a.name(s)+" » supprimé du panneau")
 	}
@@ -748,7 +756,7 @@ func (a *App) apiDelete(r *http.Request) (any, error) {
 		a.mu.Unlock()
 		os.RemoveAll(filepath.Join(a.store.dir, "sorties", id))
 	}
-	return nil, err
+	return err
 }
 
 func (a *App) apiAction(r *http.Request) (any, error) {
@@ -803,6 +811,16 @@ func (a *App) apiAction(r *http.Request) (any, error) {
 			return say(a.fill(id, g.Cmd.Kick, v))
 		}
 		return nil, bad("Ce joueur ne peut pas être exclu depuis le panneau")
+	case "team": // « numéro équipe » : -1 spectateur, 0 rouge (ou joueur), 1 bleu
+		var pid, team int
+		if n, _ := fmt.Sscanf(in.Value, "%d %d", &pid, &team); n != 2 || pid < 0 || pid > 255 || team < -1 || team > 1 || g.Cmd.Team == "" {
+			return nil, bad("Changement d'équipe impossible")
+		}
+		c, err := render(g.Cmd.Team, map[string]any{"id": pid, "team": team})
+		if err != nil {
+			return nil, err
+		}
+		return say(a.command(id, c))
 	case "map":
 		if !goodMap(in.Value) {
 			return nil, bad("Nom de carte incorrect")

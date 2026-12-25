@@ -406,14 +406,34 @@ try {
             al_site_update(function (&$d) use ($id) { $d['tournaments'] = array_values(array_filter($d['tournaments'], function ($t) use ($id) { return $t['id'] !== $id; })); });
             al_log('Tournoi supprimé');
             redirect(['p' => 'tournaments'], 'Tournoi supprimé.');
+        case 'tour_tpl':                                             // modèle de serveur utilisé pour les matchs de ce tournoi
+            $id = (string)post('id'); $tpl = preg_replace('/[^a-f0-9]/', '', (string)post('tpl'));
+            al_site_update(function (&$d) use ($id, $tpl) { foreach ($d['tournaments'] as &$t) if ($t['id'] === $id) $t['tpl'] = $tpl; });
+            redirect(['p' => 'tournaments', 'edit' => $id], $tpl ? 'Modèle des matchs enregistré.' : 'Plus de serveur automatique pour ce tournoi.');
+        case 'tour_match_srv':                                       // lance le serveur d'un match à partir du modèle choisi
+            $id = (string)post('id'); $r = (int)post('r'); $i = (int)post('i');
+            $t = null; foreach (al_site()['tournaments'] as $x) if ($x['id'] === $id) $t = $x;
+            $m = $t['bracket']['rounds'][$r][$i] ?? null;
+            if (!$t || !$m || !empty($m['bye']) || $m['a'] === '' || $m['b'] === '' || $m['w'] !== '') redirect(['p' => 'tournaments', 'edit' => $id], 'Ce match n’est pas prêt à être joué.', 'err');
+            if (empty($t['tpl'])) redirect(['p' => 'tournaments', 'edit' => $id], 'Choisis d’abord le modèle de serveur des matchs.', 'err');
+            $R = count($t['bracket']['rounds']);
+            $res = al_serveurs_api('/api/local/match', ['template' => $t['tpl'], 'tag' => al_match_tag($id, $r, $i),
+                'name' => mb_substr($t['name'], 0, 24) . ' · ' . al_bracket_round_name($r, $R) . ' : ' . $m['a'] . ' contre ' . $m['b']]);
+            if (!$res['ok']) redirect(['p' => 'tournaments', 'edit' => $id], 'Serveur non lancé : ' . $res['error'], 'err');
+            $addr = al_text($res['data']['addr'] ?? '', 60);
+            al_site_update(function (&$d) use ($id, $r, $i, $addr) { foreach ($d['tournaments'] as &$t) if ($t['id'] === $id && isset($t['bracket']['rounds'][$r][$i])) $t['bracket']['rounds'][$r][$i]['srv'] = $addr; });
+            al_log('Tournoi : serveur du match ' . $m['a'] . ' contre ' . $m['b'] . ' lancé (' . $addr . ')');
+            redirect(['p' => 'tournaments', 'edit' => $id], 'Serveur lancé : ' . $m['a'] . ' et ' . $m['b'] . ' le rejoignent à l’adresse ' . $addr . ' (le site l’affiche dans l’arbre).');
         case 'tour_bracket_make':                                    // arbre : tirage au sort des matchs parmi les inscrits
         case 'tour_bracket_reset':
         case 'tour_bracket_win':
         case 'tour_bracket_score':
             $id = (string)post('id');
-            $res = al_site_update(function (&$d) use ($id, $action) {
+            $endTag = '';                                            // serveur(s) de match à arrêter : match joué, ou arbre refait
+            $res = al_site_update(function (&$d) use ($id, $action, &$endTag) {
                 foreach ($d['tournaments'] as &$t) {
                     if ($t['id'] !== $id) continue;
+                    if ($action === 'tour_bracket_reset' || $action === 'tour_bracket_make') $endTag = al_match_tag($id);
                     if ($action === 'tour_bracket_reset') { unset($t['bracket']); return ['ok', 'Arbre supprimé : les inscriptions et le vainqueur sont gardés.']; }
                     if ($action === 'tour_bracket_make') {
                         $b = al_bracket_make(array_map(function ($p) { return $p['name']; }, (array)$t['players']));
@@ -448,6 +468,7 @@ try {
                         $m['w'] = $newW;
                         $label = $m['w'] !== '' ? $m['w'] . ' gagne contre ' . ($m['w'] === $m['a'] ? $m['b'] : $m['a']) . '.' : 'Résultat annulé.';
                     }
+                    if ($m['w'] !== '' && !empty($m['srv'])) { unset($m['srv']); $endTag = al_match_tag($id, $r, $i); }
                     unset($m);
                     $champ = al_bracket_settle($t['bracket']);
                     if ($champ !== '') { $t['winner'] = $champ; $t['status'] = 'done'; $label .= ' 🏆 ' . $champ . ' remporte le tournoi !'; }
@@ -457,6 +478,10 @@ try {
                 return ['err', 'Tournoi introuvable.'];
             });
             if ($res[0] === 'ok') al_log('Tournoi : ' . $res[1]);
+            if ($res[0] === 'ok' && $endTag !== '' && al_serveurs_port()) {
+                $e = al_serveurs_api('/api/local/match/end', ['tag' => $endTag], 3);
+                if (!empty($e['data']['stopped'])) $res[1] .= ' Serveur du match arrêté.';
+            }
             redirect(['p' => 'tournaments', 'edit' => $id], $res[1], $res[0]);
         case 'tour_player_add':
         case 'tour_player_remove':
@@ -776,7 +801,28 @@ case 'tournaments':
             $diff = array_merge(array_diff($inP, $inB), array_diff($inB, $inP));
             if ($diff) $body .= '<p class="flash err">Les inscrits ont changé depuis le tirage (' . h(implode(', ', $diff)) . ') : regénère les matchs si ces joueurs doivent jouer.</p>';
             $body .= '<p class="muted small">Clique sur le nom du gagnant de chaque match : il passe au tour suivant. « Annuler » efface un résultat (les tours suivants se recalculent). Le site affiche le même arbre, mis à jour toutes les 8 s.</p>';
-            $body .= bracket_admin($e, $form);
+            // serveurs des matchs : un modèle du Panneau LAN, puis « Lancer le serveur » sur chaque match prêt
+            $tpls = null; $srvErr = '';
+            if (al_serveurs_port()) { $x = al_serveurs_api('/api/templates', null, 2); if ($x['ok'] && is_array($x['data'])) $tpls = $x['data']; else $srvErr = $x['error']; }
+            else $srvErr = 'Le programme des serveurs de jeux n’est pas relié : ouvre le Panneau LAN.';
+            $tplOk = false;
+            $body .= '<div class="srv-box"><h3>Serveurs des matchs</h3>';
+            if ($tpls === null) $body .= '<p class="muted small">' . h($srvErr) . '</p>';
+            elseif (!$tpls) $body .= '<p class="muted small">Aucun modèle de serveur. Dans le Panneau LAN : <b>Serveurs de jeux</b> &gt; un serveur &gt; <b>Réglages</b> &gt; <b>Enregistrer comme modèle</b> (par exemple « Duel 2 joueurs »).</p>';
+            else {
+                $o = ['' => '— Pas de serveur automatique —'];
+                $guess = '';
+                foreach ($tpls as $tp) {
+                    $o[$tp['id']] = $tp['name'] . ' (' . $tp['game'] . ')';
+                    if ($guess === '' && $e['game_name'] !== '' && stripos(preg_replace('/[^a-z0-9]/i', '', $e['game_name']), preg_replace('/[^a-z0-9]/i', '', $tp['game'])) !== false) $guess = $tp['id'];
+                }
+                $cur = (string)($e['tpl'] ?? '');
+                $tplOk = $cur !== '' && isset($o[$cur]);
+                $body .= '<p class="muted small">Le serveur d’un match se crée et se lance en un clic (bouton <b>▶ Serveur</b> sur le match), nommé « ' . h(mb_substr($e['name'], 0, 24)) . ' · Demi-finale : A contre B ». Il s’arrête et disparaît quand tu désignes le gagnant.</p>'
+                    . $form('tour_tpl', $hid . '<div class="row"><select name="tpl" class="grow" aria-label="Modèle de serveur des matchs">' . opts($o, $tplOk ? $cur : $guess) . '</select><button class="btn ghost">' . ($tplOk ? 'Changer' : 'Utiliser ce modèle') . '</button></div>');
+            }
+            $body .= '</div>';
+            $body .= bracket_admin($e, $form, $tplOk);
             $body .= '<div class="row">' . $form('tour_bracket_make', $hid . '<button class="btn ghost small">Refaire le tirage</button>', $confirm('Refaire le tirage au sort ? Tous les résultats de l’arbre seront effacés.'))
                 . $form('tour_bracket_reset', $hid . '<button class="btn ghost small danger">Supprimer l’arbre</button>', $confirm('Supprimer l’arbre de ce tournoi ? Les inscriptions sont gardées.')) . '</div>';
         }
@@ -906,7 +952,7 @@ page_shell($NAV[$page], '<header class="top"><a class="brand" href="' . self_url
 
 /* ---------- gabarit ---------- */
 /** Arbre du tournoi dans l'administration : même rendu que le site (css/bracket.css), un clic sur un joueur le désigne gagnant. */
-function bracket_admin(array $t, callable $form) {
+function bracket_admin(array $t, callable $form, $srvOn = false) {
     $rounds = $t['bracket']['rounds']; $R = count($rounds); $M0 = count($rounds[0]);
     $hid = '<input type="hidden" name="id" value="' . h($t['id']) . '">';
     $hue = function ($n) { $x = 0; $n = mb_strtolower($n); foreach (preg_split('//u', $n, -1, PREG_SPLIT_NO_EMPTY) as $c) $x = ($x * 31 + mb_ord($c)) % 360; return $x; };
@@ -954,6 +1000,9 @@ function bracket_admin(array $t, callable $form) {
                     . '<input type="number" name="sb" min="0" max="9999" inputmode="numeric" value="' . $v('sb') . '" aria-label="Score de ' . h($m['b']) . '" placeholder="–">'
                     . '<button title="' . ($st === 'ready' ? 'Le plus haut score gagne le match' : 'Enregistrer le score (deux cases vides : score effacé)') . '">' . ($st === 'ready' ? 'Valider' : 'Score') . '</button>', ' class="tb-score"');
             }
+            // serveur du match : adresse s'il tourne, sinon bouton pour le lancer
+            if ($st === 'ready' && !empty($m['srv'])) $slots .= '<div class="tb-srv">Serveur : <b>' . h($m['srv']) . '</b>' . ($srvOn ? $form('tour_match_srv', $hid . $pos . '<button title="Relancer le serveur de ce match" aria-label="Relancer le serveur de ce match">↻</button>', ' class="tb-f"') : '') . '</div>';
+            elseif ($st === 'ready' && $srvOn) $slots .= $form('tour_match_srv', $hid . $pos . '<button class="tb-go" title="Créer et lancer le serveur de ce match">▶ Serveur</button>', ' class="tb-f tb-srv"');
             $h .= '<div class="tb-cell ' . ($i % 2 ? 'odd' : 'even') . ($r ? ' in' : '') . ($r === $R - 1 ? ' final' : '') . ($m['w'] !== '' ? ' won' : '') . (($m['a'] !== '' && $m['b'] !== '') || $bye ? ' fed' : '')
                 . '" style="grid-column:' . ($r + 1) . ';grid-row:' . (2 + $i * $span) . ' / span ' . $span . '"><div class="tb-match ' . $st . ($isNext ? ' next' : '') . '">' . $head . $slots . '</div></div>';
         }
@@ -988,5 +1037,5 @@ function flash() {
 }
 function page_shell($title, $content) {
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex">'
-        . '<meta name="theme-color" content="#0b0e14"><title>' . h($title) . ' — Administration Annoeu\'LAN</title><link rel="stylesheet" href="css/admin.css?v=a5720fa9"><link rel="stylesheet" href="css/admin-dev.css?v=29dfae8e"><link rel="stylesheet" href="css/bracket.css?v=6c320d06"><script src="js/theme-dev.js?v=6e3cf69a"></script></head><body>' . $content . '</body></html>';
+        . '<meta name="theme-color" content="#0b0e14"><title>' . h($title) . ' — Administration Annoeu\'LAN</title><link rel="stylesheet" href="css/admin.css?v=a5720fa9"><link rel="stylesheet" href="css/admin-dev.css?v=29dfae8e"><link rel="stylesheet" href="css/bracket.css?v=d17f1651"><script src="js/theme-dev.js?v=6e3cf69a"></script></head><body>' . $content . '</body></html>';
 }

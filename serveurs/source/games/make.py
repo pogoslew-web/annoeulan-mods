@@ -320,7 +320,7 @@ ec_port {{.econport}}
 ec_password "{{.secret}}"
 ec_bindaddr localhost
 ec_output_level 1
-'''+cfg+'{{.cfg}}\n')],cmd=dict(stop='shutdown',map='change_map {{.v}}',say='say {{.v}}',kick='kick {{.v}}',players=TW_PLAYERS),**k)
+'''+cfg+'{{.cfg}}\n')],cmd=dict(stop='shutdown',map='change_map {{.v}}',say='say {{.v}}',kick='kick {{.v}}',broadcast='broadcast {{.v}}',team='set_team {{.id}} {{.team}}',players=TW_PLAYERS),**k)
 MO=[('dm','Chacun pour soi'),('tdm','Par équipes'),('ctf','Capture du drapeau'),('lms','Dernier survivant'),('lts','Dernière équipe')]
 TM=['dm1','dm2','dm3','dm6','dm7','dm8','dm9','ctf1','ctf2','ctf3','ctf4','ctf5','ctf6','ctf7','ctf8','lms1']
 tw('teeworldsae','Teeworlds AnnoeuLan',['data/ui/gametypes/zone.png'],['teeworlds_srv.exe'],opts(*(MO[:3]+[('zone','Garder la zone')]+MO[3:])),['Givrefolie','Cactorama','Lianapolis']+TM,'Givrefolie',

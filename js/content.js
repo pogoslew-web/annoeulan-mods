@@ -234,7 +234,8 @@
         h += '<div class="tb-cell ' + (i % 2 ? 'odd' : 'even') + (r ? ' in' : '') + (r === R - 1 ? ' final' : '') + (m.w ? ' won' : '') + (m.a && m.b || m.bye ? ' fed' : '') + '" style="grid-column:' + (r + 1) + ';grid-row:' + (2 + i * span) + ' / span ' + span + '">' +
           (m.bye ? '<div class="tb-match bye" title="Pas d’adversaire au premier tour : qualifié d’office">' + slot(m.a, m, lm).replace('</div>', '<small class="tb-bye">exempté</small></div>') + '</div></div>' :
           '<div class="tb-match ' + st + (nx ? ' next' : '') + '"><div class="tb-mh"><span>Match ' + info.nums[r][i] + '</span><em>' +
-          (nx ? 'Prochain match' : st === 'done' ? 'Terminé' : st === 'ready' ? 'À jouer' : 'En attente') + '</em></div>' + slot(m.a, m, lm, 'a') + slot(m.b, m, lm, 'b') + '</div></div>');
+          (nx ? 'Prochain match' : st === 'done' ? 'Terminé' : st === 'ready' ? 'À jouer' : 'En attente') + '</em></div>' + slot(m.a, m, lm, 'a') + slot(m.b, m, lm, 'b') +
+          (m.srv && st === 'ready' ? '<div class="tb-srv">Serveur : <b>' + esc(m.srv) + '</b></div>' : '') + '</div></div>');
       });
     });
     h += '<div class="tb-rh" style="grid-column:' + (R + 1) + '">Vainqueur<small>&nbsp;</small></div>' +

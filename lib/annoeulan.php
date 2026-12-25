@@ -208,6 +208,32 @@ function al_server_addr($setting = '') {
 
 function al_id($len = 8) { return bin2hex(random_bytes((int)ceil($len / 2))); }
 
+/* ---------- Programme « Serveurs AnnoeuLan » (serveurs de jeux, sur ce PC) ---------- */
+/** Son port, écrit par le programme quand il se relie au panneau lan-admin ; 0 s'il n'est pas relié. */
+function al_serveurs_port() {
+    $conf = al_decode((string)@file_get_contents(dirname(AL_ROOT) . '/lan-admin/data/serveurs.json.php'));
+    $p = (int)($conf['port'] ?? 0);
+    return $p >= 1024 && $p <= 65535 ? $p : 0;
+}
+/** Appel à son API depuis ce PC (pas de code : le programme reconnaît le PC serveur).
+ *  Renvoie ['ok' => bool, 'data' => réponse, 'error' => texte]. */
+function al_serveurs_api($path, $payload = null, $timeout = 8) {
+    $port = al_serveurs_port();
+    if (!$port) return ['ok' => false, 'data' => null, 'error' => 'Le programme des serveurs de jeux n’est pas relié : ouvre le Panneau LAN.'];
+    $http = ['timeout' => $timeout, 'ignore_errors' => true, 'header' => "Host: localhost:$port\r\nX-AnnoeuLan: 1\r\n"];
+    if ($payload !== null) { $http['method'] = 'POST'; $http['header'] .= "Content-Type: application/json\r\n"; $http['content'] = json_encode($payload, JSON_UNESCAPED_UNICODE); }
+    $raw = @file_get_contents("http://127.0.0.1:$port" . $path, false, stream_context_create(['http' => $http]), 0, 1048576);
+    if ($raw === false) return ['ok' => false, 'data' => null, 'error' => 'Le programme des serveurs de jeux ne répond pas : ouvre le Panneau LAN.'];
+    $d = json_decode($raw, true);
+    if (is_array($d) && isset($d['error'])) return ['ok' => false, 'data' => $d, 'error' => (string)$d['error']];
+    return ['ok' => true, 'data' => $d, 'error' => ''];
+}
+/** Nom (tag) du serveur d'un match : « tournoi-<id>-<tour>-<match> » ; sans tour ni match : tous ceux du tournoi. */
+function al_match_tag($tid, $r = null, $i = null) {
+    $t = 'tournoi-' . substr(preg_replace('/[^a-z0-9]/', '', strtolower((string)$tid)), 0, 24) . '-';
+    return $r === null ? $t : $t . (int)$r . '-' . (int)$i;
+}
+
 function al_text($v, $max = 200) {
     $v = trim(preg_replace('/[ \t]+/u', ' ', str_replace("\r", '', strip_tags((string)$v))));
     return al_cut($v, $max);

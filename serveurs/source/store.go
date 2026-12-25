@@ -28,6 +28,18 @@ type Server struct {
 	Public      bool           `json:"public"`
 	Args        string         `json:"args,omitempty"` // options en plus, saisies sur le PC serveur
 	Window      bool           `json:"window,omitempty"`
+	Tag         string         `json:"tag,omitempty"` // serveur d'un match de tournoi : « tournoi-<id>-<tour>-<match> »
+}
+
+// Template : un modèle de serveur, pour créer un serveur en un clic (et ceux des matchs de tournoi).
+type Template struct {
+	ID          string         `json:"id"`
+	Name        string         `json:"name"`
+	Game        string         `json:"game"`
+	Settings    map[string]any `json:"settings"`
+	Public      bool           `json:"public"`
+	AutoRestart bool           `json:"autoRestart"`
+	Window      bool           `json:"window,omitempty"`
 }
 type Hosted struct {
 	ID       string `json:"id"`
@@ -58,7 +70,8 @@ type Config struct {
 	Share    string              `json:"share"` // dossier des téléchargements ; vide : à côté des réglages
 	// PlayerHost : les joueurs peuvent héberger une partie depuis leur PC (Teeworlds AnnoeuLan).
 	// Non par défaut : les serveurs se lancent depuis le PC serveur.
-	PlayerHost bool `json:"playerHost"`
+	PlayerHost bool        `json:"playerHost"`
+	Templates  []*Template `json:"templates"`
 	Alerts     struct {
 		CPU  int `json:"cpu"`
 		RAM  int `json:"ram"`

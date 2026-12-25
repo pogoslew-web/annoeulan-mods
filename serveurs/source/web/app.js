@@ -208,7 +208,7 @@ function homeView(m) {
   const drawHost = () => { const on = !!S.playerHost; hostIn.checked = on; hostBox.classList.toggle('on', on); hostTxt.textContent = ''; hostTxt.append(el('b', {}, on ? 'Les joueurs peuvent héberger une partie' : 'Parties lancées depuis le PC serveur seulement'), el('small', {}, (on ? 'Dans Teeworlds AnnoeuLan, chaque joueur a le bouton « Héberger une partie ».' : 'Dans Teeworlds AnnoeuLan, le bouton « Héberger une partie » est retiré chez les joueurs et leurs serveurs refusent de démarrer.') + (SES.local ? '' : ' Modifiable sur le PC serveur.'))); };
   const sw = el('div.switch', { role: 'group', 'aria-label': 'Vue rapide des serveurs' }, el('div.plate', {}, 'ANNOEULAN', plate), ports);
   const empty = el('div.panel.empty', { hidden: true }, el('h2', {}, 'Aucun serveur pour l\'instant'), el('p', {}, 'Cherche les jeux installés sur ce PC, puis crée ton premier serveur.'), el('a.btn.main', { href: '#/jeux' }, 'Choisir un jeu'));
-  m.append(el('div.head', {}, el('h1', {}, 'Serveurs'), el('button.btn', { onclick: messageDialog }, 'Message aux joueurs'), el('button.btn', { onclick: () => hostedDialog() }, 'Annoncer une partie'), SES.local && el('a.btn.main', { href: '#/jeux' }, 'Nouveau serveur')), alerts, hostBox, sw, cards, empty);
+  m.append(el('div.head', {}, el('h1', {}, 'Serveurs'), el('button.btn', { onclick: messageDialog }, 'Message aux joueurs'), el('button.btn', { onclick: broadcastDialog }, 'Message dans les jeux'), el('button.btn', { onclick: () => hostedDialog() }, 'Annoncer une partie'), SES.local && el('a.btn.main', { href: '#/jeux' }, 'Nouveau serveur')), alerts, hostBox, sw, cards, empty);
   let pk = '';
   return { update() {
     const l = S.servers; if (hostIn.checked !== !!S.playerHost || !hostTxt.firstChild) drawHost();
@@ -241,6 +241,14 @@ function adminCard(s) {
 function messageDialog() {
   const i = el('input', { value: S.message || '', maxlength: 200, placeholder: 'Tournoi à 21 h sur Teeworlds !' });
   const d = dialog('Message aux joueurs', el('form', { onsubmit: act(async () => { await api('message', { message: i.value }); d.close(); toast(i.value ? 'Message affiché' : 'Message retiré'); }) }, el('label.field', {}, el('span', {}, 'Message'), i, el('small', {}, 'Affiché en haut de la page des joueurs. Vide : rien.')), el('div.foot', {}, el('button.btn', { type: 'button', onclick: () => d.close() }, 'Annuler'), el('button.btn.main', { type: 'submit' }, 'Afficher'))));
+}
+// un message dans toutes les parties en cours (au milieu de l'écran quand le jeu le permet)
+function broadcastDialog() {
+  const on = S.servers.filter(s => s.state === 'running' && !s.host), i = el('input', { maxlength: 150, required: true, placeholder: 'Le tournoi commence dans 5 minutes !' });
+  const d = dialog('Message dans les jeux', el('form', { onsubmit: act(async () => { const r = await api('broadcast', { value: i.value }); d.close(); toast(r.sent ? `Envoyé dans ${plural(r.sent, 'partie')}` : 'Aucune partie en cours', r.sent ? '' : 'warn'); if (r.missed.length) toast('Pas reçu : ' + r.missed.join(', '), 'warn'); }) },
+    el('label.field', {}, el('span', {}, 'Message'), i, el('small', {}, on.length ? `Envoyé tout de suite dans ${plural(on.length, 'partie')} en cours : ${on.map(s => s.name).join(', ')}. Teeworlds l'affiche en grand au milieu de l'écran, les autres jeux dans le chat.` : 'Aucune partie en cours pour l\'instant.')),
+    el('div.foot', {}, el('button.btn', { type: 'button', onclick: () => d.close() }, 'Annuler'), el('button.btn.main', { type: 'submit', disabled: !on.length }, 'Envoyer'))));
+  i.focus();
 }
 function hostedDialog(s, gid) {
   const sel = el('select', {}, G.games.map(g => el('option', { value: g.id, selected: g.id === (s ? s.game : gid) }, g.name)));
@@ -300,6 +308,9 @@ function playTab(box, s0, id) {
     t = setTimeout(loop, document.hidden ? 5000 : 1000);
   })();
   let pt; const kickable = !!g.cmd.kick;
+  // équipes (Teeworlds) : spectateur, rouge, bleu ; dans les modes sans équipes : joueur ou spectateur
+  let teamMode = false; if (g.cmd.team) api('servers/' + id).then(c => { teamMode = ['tdm', 'ctf', 'lts', 'zone'].includes(String((c.settings || {}).mode)); plist.dataset.k = ''; }).catch(() => {});
+  const teamSel = p => { const sel = el('select.mini', { 'aria-label': 'Équipe de ' + p.name, onchange: act(async () => { const r = await doAct({ id }, 'team', p.id + ' ' + sel.value); toast(`${p.name} : ${sel.selectedOptions[0].textContent.toLowerCase()}`); sel.value = ''; }) }, el('option', { value: '' }, 'Équipe…'), (teamMode ? [['0', 'Rouge'], ['1', 'Bleue']] : [['0', 'Joueur']]).map(([v, t]) => el('option', { value: v }, t)), el('option', { value: '-1' }, 'Spectateur')); return sel; };
   (async function loop() {
     if (dead.v) return;
     const s = byId(id);
@@ -309,7 +320,7 @@ function playTab(box, s0, id) {
         const k = JSON.stringify(l); if (k !== plist.dataset.k) {
           plist.dataset.k = k; plist.textContent = '';
           if (!l.length) plist.append(el('p.muted', {}, 'Personne pour l\'instant.'));
-          else plist.append(el('div.scroll', {}, el('table', {}, el('tr', {}, el('th', {}, 'Nom'), el('th.num', {}, 'Score'), kickable && el('th')), l.map(p => el('tr', {}, el('td', {}, p.name || '(sans nom)', p.bot && el('span.muted', {}, ' (bot)')), el('td.num', {}, p.score ?? ''), kickable && el('td.num', {}, p.kick && el('button.btn.mini.danger', { onclick: act(async () => { if (await confirmBox('Exclure ?', `${p.name} va être sorti de la partie.`, 'Exclure', true)) { await api(`servers/${id}/kick`, { value: p.id }); toast(p.name + ' exclu'); } }) }, 'Exclure')))))));
+          else plist.append(el('div.scroll', {}, el('table', {}, el('tr', {}, el('th', {}, 'Nom'), el('th.num', {}, 'Score'), kickable && el('th')), l.map(p => el('tr', {}, el('td', {}, p.name || '(sans nom)', p.bot && el('span.muted', {}, ' (bot)')), el('td.num', {}, p.score ?? ''), kickable && el('td.num.pacts', {}, g.cmd.team && p.id !== undefined && p.id !== '' && teamSel(p), p.kick && el('button.btn.mini.danger', { onclick: act(async () => { if (await confirmBox('Exclure ?', `${p.name} va être sorti de la partie.`, 'Exclure', true)) { await api(`servers/${id}/kick`, { value: p.id }); toast(p.name + ' exclu'); } }) }, 'Exclure')))))));
         }
       } catch { }
     } else { plist.dataset.k = ''; plist.textContent = ''; plist.append(el('p.muted', {}, s && !s.known && isOn(s) ? 'Ce jeu ne donne pas la liste des joueurs.' : 'Le serveur est arrêté.')); }
@@ -474,10 +485,25 @@ function newServerView(m, gid, dir) {
   if (!g || !g.installs.length) { m.append(el('div.panel.empty', {}, el('h2', {}, 'Ce jeu n\'est pas prêt sur ce PC'), el('a.btn', { href: '#/jeux' }, 'Retour aux jeux'))); return; }
   dir = dir ? decodeURIComponent(dir) : ''; if (!g.installs.includes(dir)) dir = g.installs[0];
   const install = el('select', { 'aria-label': 'Dossier du jeu', onchange: () => load() }, g.installs.map(x => el('option', { value: x, selected: x === dir }, x))), fb = el('div');
-  const load = async () => { fb.textContent = ''; try { fb.append(await serverForm(g, {}, install, async v => { const r = await api('servers', v); clearTimeout(timer); await tick(gen); location.hash = '#/serveur/' + r.id; toast('Serveur créé : démarre-le avec « Démarrer »'); }, 'Créer le serveur')); } catch (e) { toast(e.message, 'bad'); } };
+  let from = {}; const tpl = el('div.tpl-pick');
+  const load = async () => { fb.textContent = ''; try { fb.append(await serverForm(g, from, install, async v => { const r = await api('servers', v); clearTimeout(timer); await tick(gen); location.hash = '#/serveur/' + r.id; toast('Serveur créé : démarre-le avec « Démarrer »'); }, 'Créer le serveur')); } catch (e) { toast(e.message, 'bad'); } };
+  api('templates').then(l => { l = l.filter(t => t.game === g.id); if (!l.length) return; const draw = cur => { tpl.textContent = ''; tpl.append(el('span.small.muted', {}, 'Partir d\'un modèle :'), el('button.btn.mini', { 'aria-pressed': String(!cur), onclick: () => { from = {}; draw(); load(); } }, 'Réglages habituels'), ...l.map(t => el('button.btn.mini', { 'aria-pressed': String(cur === t.id), onclick: () => { from = { settings: t.settings, public: t.public, autoRestart: t.autoRestart, window: t.window }; draw(t.id); load(); } }, t.name))); }; draw(); }).catch(() => {});
   m.append(el('div.head', {}, el('div', {}, el('a.small.muted', { href: '#/jeux/' + g.id }, '← ' + g.name), el('h1', {}, 'Nouveau serveur ' + g.name))), notes(g),
-    g.installs.length > 1 ? el('label.field', { style: 'margin-bottom:16px;max-width:640px' }, el('span', {}, 'Dossier du jeu'), install) : '', fb);
+    g.installs.length > 1 ? el('label.field', { style: 'margin-bottom:16px;max-width:640px' }, el('span', {}, 'Dossier du jeu'), install) : '', tpl, fb);
   load();
+}
+// modèles : les réglages d'un serveur gardés pour en créer d'autres en un clic (et les matchs de tournoi)
+function templatesPanel(g, cur) {
+  const list = el('div.tpl-list'), name = el('input', { maxlength: 50, value: cur.settings && cur.settings.name || g.name, 'aria-label': 'Nom du modèle' });
+  const draw = async () => {
+    const l = (await api('templates')).filter(t => t.game === g.id); list.textContent = '';
+    if (!l.length) list.append(el('p.small.muted', {}, 'Aucun modèle pour ' + g.name + '.'));
+    for (const t of l) list.append(el('div.tpl', {}, el('b', {}, t.name), el('span.small.muted', {}, [t.settings.mode && (g.settings.find(x => x.key === 'mode') || { options: [] }).options.find(o => o.v === String(t.settings.mode))?.label, t.settings.map, t.settings.max && plural(t.settings.max, 'joueur')].filter(Boolean).join(' · ')),
+      el('button.btn.mini.ghost', { 'aria-label': 'Supprimer le modèle ' + t.name, onclick: act(async () => { if (await confirmBox('Supprimer ce modèle ?', `« ${t.name} » ne sera plus proposé. Les serveurs déjà créés restent.`, 'Supprimer', true)) { await api('local/templates/' + t.id, undefined, 'DELETE'); draw(); } }) }, 'Supprimer')));
+  };
+  draw().catch(e => toast(e.message, 'bad'));
+  return el('section.panel', { style: 'margin-top:20px' }, el('h2', {}, 'Modèles'), el('p.small.muted', {}, 'Garde les réglages enregistrés de ce serveur sous un nom (par exemple « CTF 8 joueurs »). Ils sont proposés à la création d\'un serveur, et pour lancer les matchs d\'un tournoi (administration du site > Tournois).'),
+    el('form.row', { onsubmit: act(async () => { const t = await api('local/templates', { name: name.value, server: cur.id }); toast('Modèle « ' + t.name + ' » enregistré'); draw(); }) }, el('div.grow', {}, name), el('button.btn', { type: 'submit' }, 'Enregistrer comme modèle')), list);
 }
 function settingsTab(box, s, id) {
   const g = game(s.game);
@@ -489,7 +515,7 @@ function settingsTab(box, s, id) {
       const r = await api('servers/' + id, v); clearTimeout(timer); tick(gen);
       if (r.restart) { if (await confirmBox('Enregistré', 'Certains réglages demandent un redémarrage du serveur. Redémarrer maintenant ?', 'Redémarrer')) await doAct({ id }, 'restart'); } else toast('Enregistré');
     }, 'Enregistrer');
-    box.append(notes(g), form, el('section.panel', { style: 'margin-top:20px' }, el('h2', {}, 'Dossier du jeu'), el('div.row', {}, el('div.grow', {}, install), SES.local && el('button.btn', { onclick: act(() => api('local/open', { id })) }, 'Ouvrir')), SES.local && el('div.foot', {}, el('button.btn.danger', { onclick: act(async () => { if (await confirmBox('Supprimer ce serveur ?', 'Il disparaît du panneau. Le jeu et ses fichiers restent sur le disque.', 'Supprimer', true)) { await api('servers/' + id, undefined, 'DELETE'); location.hash = '#/'; clearTimeout(timer); tick(gen); toast('Serveur supprimé'); } }) }, 'Supprimer ce serveur'))));
+    box.append(notes(g), form, SES.local && templatesPanel(g, cur), el('section.panel', { style: 'margin-top:20px' }, el('h2', {}, 'Dossier du jeu'), el('div.row', {}, el('div.grow', {}, install), SES.local && el('button.btn', { onclick: act(() => api('local/open', { id })) }, 'Ouvrir')), SES.local && el('div.foot', {}, el('button.btn.danger', { onclick: act(async () => { if (await confirmBox('Supprimer ce serveur ?', 'Il disparaît du panneau. Le jeu et ses fichiers restent sur le disque.', 'Supprimer', true)) { await api('servers/' + id, undefined, 'DELETE'); location.hash = '#/'; clearTimeout(timer); tick(gen); toast('Serveur supprimé'); } }) }, 'Supprimer ce serveur'))));
   })().catch(e => toast(e.message, 'bad'));
 }
 function notes(g) {

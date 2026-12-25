@@ -226,6 +226,16 @@ func (a *App) firewallMissing() []string {
 // ---- demandes réservées au PC serveur
 
 func (a *App) localRoutes(api func(string, int, func(*http.Request) (any, error))) {
+	api("POST /api/local/templates", local, a.apiTemplateSave)
+	api("DELETE /api/local/templates/{id}", local, func(r *http.Request) (any, error) {
+		id := r.PathValue("id")
+		return nil, a.store.edit(func(c *Config) error {
+			c.Templates = slices.DeleteFunc(c.Templates, func(t *Template) bool { return t.ID == id })
+			return nil
+		})
+	})
+	api("POST /api/local/match", local, a.apiMatch)
+	api("POST /api/local/match/end", local, a.apiMatchEnd)
 	api("POST /api/local/playerhost", local, func(r *http.Request) (any, error) {
 		var in struct{ Allow bool }
 		if err := body(r, &in); err != nil {

@@ -41,8 +41,13 @@ function own_ips(): array {
         if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) && strpos($ip, '127.') !== 0) $out[$ip] = true;
     }
     $ips = array_keys($out);
-    // l'adresse fixe conseillée pour la LAN sans box d'abord
-    usort($ips, function ($a, $b) { return [$a !== '169.254.1.10', $a] <=> [$b !== '169.254.1.10', $b]; });
+    // la plus probable d'abord : réseau privé (DHCP ou adresse fixe), puis 169.254.1.10, puis les autres 169.254.x.x
+    $rank = function ($ip) {
+        if (preg_match('/^(172\.(1[6-9]|2\d|3[01])\.|192\.168\.56\.)/', $ip)) return 1;   // souvent virtuel (Hyper-V, WSL, VirtualBox)
+        if (preg_match('/^(10\.|192\.168\.)/', $ip)) return 0;
+        return $ip === '169.254.1.10' ? 2 : (strpos($ip, '169.254.') === 0 ? 3 : 4);
+    };
+    usort($ips, function ($a, $b) use ($rank) { return [$rank($a), $a] <=> [$rank($b), $b]; });
     return $ips;
 }
 function norm_ip(string $ip): string { return strpos($ip, '::ffff:') === 0 ? substr($ip, 7) : $ip; }
@@ -371,7 +376,9 @@ function dir_size(string $dir): int {
 function health_checks($WWW, $sites, $ips, $free, $gFound) {
     $c = [];
     $lan = array_filter($ips, function ($ip) { return strpos($ip, '169.254.') === 0 || preg_match('/^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./', $ip); });
-    $c[] = [(bool)$lan, 'Carte réseau sur le switch' . ($lan ? ' : ' . implode(', ', $lan) : ''), 'Aucune adresse de LAN : vérifie le câble du switch et l’adresse 169.254.1.10 de la carte réseau.'];
+    $c[] = [(bool)$lan, 'Carte réseau sur le switch' . ($lan ? ' : ' . implode(', ', $lan) : ''), 'Aucune adresse de LAN : vérifie le câble du switch et que le serveur DHCP tourne.'];
+    $dhcp = array_filter($lan, function ($ip) { return strpos($ip, '169.254.') !== 0; });
+    $c[] = [!$lan || (bool)$dhcp, 'Adresse du réseau DHCP' . ($dhcp ? ' : ' . implode(', ', $dhcp) : ''), 'Seulement des adresses 169.254.x.x : ce PC n’a pas reçu d’adresse du serveur DHCP. Vérifie que le DHCP est lancé, ou donne à ce PC une adresse fixe dans le réseau du DHCP (hors de la plage distribuée).'];
     $c[] = [$free === false || $free > 5e9, 'Espace libre sur le disque' . ($free !== false ? ' : ' . human((float)$free) : ''), 'Moins de 5 Go libres : les fichiers partagés dans les commentaires risquent de manquer de place.'];
     $c[] = [class_exists('ZipArchive'), 'Extension PHP zip (sauvegardes)', 'Active « zip » dans WAMP : clic gauche sur l’icône > PHP > Extensions PHP > zip.'];
     $c[] = [function_exists('password_hash'), 'Chiffrement des codes (pseudos, admin)', 'Version de PHP trop ancienne.'];
@@ -912,7 +919,9 @@ dl.info{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0;font-s
   <div class="grid2">
     <div class="card">
       <?php if (!$ips): ?><p class="muted">Aucune adresse réseau détectée : vérifie le câble du switch.</p><?php endif; ?>
-      <?php foreach ($ips as $ip): ?>
+      <?php $pcName = strtolower((string)preg_replace('/[^A-Za-z0-9-]/', '', (string)@gethostname())); ?>
+      <?php foreach (array_merge($ips, $pcName !== '' && $ips ? [$pcName] : []) as $ip): ?>
+        <?php if ($ip === $pcName): ?><p class="muted small" style="margin:10px 0 4px">Par le nom du PC (marche aussi si le DHCP change l’adresse) :</p><?php endif; ?>
         <?php foreach ($conf['default_site'] !== '' ? [''] : array_slice($sites, 0, 3) as $s): $u = 'http://' . $ip . '/' . ($s !== '' ? $s . '/' : ''); ?>
         <div class="addr"><code><?= h($u) ?></code><button class="btn ghost sm" type="button" data-copy="<?= h($u) ?>">Copier</button></div>
         <?php endforeach; ?>

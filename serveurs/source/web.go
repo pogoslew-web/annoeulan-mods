@@ -892,7 +892,7 @@ func (a *App) apiHosted(r *http.Request) (any, error) {
 	if h.Addr != "" {
 		ip := net.ParseIP(h.Addr)
 		if ip == nil || ip.To4() == nil || !(ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLoopback()) {
-			return nil, bad("Adresse : celle du PC sur la LAN, par exemple 169.254.1.20")
+			return nil, bad("Adresse : celle du PC sur la LAN, par exemple 192.168.1.20")
 		}
 	}
 	if h.Port < 0 || h.Port > 65535 {

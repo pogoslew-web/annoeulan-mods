@@ -661,7 +661,7 @@ func (a *App) paintPanel(dc uintptr, W, H int32) {
 	pSelectClipRgn.Call(dc, rgn)
 	defer func() { pSelectClipRgn.Call(dc, 0); pDeleteObject.Call(rgn) }()
 	tw := W - 2*pad - a.s(6)
-	if a.prompt > 0 || !ready || a.client.Base == "" {
+	if a.prompt > 0 || !ready || a.client.Base() == "" {
 		msg := a.promptText(ready)
 		drawText(dc, a.fText, msg, rect{pad, top + a.s(10), W - pad, bottom}, colText, dtWordBreak|dtEditControl)
 		return
@@ -734,7 +734,7 @@ func textWidth(dc uintptr, s string) int32 {
 
 func (a *App) promptText(ready bool) string {
 	switch {
-	case a.client.Base == "":
+	case a.client.Base() == "":
 		return "Adresse du site de la LAN inconnue.\n\nTélécharge le chat depuis le site de la LAN, sur ce PC : bouton « Chat par-dessus le jeu » dans le chat du site."
 	case !ready:
 		return "Connexion au site de la LAN…"
@@ -1008,7 +1008,7 @@ func (a *App) onUpdate() {
 	a.updateTray()
 	if a.active {
 		a.model.mu.Lock()
-		needPseudo := a.model.Ready && a.model.Me.Name == "" && a.client.Base != ""
+		needPseudo := a.model.Ready && a.model.Me.Name == "" && a.client.Base() != ""
 		hasName := a.model.Me.Name != ""
 		a.model.mu.Unlock()
 		if needPseudo && a.prompt == 0 {

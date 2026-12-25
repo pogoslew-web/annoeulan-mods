@@ -3,6 +3,9 @@ package main
 import (
 	"encoding/base64"
 	"encoding/json"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -148,5 +151,39 @@ func TestSite(t *testing.T) {
 		t.Fatal("écriture dans Annonces acceptée")
 	} else {
 		t.Log("annonces :", err)
+	}
+}
+
+func TestDiscover(t *testing.T) {
+	_, n, _ := net.ParseCIDR("192.168.1.0/24")
+	if h := subnetHosts(n); len(h) != 254 || h[0] != "192.168.1.1" || h[253] != "192.168.1.254" {
+		t.Fatalf("réseau /24 : %d %v", len(h), h[:2])
+	}
+	_, n, _ = net.ParseCIDR("169.254.0.0/16")
+	n.IP = net.ParseIP("169.254.7.20").To4()
+	if h := subnetHosts(n); len(h) != 508 || h[0] != "169.254.7.1" || h[254] != "169.254.1.1" {
+		t.Fatalf("réseau 169.254 : %d", len(h))
+	}
+	paths, ports := sitePaths([]string{"http://192.168.1.5:8090/annoeulan-mods/"})
+	if paths[0] != "/annoeulan-mods/" || ports[0] != "8090" || ports[len(ports)-1] != "80" {
+		t.Fatal(paths, ports)
+	}
+	// un faux site sur ce PC : retrouvé par le parcours des PC (adresse connue hors service)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/annoeulan-mods/api/pseudo.php" {
+			w.Write([]byte(`{"ok":true,"api":"annoeulan-pseudo","name":""}`))
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer srv.Close()
+	_, port, _ := net.SplitHostPort(srv.Listener.Addr().String())
+	check := func(u string) bool { _, err := NewClient(u, "").Pseudo(); return err == nil }
+	got := discover([]string{"http://127.0.0.1:1/annoeulan-mods/", "http://127.0.0.1:" + port + "/x/"}, []string{"127.0.0.2", "127.0.0.1"}, check)
+	if got != "http://127.0.0.1:"+port+"/annoeulan-mods/" {
+		t.Fatal("site non retrouvé :", got)
+	}
+	if discover(nil, []string{"127.0.0.1"}, func(string) bool { return false }) != "" {
+		t.Fatal("faux positif")
 	}
 }

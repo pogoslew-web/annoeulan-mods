@@ -22,7 +22,14 @@ $url = 'http://' . $host . $base . '/chat.html';
 $exe = AL_ROOT . '/chat-superpose/chat-annoeulan.exe';
 if (empty($_GET['bat']) && is_file($exe)) {
     $dev = al_dev_token();                                   // jeton de l'appareil (32 caractères hexadécimaux) ou ''
-    $fiche = "\n#ANNOEULAN-CHAT#" . base64_encode(json_encode(['url' => 'http://' . $host . $base . '/', 'dev' => $dev], JSON_UNESCAPED_SLASHES)) . '#FIN#';
+    // adresses de secours si le DHCP donne plus tard une autre adresse au serveur : nom du PC, ses autres adresses
+    $port = preg_match('/:\d+$/', $host, $pm) ? $pm[0] : '';
+    $alt = [];
+    $pcName = strtolower((string)preg_replace('/[^A-Za-z0-9-]/', '', (string)@gethostname()));
+    if ($pcName !== '') $alt[] = 'http://' . $pcName . $port . $base . '/';
+    foreach (al_server_ips() as $ip) $alt[] = 'http://' . $ip . $port . $base . '/';
+    $alt = array_values(array_diff(array_unique($alt), ['http://' . $host . $base . '/']));
+    $fiche = "\n#ANNOEULAN-CHAT#" . base64_encode(json_encode(['url' => 'http://' . $host . $base . '/', 'dev' => $dev, 'alt' => array_slice($alt, 0, 8)], JSON_UNESCAPED_SLASHES)) . '#FIN#';
     $size = filesize($exe);
     @set_time_limit(0);
     while (ob_get_level()) ob_end_clean();
@@ -39,6 +46,9 @@ if (empty($_GET['bat']) && is_file($exe)) {
 $ps = <<<'PS'
 $ErrorActionPreference = 'SilentlyContinue'
 $url = '__URL__'
+# DHCP : si l'adresse du serveur a changé depuis le téléchargement, essai par le nom du PC serveur
+$autre = '__URL2__'
+if ($autre) { try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 -Uri $url | Out-Null } catch { try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 4 -Uri $autre | Out-Null; $url = $autre } catch {} } }
 $cands = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
   "$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe", "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe")
 $exe = $cands | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
@@ -61,7 +71,9 @@ for ($i = 0; $i -lt 60 -and $hwnd -eq [IntPtr]::Zero; $i++) {
 if ($hwnd -ne [IntPtr]::Zero) { [AlTop]::SetWindowPos($hwnd, [IntPtr](-1), 0, 0, 0, 0, 3) | Out-Null; Write-Host 'Chat place au premier plan.' }
 else { Write-Host 'Fenetre du chat non trouvee : elle est ouverte mais pas forcee au premier plan.'; Start-Sleep 6 }
 PS;
-$ps = str_replace('__URL__', str_replace("'", "''", $url), $ps);
+$pcName = strtolower((string)preg_replace('/[^A-Za-z0-9-]/', '', (string)@gethostname()));
+$url2 = $pcName !== '' && filter_var(preg_replace('/:\d+$/', '', $host), FILTER_VALIDATE_IP) ? 'http://' . $pcName . (preg_match('/:\d+$/', $host, $pm) ? $pm[0] : '') . $base . '/chat.html' : '';
+$ps = str_replace(['__URL__', '__URL2__'], [str_replace("'", "''", $url), str_replace("'", "''", $url2)], $ps);
 $enc = base64_encode(function_exists('mb_convert_encoding') ? mb_convert_encoding($ps, 'UTF-16LE', 'UTF-8') : iconv('UTF-8', 'UTF-16LE', $ps));
 $bat = "@echo off\r\n"
     . "rem Annoeu'LAN - chat de la LAN toujours au premier plan (au-dessus du jeu en mode fenetre sans bordure).\r\n"

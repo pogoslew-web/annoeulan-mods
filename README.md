@@ -12,13 +12,21 @@ Le même dossier sert deux fois :
 - **en ligne** sur GitHub Pages (https://pogoslew-web.github.io/annoeulan-mods/) : catalogue, fiches, actualités ; le chat y est en mode démo et le vote en mode « un seul appareil » ;
 - **pendant la LAN** sur un PC serveur avec PHP : tout est en direct pour tous les joueurs (chat, vote et tirage, suggestions, inscriptions aux tournois, administration).
 
+
+## Réseau avec serveur DHCP
+
+- Le PC serveur reçoit son adresse du DHCP (ou en a une fixe dans le même réseau) : elle est **détectée automatiquement** partout — adresse affichée sur le site (celle que le joueur utilise déjà, ou celle du PC serveur sur la LAN), installateur, `lancer-serveur-lan.bat`, panneau du serveur (`lan-admin` : « Accès des joueurs » et contrôle « Adresse du réseau DHCP »).
+- Les adresses sont classées : réseau privé du DHCP (192.168.x.x, 10.x.x.x, 172.16-31.x.x) d'abord, puis 169.254.x.x (aucune adresse reçue du DHCP), les cartes virtuelles (VirtualBox, Hyper-V, VPN…) en dernier.
+- **Nom du PC** : `http://NOM-DU-PC/` marche aussi, même si l'adresse change d'une LAN à l'autre (affiché par l'installateur et le panneau).
+- Conseil : si le DHCP tourne sur le PC serveur, ce PC garde une adresse fixe hors de la plage distribuée ; sinon, réserver son adresse dans le DHCP (même adresse à chaque LAN).
+
 ## Lancer le serveur de la LAN
 
 Sans WAMP ni autre serveur web :
 
 1. Copier tout le dossier du site sur le PC serveur (bouton « Code » → « Download ZIP » sur GitHub, puis décompresser).
 2. Windows : télécharger PHP sur https://windows.php.net/download/ (version **x64 Non Thread Safe**, fichier .zip) et le décompresser dans un dossier `php` à côté de `lancer-serveur-lan.bat`. Aucune installation ni configuration n'est nécessaire.
-3. Double-cliquer sur **`lancer-serveur-lan.bat`**. La fenêtre affiche l'adresse à donner aux joueurs (par exemple `http://169.254.1.10/`). Si Windows demande l'autorisation du pare-feu pour PHP, cocher « Réseaux privés ».
+3. Double-cliquer sur **`lancer-serveur-lan.bat`**. La fenêtre affiche l'adresse à donner aux joueurs (par exemple `http://192.168.1.10/`, puis `http://NOM-DU-PC/`). Si Windows demande l'autorisation du pare-feu pour PHP, cocher « Réseaux privés ».
 4. Les joueurs (PC et téléphones connectés au même réseau / Wi-Fi) ouvrent cette adresse. Administration : sur le PC serveur uniquement, `http://localhost/annoeulan-mods/admin.php`.
 5. Laisser la fenêtre ouverte pendant toute la LAN. Les données (chat, votes, suggestions…) sont dans le dossier `data/`, créé automatiquement.
 
@@ -45,7 +53,7 @@ Apache sert tous les joueurs en même temps : c'est la meilleure option pour une
 2. Ouvrir l'accès aux autres appareils : clic gauche sur l'icône WAMP → Apache → `httpd-vhosts.conf`, et dans le bloc `<VirtualHost *:80>` de `localhost`, remplacer `Require local` par `Require all granted`. Enregistrer, puis clic gauche sur l'icône → « Redémarrer les services ».
 3. Si Windows demande l'autorisation du pare-feu pour Apache (`httpd.exe`), cocher « Réseaux privés ».
 4. Trouver l'adresse IP du PC (`ipconfig` dans une invite de commandes, ligne « Adresse IPv4 ») et la donner aux joueurs. Administration : sur le PC serveur uniquement, `http://localhost/annoeulan-mods/admin.php`.
-5. Dans l'administration (Réglages → Adresse du serveur affichée), saisir l'adresse, avec le sous-dossier s'il y en a un (ex. `169.254.1.10/annoeulan-mods`).
+5. L'adresse du serveur affichée sur le site est **détectée toute seule** (rien à saisir, même si le DHCP en donne une autre au serveur). Le champ Réglages → Adresse du serveur affichée reste disponible pour imposer une adresse ; une adresse IP que le PC n'a plus est ignorée.
 
 PHP 7.4 ou plus (toutes les versions de WAMP 3) ; aucun réglage PHP à changer. Les dossiers `data/` et `lib/` sont protégés par leurs fichiers `.htaccess`.
 
@@ -60,7 +68,7 @@ L'installateur le copie dans `C:\wamp64\serveurs-annoeulan` (à côté de `www`,
 - **Fournir un jeu** : poser son zip sur un disque, puis page *Fichiers* > **Chercher sur les disques** > **Préparer**. Le jeu est reconnu à son contenu et décompressé sur place. Un dossier de jeu déjà décompressé est reconnu aussi.
 - La liste **Jeux à fournir** dit ce qui manque, et quel fichier il faut.
 - **Relié tout seul à `lan-admin`** : l'onglet *Serveurs de jeux* de http://localhost/lan-admin/ montre les parties ouvertes ; les zips trouvés par l'un servent à l'autre.
-- Les joueurs voient les parties sur l'accueil du site (bloc « Parties en cours » : `api/serveurs.php`, `js/serveurs.js`), et sur `http://169.254.1.10:8090/`. Le bloc n'apparaît que si le programme est lancé.
+- Les joueurs voient les parties sur l'accueil du site (bloc « Parties en cours » : `api/serveurs.php`, `js/serveurs.js`), et sur `http://<adresse du serveur>:8090/`. Le bloc n'apparaît que si le programme est lancé.
 - Mode d'emploi : [serveurs/LISEZ-MOI.txt](serveurs/LISEZ-MOI.txt). Code et fabrication : [serveurs/source/README.md](serveurs/source/README.md).
 
 ### Panneau du serveur (lan-admin)
@@ -68,7 +76,7 @@ L'installateur le copie dans `C:\wamp64\serveurs-annoeulan` (à côté de `www`,
 L'installateur ajoute un panneau dans `www\lan-admin`, à ouvrir **sur le PC serveur uniquement** : **http://localhost/lan-admin/** (raccourci « Panneau LAN » sur le Bureau).
 - liste tous les sites du dossier `www` de WAMP ; **Désactiver / Réactiver** un site (ou tous d'un coup) : les autres PC voient une page « site désactivé » (message général ou propre à chaque site) qui **se recharge toute seule** dès que le site revient ; le PC serveur le voit toujours ;
 - une adresse inconnue (ex. `/annoeulan2`) affiche une page « introuvable » avec les liens vers les sites ouverts ;
-- **site par défaut** : `http://169.254.1.10/` ouvre directement le site choisi sur les autres PC ;
+- **site par défaut** : `http://<adresse du serveur>/` ouvre directement le site choisi sur les autres PC ;
 - **appareils connectés** (d'après le journal d'Apache) avec leur **pseudo** et leur **dernier jeu téléchargé**, **sauvegarde des données** d'un site en .zip, **réinitialisation du code admin** d'un site, adresses à donner aux joueurs, infos du serveur ;
 - les pages d'administration de chaque site (`admin*.php`, `admin*.html`…) ne s'ouvrent que sur le PC serveur.
 

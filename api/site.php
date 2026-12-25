@@ -46,7 +46,7 @@ function public_site() {
         'games' => (object)$s['games'], 'tournaments' => $tour,
         'lans' => array_map(function ($l) { return ['id' => $l['id'], 'date' => $l['date'], 'title' => $l['title'], 'note' => $l['note'] ?? '', 'players' => array_values((array)$l['players']),
             'tournaments' => array_values((array)($l['tournaments'] ?? [])), 'vote' => $l['vote'] ?? null, 'messages' => (int)($l['messages'] ?? 0)]; }, (array)($s['lans'] ?? [])),
-        'settings' => ['server_ip' => $s['settings']['server_ip'], 'next_lan' => $s['settings']['next_lan'],
+        'settings' => ['server_ip' => al_server_addr($s['settings']['server_ip']),   // détectée (DHCP) 'next_lan' => $s['settings']['next_lan'],
                        'lan_name' => $s['settings']['lan_name'], 'vote_admin_only' => (bool)$s['settings']['vote_admin_only']],
         'admin' => al_is_admin(),
         'local' => al_is_server_local(al_client_ip()),   // PC serveur : affiche le lien « Administration »

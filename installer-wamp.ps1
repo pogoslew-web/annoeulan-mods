@@ -314,13 +314,16 @@ try {
   }
   $ips = @()
   try {
-    # d'abord la carte reliee a la box (passerelle par defaut), puis les autres (cartes virtuelles…)
+    # adresse la plus probable d'abord : carte avec passerelle, puis reseau prive donne par le DHCP (ou adresse fixe),
+    # puis 169.254.x.x (pas de DHCP : 169.254.1.10 d'abord), les cartes virtuelles (VirtualBox, Hyper-V, VPN…) a la fin
     $gw = @(Get-NetIPConfiguration -ErrorAction Stop | Where-Object { $_.IPv4DefaultGateway } | ForEach-Object { $_.IPv4Address.IPAddress })
-    $all = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | Where-Object { $_.IPAddress -notmatch '^127\.' } | Select-Object -ExpandProperty IPAddress)
-    # LAN sans box : adresses 169.254.x.x (fixe 169.254.1.10 conseillee), placees apres les autres
-    $autres = @($all | Where-Object { $gw -notcontains $_ -and $_ -notmatch '^169\.254\.' })
-    $apipa = @($all | Where-Object { $gw -notcontains $_ -and $_ -match '^169\.254\.' } | Sort-Object { if ($_ -eq '169.254.1.10') { 0 } else { 1 } })
-    $ips = @($gw + $autres + $apipa)
+    $virt = 'virtual|vethernet|vmware|hyper-v|docker|wsl|hamachi|tailscale|zerotier|vpn|bluetooth|loopback'
+    $l = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | Where-Object { $_.IPAddress -notmatch '^127\.' })
+    $ips = @($l | Sort-Object @{ Expression = {
+        $a = $_.IPAddress
+        $r = if ($gw -contains $a) { 0 } elseif ($a -match '^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)') { 1 } elseif ($a -eq '169.254.1.10') { 2 } elseif ($a -match '^169\.254\.') { 3 } else { 4 }
+        if ($_.InterfaceAlias -match $virt) { $r += 10 }
+        $r } }, @{ Expression = { $_.IPAddress } } | ForEach-Object { $_.IPAddress } | Select-Object -Unique)
   } catch {
     $ips = @([Net.Dns]::GetHostAddresses([Net.Dns]::GetHostName()) | Where-Object { $_.AddressFamily -eq 'InterNetwork' -and $_.ToString() -notmatch '^127\.' } | ForEach-Object { $_.ToString() })
   }
@@ -334,11 +337,16 @@ try {
   Write-Host '  ------------------------------------------------------' -ForegroundColor Green
   Write-Host '    C''est pret ! Adresses a donner aux joueurs :' -ForegroundColor Green
   foreach ($ip in $ips) { foreach ($s in $sources) { Write-Host "      http://$ip/$($s.Dossier)/" -ForegroundColor White } }
-  if ($ips.Count -gt 1) { Write-Host "    (la premiere est celle du reseau de la box, en general la bonne)" -ForegroundColor DarkGray }
+  if ($ips.Count -gt 1) { Write-Host "    (la premiere est en general la bonne : celle du reseau du switch / DHCP)" -ForegroundColor DarkGray }
+  $nomPc = ($env:COMPUTERNAME -replace '[^A-Za-z0-9-]', '').ToLower()
+  if ($nomPc) {
+    Write-Host '    Ou par le nom du PC (marche meme si le DHCP change l''adresse) :' -ForegroundColor DarkGray
+    foreach ($s in $sources) { Write-Host "      http://$nomPc/$($s.Dossier)/" -ForegroundColor White }
+  }
   foreach ($s in $sources) { Write-Host "    Administration de $($s.Dossier) (sur CE PC uniquement) : http://localhost/$($s.Dossier)/admin.php" -ForegroundColor Green }
   Write-Host "    Panneau du serveur (sur CE PC uniquement) : http://localhost/lan-admin/" -ForegroundColor Green
   if (Test-Path -LiteralPath $exeServ) { Write-Host "    Serveurs de jeux : raccourci du Bureau, ou $exeServ" -ForegroundColor Green }
-  if ($ips) { Write-Host "    A saisir dans Administration > Reglages > Adresse du serveur : $($ips[0])/$Dossier" -ForegroundColor Green }
+  Write-Host "    Adresse affichee sur les sites : detectee toute seule (rien a saisir, meme si le DHCP la change)" -ForegroundColor Green
   Write-Host '  ======================================================' -ForegroundColor Green
   if (-not $Simulation) { Start-Process $local }
   Fin 0

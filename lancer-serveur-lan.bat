@@ -40,6 +40,8 @@ for /f "tokens=2 delims=:" %%a in ('ipconfig ^| findstr /C:"IPv4"') do (
   set "IP=!IP: =!"
   echo      http://!IP!!SUFFIX!/
 )
+echo  Ou par le nom du PC (marche meme si le DHCP change l'adresse) :
+echo      http://%COMPUTERNAME%!SUFFIX!/
 echo.
 echo  Administration : la meme adresse + /admin.php
 echo.

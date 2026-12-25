@@ -135,6 +135,75 @@ function al_is_lan_ip($ip) {
     return false;
 }
 
+/* ---------- adresse du serveur (DHCP : elle peut changer d'une LAN à l'autre, donc détectée à chaque fois) ---------- */
+
+/**
+ * Rang d'une adresse IPv4 de ce PC (la plus probable pour les joueurs d'abord) : 0 réseau privé donné par le DHCP
+ * (ou adresse fixe), 1 réseaux souvent virtuels (172.16-31.x.x de Hyper-V / WSL, 192.168.56.x de VirtualBox),
+ * 2 169.254.1.10, 3 autre 169.254.x.x (pas de DHCP), 4 autre.
+ */
+function al_ip_rank($ip) {
+    if (preg_match('/^(172\.(1[6-9]|2\d|3[01])\.|192\.168\.56\.)/', $ip)) return 1;
+    if (preg_match('/^(10\.|192\.168\.)/', $ip)) return 0;
+    if ($ip === '169.254.1.10') return 2;
+    if (strpos($ip, '169.254.') === 0) return 3;
+    return 4;
+}
+
+/** Adresses IPv4 de ce PC sur le réseau, la plus probable d'abord : celle par laquelle la requête arrive, puis par rang. */
+function al_server_ips() {
+    static $ips = null;
+    if ($ips !== null) return $ips;
+    $l = [];
+    foreach (['SERVER_ADDR', 'LOCAL_ADDR'] as $k) if (!empty($_SERVER[$k])) $l[] = (string)$_SERVER[$k];
+    $hn = @gethostname();
+    if ($hn) { $r = @gethostbynamel($hn); if (is_array($r)) $l = array_merge($l, $r); }
+    $seen = [];
+    foreach ($l as $i => $ip) {
+        if (strpos($ip, '::ffff:') === 0) $ip = substr($ip, 7);
+        if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) || strpos($ip, '127.') === 0 || $ip === '0.0.0.0' || isset($seen[$ip])) continue;
+        $seen[$ip] = [$i < 2 ? 0 : 1, al_ip_rank($ip), $ip];   // adresse de la requête en tête
+    }
+    uasort($seen, function ($a, $b) { return $a <=> $b; });
+    return $ips = array_keys($seen);
+}
+
+/** Dossier du site dans l'adresse (« /annoeulan-mods »), '' à la racine. */
+function al_site_base() {
+    $root = str_replace('\\', '/', (string)realpath(AL_ROOT));
+    $doc = str_replace('\\', '/', (string)realpath((string)($_SERVER['DOCUMENT_ROOT'] ?? '')));
+    if ($doc !== '' && $root !== '' && stripos($root, rtrim($doc, '/') . '/') === 0) $b = substr($root, strlen(rtrim($doc, '/')));
+    else {
+        $b = str_replace('\\', '/', dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/')));
+        if (basename($b) === 'api') $b = dirname($b);
+    }
+    $b = rtrim(str_replace('\\', '/', $b), '/');
+    return preg_match('#^(/[A-Za-z0-9._~-]+)*$#', $b) ? $b : '';
+}
+
+/**
+ * Adresse du site à donner aux joueurs, sans « http:// » (ex. 192.168.1.10/annoeulan-mods), détectée à chaque requête :
+ * celle que le joueur utilise déjà, ou, depuis le PC serveur (localhost), l'adresse de ce PC sur la LAN.
+ * $setting : adresse saisie dans l'administration ; ignorée si c'est une adresse IP que ce PC n'a plus (DHCP).
+ */
+function al_server_addr($setting = '') {
+    $setting = trim((string)$setting);
+    if ($setting !== '') {
+        $h = preg_replace('#^https?://#i', '', $setting);
+        $h = preg_replace('#[:/].*$#', '', $h);
+        if (!filter_var($h, FILTER_VALIDATE_IP) || in_array($h, al_server_ips(), true)) return $setting;
+    }
+    $host = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
+    $host = preg_match('/^[a-z0-9.-]+(:\d{1,5})?$/', $host) ? $host : '';
+    $name = preg_replace('/:\d+$/', '', $host);
+    if ($host === '' || $name === 'localhost' || strpos($name, '127.') === 0) {
+        $port = preg_match('/:(\d+)$/', $host, $m) && $m[1] !== '80' ? ':' . $m[1] : '';
+        $ips = al_server_ips();
+        $host = ($ips ? $ips[0] : ($name ?: 'localhost')) . $port;
+    }
+    return $host . al_site_base();
+}
+
 /* ---------- utilitaires ---------- */
 
 function al_id($len = 8) { return bin2hex(random_bytes((int)ceil($len / 2))); }

@@ -29,16 +29,17 @@ const (
 )
 
 type Config struct {
-	URL      string `json:"url"`      // http://169.254.1.10/annoeulan-mods/
-	Dev      string `json:"dev"`      // identifiant de l'appareil (32 caractères hexadécimaux), comme le navigateur
-	Corner   string `json:"corner"`   // haut-gauche, haut-droit, bas-gauche, bas-droit
-	Screen   int    `json:"screen"`   // 0 : écran principal, 1 : deuxième écran…
-	Size     int    `json:"size"`     // 0 petit, 1 moyen, 2 grand
-	Opacity  int    `json:"opacity"`  // en %, 50 à 100
-	Always   bool   `json:"always"`   // derniers messages toujours affichés (sinon : ils s'effacent)
-	Sound    bool   `json:"sound"`    // son pour les mentions et les annonces
-	SoundAll bool   `json:"soundAll"` // son à chaque message
-	Channel  string `json:"channel"`  // salon suivi
+	URL      string   `json:"url"`           // http://192.168.1.10/annoeulan-mods/
+	Alt      []string `json:"alt,omitempty"` // autres adresses du même site (nom du PC serveur…) si le DHCP change son adresse
+	Dev      string   `json:"dev"`           // identifiant de l'appareil (32 caractères hexadécimaux), comme le navigateur
+	Corner   string   `json:"corner"`        // haut-gauche, haut-droit, bas-gauche, bas-droit
+	Screen   int      `json:"screen"`        // 0 : écran principal, 1 : deuxième écran…
+	Size     int      `json:"size"`          // 0 petit, 1 moyen, 2 grand
+	Opacity  int      `json:"opacity"`       // en %, 50 à 100
+	Always   bool     `json:"always"`        // derniers messages toujours affichés (sinon : ils s'effacent)
+	Sound    bool     `json:"sound"`         // son pour les mentions et les annonces
+	SoundAll bool     `json:"soundAll"`      // son à chaque message
+	Channel  string   `json:"channel"`       // salon suivi
 }
 
 var hexDev = regexp.MustCompile(`^[a-f0-9]{32}$`)
@@ -93,8 +94,9 @@ func cleanURL(u string) string {
 
 // Trailer : fiche ajoutée par le site à la fin du programme téléchargé.
 type Trailer struct {
-	URL string `json:"url"`
-	Dev string `json:"dev"`
+	URL string   `json:"url"`
+	Dev string   `json:"dev"`
+	Alt []string `json:"alt,omitempty"` // adresses de secours : nom du PC serveur, ses autres adresses
 }
 
 // readTrailer lit la fiche à la fin des données (les 8 derniers Ko suffisent).
@@ -193,6 +195,16 @@ func applyTrailer(c *Config, t Trailer) bool {
 	}
 	if t.Dev != "" && t.Dev != c.Dev {
 		c.Dev = t.Dev
+		changed = true
+	}
+	if len(t.Alt) > 0 {
+		var alt []string
+		for _, u := range t.Alt {
+			if u = cleanURL(u); u != "" && u != c.URL && len(alt) < 8 {
+				alt = append(alt, u)
+			}
+		}
+		c.Alt = alt
 		changed = true
 	}
 	return changed

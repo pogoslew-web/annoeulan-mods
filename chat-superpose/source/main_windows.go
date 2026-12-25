@@ -18,6 +18,7 @@ var (
 	typingNano atomic.Int64 // dernière frappe (indicateur « écrit… »)
 	soundMode  atomic.Int32 // 0 aucun, 1 mentions et annonces, 2 chaque message
 	foundURL   = make(chan string, 1)
+	startAlt   []string // adresses de secours lues au démarrage (lues ensuite par la boucle réseau seulement)
 )
 
 func init() { runtime.LockOSThread() } // toute l'interface Windows reste sur ce fil
@@ -44,6 +45,7 @@ func main() {
 	_ = saveConfig(path, cfg)
 	exe, _ := os.Executable()
 
+	startAlt = append([]string(nil), cfg.Alt...)
 	app = &App{cfg: cfg, cfgPath: path, exe: exe, model: NewModel(cfg.Channel), client: NewClient(cfg.URL, cfg.Dev), wake: make(chan struct{}, 1), welcome: true}
 	app.syncFlags()
 	if err := app.createWindow(); err != nil {
@@ -80,33 +82,37 @@ func notifySound(mention bool) {
 	}
 }
 
-// candidates : adresses essayées si le programme ne sait pas où est le site (copié sur une clé USB…).
-var candidates = []string{"http://169.254.1.10/annoeulan-mods/", "http://169.254.1.10/annoeulan/", "http://localhost/annoeulan-mods/", "http://localhost/annoeulan/"}
+// candidates : derniers recours si le programme ne connaît pas le site (copié sur une clé USB…).
+var candidates = []string{"http://localhost/annoeulan-mods/", "http://localhost/annoeulan/", "http://169.254.1.10/annoeulan-mods/", "http://169.254.1.10/annoeulan/"}
 
-func (a *App) probe() string {
-	for _, u := range candidates {
+// locate cherche le site : adresse enregistrée, adresses de secours (nom du PC serveur…), puis les PC de la LAN.
+// Utile avec un serveur DHCP : le PC serveur peut avoir changé d'adresse depuis le téléchargement.
+func (a *App) locate() string {
+	known := append(append([]string{a.client.Base()}, startAlt...), candidates...)
+	return discover(known, localHosts(), func(u string) bool {
 		c := NewClient(u, a.client.Dev)
 		c.HTTP.Timeout = 2 * time.Second
-		if _, err := c.Pseudo(); err == nil {
-			return u
-		}
-	}
-	return ""
+		_, err := c.Pseudo()
+		return err == nil
+	})
 }
 
 // netLoop : lit le chat toutes les 1 à 2 secondes (réponse minuscule quand rien n'a changé).
 func (a *App) netLoop() {
-	var lastPseudo time.Time
+	var lastPseudo, lastSearch time.Time
 	fails := 0
 	for {
-		if a.client.Base == "" {
-			if u := a.probe(); u != "" {
-				a.client.Base = u
-				foundURL <- u
+		if a.client.Base() == "" {
+			if u := a.locate(); u != "" {
+				a.client.SetBase(u)
+				select {
+				case foundURL <- u:
+				default:
+				}
 				pPostMessage.Call(a.hwnd, wmAppUpdate, 0, 0)
 			} else {
 				a.model.mu.Lock()
-				a.model.Status = "Site de la LAN introuvable : télécharge le chat depuis le site."
+				a.model.Status = "Site de la LAN introuvable sur le réseau : vérifie le câble, ou retélécharge le chat depuis le site."
 				a.model.Ready = true
 				a.model.touch()
 				a.model.mu.Unlock()
@@ -140,6 +146,19 @@ func (a *App) netLoop() {
 			}
 			a.model.mu.Unlock()
 			pPostMessage.Call(a.hwnd, wmAppUpdate, 0, 0)
+			// serveur injoignable (pas une erreur du site) : il a peut-être changé d'adresse (DHCP), on le cherche
+			if _, isSrv := err.(ErrServer); !isSrv && fails >= 3 && time.Since(lastSearch) > 30*time.Second {
+				lastSearch = time.Now()
+				if u := a.locate(); u != "" && u != a.client.Base() {
+					a.client.SetBase(u)
+					select {
+					case foundURL <- u:
+					default:
+					}
+					fails = 0
+					continue
+				}
+			}
 			a.wait(time.Duration(min(10, 2*fails)) * time.Second)
 			continue
 		}

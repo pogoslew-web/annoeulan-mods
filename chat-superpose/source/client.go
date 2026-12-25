@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -96,23 +97,32 @@ type ErrServer struct{ Msg string }
 func (e ErrServer) Error() string { return e.Msg }
 
 type Client struct {
-	Base  string // http://169.254.1.10/annoeulan-mods/
+	base  atomic.Value // string : http://192.168.1.10/annoeulan-mods/ (peut changer : serveur retrouvé ailleurs)
 	Dev   string
 	Extra map[string]string // tests uniquement
 	HTTP  *http.Client
 }
 
+// Base : adresse du site (lue et changée depuis plusieurs fils).
+func (c *Client) Base() string { v, _ := c.base.Load().(string); return v }
+
+// SetBase change l'adresse du site (serveur retrouvé à une autre adresse).
+func (c *Client) SetBase(u string) { c.base.Store(cleanURL(u)) }
+
 func NewClient(base, dev string) *Client {
-	return &Client{Base: base, Dev: dev, HTTP: &http.Client{Timeout: 6 * time.Second}}
+	c := &Client{Dev: dev, HTTP: &http.Client{Timeout: 6 * time.Second}}
+	c.SetBase(base)
+	return c
 }
 
 const userAgent = "AnnoeuLAN-chat-superpose/1"
 
 func (c *Client) do(method, file string, q url.Values, form url.Values, out any) error {
-	if c.Base == "" {
+	b := c.Base()
+	if b == "" {
 		return errors.New("adresse du site inconnue")
 	}
-	u := c.Base + "api/" + file
+	u := b + "api/" + file
 	if len(q) > 0 {
 		u += "?" + q.Encode()
 	}

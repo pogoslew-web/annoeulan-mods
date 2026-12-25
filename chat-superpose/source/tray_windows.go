@@ -199,7 +199,7 @@ func (a *App) menu() {
 		who = "Pas encore de pseudo"
 	}
 	appendItem(m, 0, who, false, true)
-	appendItem(m, idSite, "Ouvrir le site de la LAN", false, a.client.Base == "")
+	appendItem(m, idSite, "Ouvrir le site de la LAN", false, a.client.Base() == "")
 	appendItem(m, idQuit, "Quitter", false, false)
 
 	var pt point
@@ -250,7 +250,7 @@ func (a *App) command(id int, chans []Channel) {
 		}
 		return
 	case id == idSite:
-		openURL(a.client.Base)
+		openURL(a.client.Base())
 		return
 	case id == idQuit:
 		pDestroyWindow.Call(a.hwnd)

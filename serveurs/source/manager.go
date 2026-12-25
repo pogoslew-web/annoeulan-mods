@@ -193,18 +193,18 @@ func localIPs() []string {
 				continue
 			}
 			ip := n.IP.To4()
-			w := 1 // le câble d'abord
+			w := 1 // le câble d'abord, avec l'adresse donnée par le DHCP (ou une adresse fixe du même réseau)
 			switch {
-			case ip.String() == "169.254.1.10":
-				w = 0 // adresse fixe conseillée par le site
 			case virtual:
 				w = 9
-			case wifi:
-				w = 3
+			case ip.IsLinkLocalUnicast() && ip.String() == "169.254.1.10":
+				w = 4 // LAN sans DHCP : adresse fixe conseillée autrefois
 			case ip.IsLinkLocalUnicast():
-				w = 2
+				w = 5 // 169.254.x.x : pas d'adresse reçue du DHCP
 			case !ip.IsPrivate():
 				w = 8
+			case wifi:
+				w = 3
 			}
 			l = append(l, ipw{ip.String(), w})
 		}

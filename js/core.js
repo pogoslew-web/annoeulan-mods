@@ -244,7 +244,7 @@
     onMe: function (f) { listeners.push(f); },
     askName: askName, ensureName: ensureName,
     lanUrl: function () {
-      var e = document.querySelector('.srv-ip'), ip = (e && e.textContent.trim()) || store.get('lan-ip', '') || '169.254.1.10' + ROOT.pathname.replace(/\/$/, '');
+      var e = document.querySelector('.srv-ip'), ip = (e && e.textContent.trim()) || store.get('lan-ip', '') || location.host + ROOT.pathname.replace(/\/$/, '');
       if (e) store.set('lan-ip', ip);
       return 'http://' + ip.replace(/^https?:\/\//, '').replace(/\/+$/, '').replace(/\/index\.html$/, '') + '/';
     }

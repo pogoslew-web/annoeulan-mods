@@ -883,7 +883,9 @@ case 'settings':
     $body .= '<section class="card"><h2>Réglages du site</h2>' . $form('settings',
         '<label>Nom de la LAN (facultatif)<input name="lan_name" maxlength="80" value="' . h($s['lan_name']) . '" placeholder="Ex. : Annoeu’LAN #12"></label>'
         . '<div class="row"><label class="grow">Date de la prochaine LAN<input type="date" name="next_lan" value="' . h($s['next_lan']) . '"></label>'
-        . '<label class="grow">Adresse du serveur affichée<input name="server_ip" maxlength="100" value="' . h($s['server_ip']) . '" placeholder="169.254.1.10/annoeulan-mods"></label></div>'
+        . '<label class="grow">Adresse du serveur affichée<input name="server_ip" maxlength="100" value="' . h($s['server_ip']) . '" placeholder="Automatique : ' . h(al_server_addr()) . '"></label></div>'
+        . '<p class="muted small">Laisse vide : l’adresse est détectée toute seule, même si le DHCP en donne une autre au serveur (actuellement <b>' . h(al_server_addr()) . '</b>)'
+        . ($s['server_ip'] !== '' && al_server_addr($s['server_ip']) !== $s['server_ip'] ? ' ; l’adresse saisie n’est plus celle de ce PC : elle est ignorée' : '') . '.</p>'
         . '<input type="hidden" name="vote_admin_only" value="' . ($s['vote_admin_only'] ? '1' : '') . '"><button class="btn">Enregistrer</button>') . '</section>';
     $body .= '<section class="card"><h2>Code administrateur</h2>' . $form('code_change',
         '<label>Code actuel<input type="password" name="old" required autocomplete="current-password"></label><div class="row"><label class="grow">Nouveau code<input type="password" name="new" minlength="6" required autocomplete="new-password"></label>'

@@ -19,6 +19,9 @@ function public_site() {
             'date' => $t['date'], 'format' => $t['format'], 'description' => $t['description'],
             'max' => (int)$t['max'], 'status' => $t['status'], 'winner' => $t['winner'] ?? '',
             'players' => array_map(function ($p) { return $p['name']; }, $t['players']),
+            'bracket' => !empty($t['bracket']['rounds']) ? array_map(function ($col) {
+                return array_map(function ($m) { return ['a' => (string)$m['a'], 'b' => (string)$m['b'], 'w' => (string)$m['w'], 'bye' => !empty($m['bye'])]; }, $col);
+            }, $t['bracket']['rounds']) : null,
         ];
     }
     usort($tour, function ($a, $b) {

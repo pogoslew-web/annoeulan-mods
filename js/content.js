@@ -31,7 +31,8 @@
       var rank = { open: 0, running: 1, closed: 2, done: 3 };
       d.tournaments = (d.tournaments || []).filter(function (t) { return !t.hidden; }).map(function (t) {
         return { id: t.id, name: t.name, game: t.game, game_name: t.game_name || '', date: t.date || '', format: t.format || '', description: t.description || '',
-          max: +t.max || 0, status: t.status, winner: t.winner || '', players: (t.players || []).map(function (p) { return typeof p === 'string' ? p : p.name; }) };
+          max: +t.max || 0, status: t.status, winner: t.winner || '', players: (t.players || []).map(function (p) { return typeof p === 'string' ? p : p.name; }),
+          bracket: t.bracket && Array.isArray(t.bracket.rounds) ? t.bracket.rounds : (Array.isArray(t.bracket) ? t.bracket : null) };
       }).sort(function (a, b) { return ((rank[a.status] || 9) - (rank[b.status] || 9)) || String(a.date).localeCompare(String(b.date)); });
       if (Array.isArray(d.news)) d.news = d.news.slice().sort(function (a, b) { return (!!b.pinned - !!a.pinned) || String(b.date).localeCompare(String(a.date)); });
       d.admin = false;
@@ -206,15 +207,42 @@
           : full ? '<p class="al-t-full">Complet</p>'
             : '<form class="al-t-row" data-reg="' + esc(t.id) + '">' + (me ? '<span class="vt-muted">Pseudo : <strong>' + esc(me) + '</strong></span>' : '') + '<button class="vt-btn">' + (me ? 'M’inscrire' : 'Choisir mon pseudo et m’inscrire') + '</button></form>';
       }
-      return '<article class="al-t vt-card"><header class="vt-card-head"><h3>' + esc(t.name) + '</h3><span class="vt-pill ' + (t.status === 'open' ? 'open' : 'closed') + '">' + esc(ST[t.status] || t.status) + '</span></header><div class="vt-card-body">' +
+      return '<article class="al-t vt-card' + (t.bracket ? ' al-t-wide' : '') + '"><header class="vt-card-head"><h3>' + esc(t.name) + '</h3><span class="vt-pill ' + (t.status === 'open' ? 'open' : 'closed') + '">' + esc(ST[t.status] || t.status) + '</span></header><div class="vt-card-body">' +
         '<div class="al-t-meta">' + (t.game_name ? '<span>🎮 ' + (t.game ? '<a href="fiches/' + esc(t.game) + '.html">' + esc(t.game_name) + '</a>' : esc(t.game_name)) + '</span>' : '') +
         (t.date ? '<span>🗓 ' + esc(fmtDate(t.date)) + '</span>' : '') + (t.format ? '<span>⚔ ' + esc(t.format) + '</span>' : '') +
         '<span>👥 ' + t.players.length + (t.max ? ' / ' + t.max : '') + ' inscrit' + (t.players.length > 1 ? 's' : '') + '</span></div>' +
         (t.winner ? '<p class="al-t-win">🏆 Vainqueur : <strong>' + esc(t.winner) + '</strong></p>' : '') +
+        (t.bracket ? bracketHtml(t.bracket, me) : '') +
         (t.description ? '<p class="vt-muted" style="white-space:pre-line">' + esc(t.description) + '</p>' : '') +
         (t.players.length ? '<div class="vt-people">' + t.players.map(function (p) { return '<span class="vt-person' + (me && p.toLowerCase() === me.toLowerCase() ? ' me' : '') + '"><i>' + esc(p.charAt(0).toUpperCase()) + '</i>' + esc(p) + '</span>'; }).join('') + '</div>' : '') +
         form + '<p class="al-t-msg vt-muted" data-msg="' + esc(t.id) + '"></p></div></article>';
     }).join('') + '</div>';
+  }
+  /* arbre du tournoi (élimination directe), en lecture : les résultats sont saisis par l'organisateur */
+  function roundName(r, R) { var l = R - r; return l === 1 ? 'Finale' : l === 2 ? 'Demi-finales' : l === 3 ? 'Quarts de finale' : l === 4 ? 'Huitièmes de finale' : 'Tour ' + (r + 1); }
+  function bracketHtml(rounds, me) {
+    var R = rounds.length, lm = (me || '').toLowerCase(), next = null, mineNext = null;
+    rounds.forEach(function (col, r) { col.forEach(function (m) {
+      if (m.bye || m.w || !m.a || !m.b) return;
+      if (!next) next = { m: m, r: r };
+      if (!mineNext && lm && (m.a.toLowerCase() === lm || m.b.toLowerCase() === lm)) mineNext = { m: m, r: r };
+    }); });
+    function p(n, m, cls) {
+      if (!n) return '<div class="bk-p tbd">à déterminer</div>';
+      var st = m.w ? (m.w === n ? ' win' : ' lose') : '';
+      return '<div class="bk-p' + st + (cls || '') + (lm && n.toLowerCase() === lm ? ' me' : '') + '">' + esc(n) + (st === ' win' ? ' <span aria-label="gagnant">✓</span>' : '') + '</div>';
+    }
+    var cols = rounds.map(function (col, r) {
+      return '<div class="bk-col"><h4>' + roundName(r, R) + '</h4><div class="bk-ms">' + col.map(function (m) {
+        if (m.bye) return '<div class="bk-m done">' + p(m.a, { w: m.a }) + '<div class="bk-p bye">qualifié d’office</div></div>';
+        var live = next && next.m === m;
+        return '<div class="bk-m' + (m.w ? ' done' : '') + (live ? ' live' : '') + '">' + p(m.a, m) + p(m.b, m) + '</div>';
+      }).join('') + '</div></div>';
+    }).join('');
+    var champ = rounds[R - 1] && rounds[R - 1][0] && rounds[R - 1][0].w;
+    var info = champ ? '' : (mineNext ? '<p class="bk-next me">🎮 Ton prochain match (' + roundName(mineNext.r, R).toLowerCase() + ') : <b>' + esc(mineNext.m.a) + '</b> contre <b>' + esc(mineNext.m.b) + '</b></p>' : '') +
+      (next && next !== mineNext && (!mineNext || next.m !== mineNext.m) ? '<p class="bk-next">⏭ Prochain match (' + roundName(next.r, R).toLowerCase() + ') : <b>' + esc(next.m.a) + '</b> contre <b>' + esc(next.m.b) + '</b></p>' : '');
+    return '<div class="al-bk">' + info + '<div class="bk" role="group" aria-label="Arbre du tournoi">' + cols + '</div></div>';
   }
   document.addEventListener('submit', function (e) {
     var f = e.target.closest('form[data-reg]'); if (!f) return;
@@ -465,7 +493,8 @@
   function load() {
     fetchSite().then(function (d) {
       goOnline(d);
-      setTimeout(load, document.hidden ? 60000 : 20000);
+      var live = (d.tournaments || []).some(function (t) { return t.bracket && t.status === 'running'; });
+      setTimeout(load, document.hidden ? 60000 : live ? 8000 : 20000);
     }).catch(function () {
       if (online) return setTimeout(load, 60000);
       offlineDownloads();

@@ -348,3 +348,42 @@ function al_available_files() {
 }
 
 require_once __DIR__ . '/communaute.php';
+
+/* ---------- Arbre de tournoi (élimination directe) ----------
+ * $t['bracket'] = ['at' => horodatage, 'rounds' => [ [ ['a' => pseudo, 'b' => pseudo, 'w' => gagnant, 'bye' => bool], ... ], ... ]]
+ * Premier tour : les joueurs tirés au sort ; s'ils ne tombent pas sur une puissance de 2, certains passent directement
+ * (« bye », jamais deux absents face à face). Tours suivants : recalculés à partir des gagnants à chaque modification. */
+function al_bracket_make(array $names) {
+    $names = array_values(array_unique(array_filter(array_map('strval', $names), 'strlen')));
+    $n = count($names);
+    if ($n < 2) return null;
+    shuffle($names);
+    $size = 2; while ($size < $n) $size *= 2;
+    $byes = $size - $n; $first = [];
+    for ($i = 0; $i < $byes; $i++) $first[] = ['a' => $names[$i], 'b' => '', 'w' => $names[$i], 'bye' => true];
+    for ($i = $byes; $i < $n; $i += 2) $first[] = ['a' => $names[$i], 'b' => $names[$i + 1], 'w' => '', 'bye' => false];
+    shuffle($first);                                                    // les qualifiés d'office sont répartis dans l'arbre
+    $rounds = [$first];
+    for ($m = count($first) / 2; $m >= 1; $m /= 2) $rounds[] = array_fill(0, (int)$m, ['a' => '', 'b' => '', 'w' => '', 'bye' => false]);
+    $b = ['at' => time(), 'rounds' => $rounds];
+    al_bracket_settle($b);
+    return $b;
+}
+/** Remonte les gagnants d'un tour au suivant ; efface un résultat devenu impossible (gagnant modifié plus bas). */
+function al_bracket_settle(array &$b) {
+    $R = count($b['rounds']);
+    for ($r = 1; $r < $R; $r++) {
+        foreach ($b['rounds'][$r] as $i => &$m) {
+            $m['a'] = (string)($b['rounds'][$r - 1][2 * $i]['w'] ?? '');
+            $m['b'] = (string)($b['rounds'][$r - 1][2 * $i + 1]['w'] ?? '');
+            if ($m['w'] !== '' && ($m['a'] === '' || $m['b'] === '' || ($m['w'] !== $m['a'] && $m['w'] !== $m['b']))) $m['w'] = '';
+        }
+        unset($m);
+    }
+    return (string)($b['rounds'][$R - 1][0]['w'] ?? '');                // vainqueur de la finale ('' si pas encore jouée)
+}
+/** Nom du tour, du point de vue du nombre de matchs restants. */
+function al_bracket_round_name($r, $R) {
+    $left = $R - $r;
+    return $left === 1 ? 'Finale' : ($left === 2 ? 'Demi-finales' : ($left === 3 ? 'Quarts de finale' : ($left === 4 ? 'Huitièmes de finale' : 'Tour ' . ($r + 1))));
+}

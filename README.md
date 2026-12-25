@@ -146,6 +146,10 @@ L'appareil est reconnu par un identifiant aléatoire gardé dans le navigateur, 
 
 **Badge du pseudo** en haut à droite de chaque page (accueil et fiches) : pseudo du joueur et 🔒 s'il est protégé ; un clic ouvre la fenêtre pour choisir, changer, protéger ou récupérer son pseudo. Les messages, commentaires et fichiers écrits avant restent modifiables par leur auteur quand il retrouve son pseudo sur un autre appareil (ou après la mise à jour de l'identifiant d'appareil).
 
+## Arbre de tournoi
+
+Dans l'administration, page **Tournois** → « Gérer » : quand les inscriptions sont finies, **Générer les matchs** tire au sort les duels parmi les inscrits (élimination directe ; si le nombre de joueurs n'est pas 2, 4, 8, 16…, certains sont « qualifiés d'office » au premier tour). Un clic sur le nom du gagnant de chaque match le fait passer au tour suivant ; le gagnant de la finale devient automatiquement le **vainqueur du tournoi** (et compte dans le classement général de « Nos LAN »). « annuler » efface un résultat, « Refaire le tirage » recommence, « Supprimer l'arbre » garde les inscriptions. Sur le site, l'onglet Tournois affiche l'arbre (rafraîchi toutes les 8 s pendant un tournoi en cours), le prochain match, et met en avant le pseudo du joueur et son prochain adversaire.
+
 ## Fin de LAN : onglet « Nos LAN »
 
 Dans l'administration, page **Nos LAN** (ou raccourci « Clôturer la LAN… » du tableau de bord) : en fin de soirée, **Clôturer la LAN** ajoute le bilan de la session à l'onglet « Nos LAN » du site : date, titre, petit mot, joueurs venus, vainqueurs des tournois, jeu choisi au vote et nombre de messages du chat. Case cochée par défaut : le **chat de la soirée** est gardé dans un fichier texte (lisible avec le Bloc-notes, téléchargeable depuis la page Nos LAN de l'admin, jamais visible sur le site) puis vidé pour la LAN suivante. Rien d'autre n'est effacé ; chaque session peut ensuite être modifiée ou retirée. Tant qu'aucune LAN n'est clôturée, l'onglet garde son message d'attente.

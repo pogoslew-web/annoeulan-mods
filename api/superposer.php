@@ -1,6 +1,12 @@
 <?php
 /*
- * Annoeu'LAN — lanceur Windows du chat superposé (fichier .bat généré pour CE site).
+ * Annoeu'LAN — chat superposé pour Windows.
+ *   GET superposer.php          « Chat AnnoeuLAN.exe » : programme Windows (chat-superpose/), auquel est ajoutée une
+ *                               fiche avec l'adresse de CE site et l'identifiant de l'appareil (en-tête X-AL-Device,
+ *                               envoyé par le bouton du chat) : le programme reprend le même pseudo que le navigateur.
+ *   GET superposer.php?bat=1    ancien lanceur (.bat) : chat.html dans une fenêtre Edge / Chrome au premier plan.
+ *
+ * Ancien lanceur Windows du chat superposé (fichier .bat généré pour CE site).
  * Ouvre chat.html dans une petite fenêtre Edge ou Chrome (mode application) puis la place TOUJOURS AU PREMIER PLAN,
  * au-dessus du jeu (le jeu doit être en mode « fenêtré sans bordure »). Fonctionne sans Internet.
  */
@@ -11,6 +17,24 @@ $host = preg_replace('/[^A-Za-z0-9.:\[\]-]/', '', (string)($_SERVER['HTTP_HOST']
 $base = str_replace('\\', '/', dirname(dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/api/superposer.php'))));
 $base = preg_match('#^/[A-Za-z0-9._~/-]*$#', $base) ? rtrim($base, '/') : '';
 $url = 'http://' . $host . $base . '/chat.html';
+
+/* ---------- programme Windows (par défaut) ---------- */
+$exe = AL_ROOT . '/chat-superpose/chat-annoeulan.exe';
+if (empty($_GET['bat']) && is_file($exe)) {
+    $dev = al_dev_token();                                   // jeton de l'appareil (32 caractères hexadécimaux) ou ''
+    $fiche = "\n#ANNOEULAN-CHAT#" . base64_encode(json_encode(['url' => 'http://' . $host . $base . '/', 'dev' => $dev], JSON_UNESCAPED_SLASHES)) . '#FIN#';
+    $size = filesize($exe);
+    @set_time_limit(0);
+    while (ob_get_level()) ob_end_clean();
+    header('Content-Type: application/vnd.microsoft.portable-executable');
+    header('Content-Disposition: attachment; filename="Chat AnnoeuLAN.exe"');
+    header('Content-Length: ' . ($size + strlen($fiche)));
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: no-store');
+    readfile($exe);
+    echo $fiche;
+    exit;
+}
 
 $ps = <<<'PS'
 $ErrorActionPreference = 'SilentlyContinue'

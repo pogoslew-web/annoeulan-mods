@@ -69,7 +69,7 @@ try {
     $dest = Join-Path $www $s.Dossier
     $avant = Lire-Version $dest
     Etape "Copie de $($s.Dossier) $($s.V.version) dans $dest"
-    $exclusDossiers = @('.git', 'data', 'php', 'lan-admin', 'serveurs')
+    $exclusDossiers = @('.git', 'data', 'php', 'lan-admin', 'serveurs', 'chat-superpose\source')   # chat-superpose\source : code du programme, pas utile au site
     # etat gere par le panneau lan-admin (site desactive, admin protegee) : conserve pendant la mise a jour
     $htDest = Join-Path $dest '.htaccess'
     $blocLanAdmin = ''

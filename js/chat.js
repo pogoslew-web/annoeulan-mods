@@ -293,11 +293,19 @@
         '<button class="ch-btn">Publier dans #Cherche joueurs</button><p class="ch-err" role="alert"></p></form>';
     } else if (kind === 'overlay') {
       var url = AL.root + 'chat.html';
-      h += '<div class="ch-ov"><p>Ouvre le chat dans une petite fenêtre séparée, à placer par-dessus le jeu. Le jeu doit être en mode <b>« Fenêtré sans bordure »</b> (ou « Plein écran fenêtré ») dans ses options vidéo.</p>' +
-        ('documentPictureInPicture' in window ? '<button type="button" class="ch-btn" data-act="pip">Fenêtre toujours au premier plan</button>' : '') +
-        '<button type="button" class="ch-btn' + ('documentPictureInPicture' in window ? ' ghost' : '') + '" data-act="popup">Ouvrir le chat dans une fenêtre</button>' +
-        (DEMO ? '' : '<a class="ch-btn ghost" href="' + esc(AL.root + 'api/superposer.php') + '" download>Télécharger le lanceur Windows (.bat)</a>' +
-        '<p class="ch-hint">Le lanceur ouvre le chat dans une fenêtre <b>toujours au-dessus du jeu</b> (Edge ou Chrome). Double-clique dessus avant de lancer le jeu ; si Windows affiche « Windows a protégé votre ordinateur », clique sur « Informations complémentaires » puis « Exécuter quand même ».</p>') +
+      var pipOk = 'documentPictureInPicture' in window;
+      h += '<div class="ch-ov">' +
+        (DEMO ? '' :
+        '<div class="ch-ov-pro"><b>Chat par-dessus le jeu (Windows)</b>' +
+        '<ul><li>Les messages apparaissent en bulles au-dessus du jeu puis s’effacent ; la souris et le clavier passent à travers.</li>' +
+        '<li><kbd>Ctrl</kbd>+<kbd>Entrée</kbd> pour écrire, <kbd>Entrée</kbd> pour envoyer, <kbd>Échap</kbd> pour revenir au jeu.</li>' +
+        '<li>Même pseudo que dans ce navigateur, rien à installer. Réglages : clic droit sur l’icône près de l’horloge.</li></ul>' +
+        '<button type="button" class="ch-btn" data-act="ovl-exe">Télécharger « Chat AnnoeuLAN.exe »</button>' +
+        '<p class="ch-hint ch-ov-st" aria-live="polite">Lance-le avant le jeu. Si Windows affiche « Windows a protégé votre ordinateur » : « Informations complémentaires » puis « Exécuter quand même ». Jeux en plein écran exclusif : choisis « Fenêtré sans bordure » dans leurs options vidéo pour voir les bulles (sinon le son et l’icône te préviennent).</p></div>') +
+        '<p class="ch-hint">Sans programme, dans le navigateur :</p>' +
+        (pipOk ? '<button type="button" class="ch-btn ghost" data-act="pip">Fenêtre toujours au premier plan</button>' : '') +
+        '<button type="button" class="ch-btn ghost" data-act="popup">Ouvrir le chat dans une fenêtre</button>' +
+        (DEMO ? '' : '<a class="ch-btn ghost" href="' + esc(AL.root + 'api/superposer.php?bat=1') + '" download>Ancien lanceur (.bat, Edge ou Chrome)</a>') +
         '<p class="ch-hint">Adresse de la fenêtre : <code>' + esc(url) + '</code></p></div>';
     }
     drawer.innerHTML = h;
@@ -309,6 +317,26 @@
   function closeDrawer() { S.drawer = ''; drawer.hidden = true; drawer.innerHTML = ''; panel.classList.remove('ch-has-drawer'); }
   function loadGames() {
     AL.api('chat.php', null, { query: { games: 1, ch: S.ch } }).then(function (d) { S.games = d.games || []; if (S.drawer === 'invite') openDrawer('invite', true); }, function () { S.games = []; });
+  }
+  /* « Chat AnnoeuLAN.exe » : demandé avec l'identifiant de cet appareil (en-tête, jamais dans l'adresse),
+     pour que le programme reprenne le même pseudo que ce navigateur. */
+  function downloadOverlay(btn) {
+    var st = drawer.querySelector('.ch-ov-st'), label = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Téléchargement…';
+    fetch(AL.root + 'api/superposer.php', { headers: { 'X-AL-Device': AL.dev }, cache: 'no-store', credentials: 'same-origin' }).then(function (r) {
+      var type = r.headers.get('Content-Type') || '';
+      if (!r.ok || type.indexOf('portable-executable') < 0) throw new Error('absent');
+      return r.blob();
+    }).then(function (blob) {
+      var u = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = u; a.download = 'Chat AnnoeuLAN.exe'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
+      btn.textContent = 'Téléchargé ✓';
+      if (st) st.textContent = 'Ouvre « Chat AnnoeuLAN.exe » depuis tes téléchargements. Si Windows affiche « Windows a protégé votre ordinateur » : « Informations complémentaires » puis « Exécuter quand même ».';
+    }).catch(function () {
+      btn.textContent = label;
+      if (st) st.textContent = 'Programme indisponible sur ce serveur : utilise une des solutions ci-dessous.';
+    }).then(function () { btn.disabled = false; });
   }
   function popup() {
     var w = window.open(AL.root + 'chat.html', 'annoeulan-chat', 'popup=yes,width=400,height=640,left=' + Math.max(0, screen.availWidth - 420) + ',top=40');
@@ -448,6 +476,7 @@
       if (a === 'drawer-x') return closeDrawer();
       if (a === 'popup') return popup();
       if (a === 'pip') return pip();
+      if (a === 'ovl-exe') return downloadOverlay(b);
       if (a === 'demo-reset') return demo.reset();
       if (a === 'ctx-x') { S.reply = null; S.edit = 0; footer(); render(false); return; }
       if (!m) return;

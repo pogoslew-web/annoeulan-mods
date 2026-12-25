@@ -152,6 +152,19 @@ Dans l'administration, page **Tournois** → « Gérer » : quand les inscriptio
 
 Sur le site, chaque tournoi est une grande carte : bannière du jeu, statut (« En cours » animé), barre de progression des matchs et **arbre visuel** (tours en colonnes reliés par des traits, gagnants en vert, perdants barrés, exemptés en petit, colonne « Vainqueur » dorée). Le joueur voit en haut **son prochain match** (ou s'il est éliminé / a gagné) et le prochain match du tournoi. Le bouton **Plein écran** affiche l'arbre seul, en grand, pour un écran ou un vidéoprojecteur ; il se met à jour tout seul (toutes les 8 s pendant un tournoi en cours). Dans l'administration, le même arbre sert à désigner les gagnants : cliquer sur un joueur le qualifie, « Annuler » défait le résultat. Sous chaque match, on peut aussi **saisir le score** (ex. 2 - 1) : le plus haut score désigne le gagnant (en cas d'égalité, cliquer d'abord sur le gagnant), et le score s'affiche dans l'arbre du site à la place de V / D. Deux cases vides effacent le score. La page Tournois est rangée par étapes : liste (en cours d'abord), Inscrits, Arbre, Vainqueur, puis la suppression à part.
 
+## Chat par-dessus les jeux (programme Windows)
+
+Dans le chat du site, bouton « Superposer au jeu » → **Télécharger « Chat AnnoeuLAN.exe »** : un petit programme Windows (rien à installer, aucune connexion internet) qui affiche le chat **au-dessus du jeu**.
+
+- Les nouveaux messages apparaissent en **bulles** dans un coin de l'écran puis s'effacent ; la souris et le clavier passent à travers, le jeu garde la main.
+- **Ctrl+Entrée** : le panneau du chat s'ouvre (historique du salon, joueurs en ligne, « X écrit… ») ; **Entrée** envoie, **Échap** (ou Ctrl+Entrée) rend la main au jeu ; **Tab** change de salon, molette ou Page préc./suiv. pour remonter.
+- Mentions `@pseudo` (bleu) et annonces de l'organisation (doré) restent plus longtemps, avec un son ; les autres salons sont comptés dans l'icône près de l'horloge (pastille rouge).
+- Clic droit sur l'icône : salon affiché, position (4 coins, 2ᵉ écran), taille, opacité, messages qui s'effacent ou toujours affichés, son, lancement avec Windows. Réglages gardés d'une LAN à l'autre (`%APPDATA%\AnnoeuLAN\chat-superpose.json`).
+- **Même pseudo que le navigateur** : le site ajoute au programme téléchargé l'adresse du site et l'identifiant de l'appareil (jamais visibles dans une adresse). Programme copié sur un autre PC : il demande le pseudo et son code secret.
+- Jeux en **plein écran exclusif** (beaucoup d'anciens jeux) : aucune fenêtre ne peut s'afficher par-dessus sans s'injecter dans le jeu (ce que le programme ne fait pas : anti-triche, stabilité). Choisir « Fenêtré sans bordure » dans les options vidéo du jeu ; sinon le son et la pastille préviennent, et Ctrl+Entrée ouvre quand même le chat (Windows sort alors le jeu du plein écran le temps d'écrire).
+- Windows peut afficher « Windows a protégé votre ordinateur » (programme non signé) : « Informations complémentaires » puis « Exécuter quand même ».
+- Code source : `chat-superpose/source/` (Go, sans dépendance) ; `./fabriquer.sh` vérifie, teste et refait `chat-superpose/chat-annoeulan.exe`. L'ancien lanceur `.bat` reste disponible (`api/superposer.php?bat=1`).
+
 ## Vitesse
 
 - **Installateur** : active dans WAMP la compression (mod_deflate), les en-têtes de cache (mod_headers) et le cache PHP (OPcache), avec sauvegarde `.avant-annoeulan` de chaque fichier modifié et retour arrière si Apache refuse la configuration.

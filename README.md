@@ -117,6 +117,10 @@ Le bouton « Télécharger » n'est actif que si le jeu a été **trouvé sur le
 
 `js/mobile-nav.js` / `css/mobile-nav.css` : barre d'onglets en bas de l'écran sur téléphone (accueil et fiches).
 
+## Bouton « Teeworlds » du menu
+
+Il ouvre `/teeworlds/`, le jeu dans le navigateur (dépôt `teeworlds-annoeulan-version-web`, zip `Teeworlds-Web-PanneauLAN`). Il n'apparaît que si ce module est installé sur le PC serveur (`www/teeworlds`), jamais sur le site en ligne.
+
 ## Panneau d'administration (LAN uniquement)
 
 Organisation des fichiers (tout est copié par `installer-wamp.bat`) :

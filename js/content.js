@@ -568,6 +568,7 @@
       games(d.games);
       if (d.settings && d.settings.server_ip) [].forEach.call(document.querySelectorAll('.srv-ip'), function (e) { e.textContent = d.settings.server_ip; });
     }
+    var tw = document.getElementById('nav-teeworlds'); if (tw) tw.hidden = !d.teeworlds;   // seulement si Teeworlds web est sur le PC serveur
     // le reste (téléchargements, tournois, suggestions, vote) : seulement si quelque chose a changé
     var all = JSON.stringify([d.files, d.games, d.tournaments, d.suggestions, d.comments, isStatic]);
     if (all === lastAll) return;
